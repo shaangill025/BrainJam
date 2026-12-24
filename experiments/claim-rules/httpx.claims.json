@@ -1,0 +1,362 @@
+[
+ {
+  "id": "C01",
+  "file": "docs/advanced/ssl.md",
+  "text": "Pass the path of a certificate file as a string in `verify` to trust that certificate bundle for a request.",
+  "quote": "r = httpx.get(\"https://example.org\", verify=\"path/to/client.pem\")"
+ },
+ {
+  "id": "C02",
+  "file": "docs/advanced/ssl.md",
+  "text": "Set a client certificate with the `cert` argument, as a path to a file.",
+  "quote": "cert = \"path/to/client.pem\""
+ },
+ {
+  "id": "C03",
+  "file": "docs/advanced/ssl.md",
+  "text": "A client can get its certificate bundle from a path string in `verify`.",
+  "quote": "client = httpx.Client(verify=\"/tmp/client.pem\")"
+ },
+ {
+  "id": "C04",
+  "file": "CHANGELOG.md",
+  "text": "The `proxies` argument is deprecated but still works.",
+  "quote": "The `proxies` argument is now deprecated. It will still continue to work"
+ },
+ {
+  "id": "C05",
+  "file": "CHANGELOG.md",
+  "text": "The `app=...` shortcut is deprecated but still works.",
+  "quote": "The `app=...` shortcut has been deprecated."
+ },
+ {
+  "id": "U01",
+  "file": "docs/advanced/timeouts.md",
+  "text": "By default, a request raises `TimeoutException` after 5 seconds without network activity.",
+  "quote": "raise a `TimeoutException` after 5 seconds of network inactivity"
+ },
+ {
+  "id": "U02",
+  "file": "docs/advanced/transports.md",
+  "text": "`HTTPTransport(retries=1)` makes the transport retry a failed connection once.",
+  "quote": "transport = httpx.HTTPTransport(retries=1)"
+ },
+ {
+  "id": "U03",
+  "file": "docs/quickstart.md",
+  "text": "The `follow_redirects` parameter turns the handling of redirects on or off.",
+  "quote": "You can modify the default redirection handling with the `follow_redirects` parameter"
+ },
+ {
+  "id": "U04",
+  "file": "docs/http2.md",
+  "text": "HTTP/2 is off by default.",
+  "quote": "HTTP/2 support is not enabled by default"
+ },
+ {
+  "id": "U05",
+  "file": "docs/advanced/ssl.md",
+  "text": "The TLS settings cannot be changed for a single request on a client.",
+  "quote": "do not* support changing the SSL settings on a per-request basis"
+ },
+ {
+  "id": "U06",
+  "file": "docs/advanced/ssl.md",
+  "text": "`verify=False` turns off certificate verification for a request.",
+  "quote": "r = httpx.get(\"https://example.org\", verify=False)"
+ },
+ {
+  "id": "U07",
+  "file": "docs/advanced/resource-limits.md",
+  "text": "`httpx.Limits` sets the maximum number of keep-alive and total connections.",
+  "quote": "limits = httpx.Limits(max_keepalive_connections=5, max_connections=10)"
+ },
+ {
+  "id": "U08",
+  "file": "docs/advanced/proxies.md",
+  "text": "SOCKS proxies need the optional extra `httpx[socks]`.",
+  "quote": "pip install httpx[socks]"
+ },
+ {
+  "id": "U09",
+  "file": "docs/environment_variables.md",
+  "text": "If the variable `SSL_CERT_FILE` is set, the client loads its CA certificates from that file.",
+  "quote": "If this environment variable is set then HTTPX will load CA certificate from the specified file"
+ },
+ {
+  "id": "U10",
+  "file": "docs/compatibility.md",
+  "text": "With a streamed response, read the entire body before you use its content.",
+  "quote": "Read the entire response body"
+ },
+ {
+  "id": "H01",
+  "file": "docs/quickstart.md",
+  "text": "Passing a list as a value in `params` repeats that key in the query string, once per list item.",
+  "quote": ">>> params = {'key1': 'value1', 'key2': ['value2', 'value3']}\n>>> r = httpx.get('https://httpbin.org/get', params=params)\n>>> r.url\nURL('https://httpbin.org/get?key1=value1&key2=value2&key2=value3')"
+ },
+ {
+  "id": "H02",
+  "file": "docs/quickstart.md",
+  "text": "Decoding `zstd` response bodies only works when the `zstandard` package is installed.",
+  "quote": "If `zstandard` is installed, then `zstd`\nresponse encodings will also be supported."
+ },
+ {
+  "id": "H03",
+  "file": "docs/quickstart.md",
+  "text": "Raw binary request bodies go in the `content` argument, which takes `bytes` or a generator yielding `bytes`.",
+  "quote": "For other encodings, you should use the `content=...` parameter, passing\neither a `bytes` type or a generator that yields `bytes`."
+ },
+ {
+  "id": "H04",
+  "file": "docs/quickstart.md",
+  "text": "When a response is streamed, reading `response.content` or `response.text` raises an error.",
+  "quote": "If you're using streaming responses in any of these ways then the `response.content` and `response.text` attributes will not be available, and will raise errors if accessed."
+ },
+ {
+  "id": "H05",
+  "file": "docs/quickstart.md",
+  "text": "`HTTPError` is the common base class for `RequestError` and `HTTPStatusError`, so catching it covers both failed requests and 4xx/5xx responses.",
+  "quote": "There is also a base class `HTTPError` that includes both of these categories, and can be used\nto catch either failed requests, or 4xx and 5xx responses."
+ },
+ {
+  "id": "H06",
+  "file": "docs/async.md",
+  "text": "A response obtained with `client.send(..., stream=True)` must be closed by your own code with `Response.aclose()`, otherwise connections stay open.",
+  "quote": "When using this \"manual streaming mode\", it is your duty as a developer to make sure that `Response.aclose()` is called eventually."
+ },
+ {
+  "id": "H07",
+  "file": "docs/async.md",
+  "text": "HTTPX runs on either `asyncio` or `trio` and detects by itself which one is in use.",
+  "quote": "It will auto-detect which of those two to use as the backend\nfor socket operations and concurrency primitives."
+ },
+ {
+  "id": "H08",
+  "file": "docs/exceptions.md",
+  "text": "`StreamConsumed`, `ResponseNotRead`, `RequestNotRead` and `StreamClosed` are all subclasses of `StreamError`.",
+  "quote": "* StreamError\n    * StreamConsumed\n    * ResponseNotRead\n    * RequestNotRead\n    * StreamClosed"
+ },
+ {
+  "id": "H09",
+  "file": "docs/api.md",
+  "text": "`Response.elapsed` measures the time from sending the request until `close()` is called on its response.",
+  "quote": "The amount of time elapsed between sending the request and calling `close()` on the corresponding response received for that request."
+ },
+ {
+  "id": "H10",
+  "file": "docs/troubleshooting.md",
+  "text": "Connecting to a proxy over HTTPS is not properly supported by HTTPX.",
+  "quote": "HTTPX does not properly support HTTPS proxies at this time."
+ },
+ {
+  "id": "H11",
+  "file": "docs/index.md",
+  "text": "The command-line client is not part of the base install; it needs `httpx[cli]`.",
+  "quote": "# The command line client is an optional dependency.\npip install 'httpx[cli]'"
+ },
+ {
+  "id": "H12",
+  "file": "docs/logging.md",
+  "text": "Log output comes from two loggers, `httpx` for the high level and `httpcore` for the network level, and each can be configured on its own.",
+  "quote": "Logging output includes information from both the high-level `httpx` logger, and the network-level `httpcore` logger, which can be configured separately."
+ },
+ {
+  "id": "H13",
+  "file": "docs/compatibility.md",
+  "text": "`response.url` is a `URL` object and not a string.",
+  "quote": "Accessing `response.url` will return a `URL` instance, rather than a string."
+ },
+ {
+  "id": "H14",
+  "file": "docs/compatibility.md",
+  "text": "The `.get`, `.delete`, `.head` and `.options` functions do not take `content`, `files`, `data` or `json`.",
+  "quote": "the `.get`, `.delete`, `.head` and `.options` functions do not support `content`, `files`, `data`, or `json` arguments."
+ },
+ {
+  "id": "H15",
+  "file": "docs/compatibility.md",
+  "text": "A `str` request body is encoded as `utf-8`.",
+  "quote": "HTTPX uses `utf-8` for encoding `str` request bodies."
+ },
+ {
+  "id": "H16",
+  "file": "docs/compatibility.md",
+  "text": "To check that a response has a 2xx status, use the `response.is_success` property; there is no `response.is_ok`.",
+  "quote": "Instead we provide the `response.is_success` property, which can be used to check for a 2xx response."
+ },
+ {
+  "id": "H17",
+  "file": "docs/http2.md",
+  "text": "HTTP/2 is switched on per client by passing `http2=True`.",
+  "quote": "client = httpx.AsyncClient(http2=True)"
+ },
+ {
+  "id": "H18",
+  "file": "docs/environment_variables.md",
+  "text": "Setting `trust_env` to `False` makes HTTPX ignore environment variables, which it otherwise uses by default.",
+  "quote": "Environment variables are used by default. To ignore environment variables, `trust_env` has to be set `False`."
+ },
+ {
+  "id": "H19",
+  "file": "docs/environment_variables.md",
+  "text": "When the `SSL_CERT_FILE` environment variable is set, HTTPX takes its CA certificate from that file and not from the default location.",
+  "quote": "If this environment variable is set then HTTPX will load\nCA certificate from the specified file instead of the default\nlocation."
+ },
+ {
+  "id": "H20",
+  "file": "docs/advanced/authentication.md",
+  "text": "`httpx.NetRCAuth` accepts a `file` argument with the path of the `.netrc` file to use.",
+  "quote": ">>> auth = httpx.NetRCAuth(file=\"/path/to/.netrc\")"
+ },
+ {
+  "id": "H21",
+  "file": "docs/advanced/authentication.md",
+  "text": "A custom `httpx.Auth` subclass implements `auth_flow(request)` and yields each request that has to be sent.",
+  "quote": "A subclass of `httpx.Auth` should implement `def auth_flow(request)`, and yield any requests that need to be made..."
+ },
+ {
+  "id": "H22",
+  "file": "docs/advanced/authentication.md",
+  "text": "A custom auth class that has to read the response body must set `requires_response_body = True`.",
+  "quote": "class MyCustomAuth(httpx.Auth):\n    requires_response_body = True"
+ },
+ {
+  "id": "H23",
+  "file": "docs/advanced/clients.md",
+  "text": "The top-level API opens a new connection for each request and does not reuse connections.",
+  "quote": "HTTPX has to establish a new connection _for every single request_ (connections are not reused)."
+ },
+ {
+  "id": "H24",
+  "file": "docs/advanced/clients.md",
+  "text": "Headers, query parameters and cookies set on the client are combined with those given on the request.",
+  "quote": "For headers, query parameters and cookies, the values are combined together."
+ },
+ {
+  "id": "H25",
+  "file": "docs/advanced/clients.md",
+  "text": "The `base_url` argument of `Client` is put in front of the URL of each outgoing request.",
+  "quote": ">>> with httpx.Client(base_url='http://httpbin.org') as client:\n...     r = client.get('/headers')\n...\n>>> r.request.url\nURL('http://httpbin.org/headers')"
+ },
+ {
+  "id": "H26",
+  "file": "docs/advanced/clients.md",
+  "text": "In a multipart upload without an explicit MIME type, HTTPX guesses it from the file name and uses `application/octet-stream` for unknown extensions.",
+  "quote": "If not specified HTTPX will attempt to guess the MIME type based\non the file name, with unknown file extensions defaulting to \"application/octet-stream\"."
+ },
+ {
+  "id": "H27",
+  "file": "docs/advanced/proxies.md",
+  "text": "The username and password for a proxy can be put directly in the URL given to the `proxy` argument.",
+  "quote": "with httpx.Client(proxy=\"http://username:password@localhost:8030\") as client:"
+ },
+ {
+  "id": "H28",
+  "file": "docs/advanced/ssl.md",
+  "text": "The CA bundle used by default for certificate verification is the one from Certifi.",
+  "quote": "By default, HTTPX uses the CA bundle provided by [Certifi](https://pypi.org/project/certifi/)."
+ },
+ {
+  "id": "H29",
+  "file": "docs/advanced/ssl.md",
+  "text": "A client certificate with a password-protected key is given to `cert` as a tuple of certificate file, key file and password.",
+  "quote": "cert = (\"path/to/client.pem\", \"path/to/client.key\", \"password\")\nclient = httpx.Client(cert=cert)"
+ },
+ {
+  "id": "H30",
+  "file": "docs/advanced/extensions.md",
+  "text": "In async code the callback given to the `trace` extension has to be an `async def` function.",
+  "quote": "Note that when using async code the handler function passed to `\"trace\"` must be an `async def ...` function."
+ },
+ {
+  "id": "H31",
+  "file": "docs/advanced/extensions.md",
+  "text": "To connect to a specific IP address while verifying the certificate for a hostname, pass the hostname in the `sni_hostname` request extension.",
+  "quote": "and use 'www.encode.io' when SSL verifying the server hostname.\nclient = httpx.Client()\nheaders = {\"Host\": \"www.encode.io\"}\nextensions = {\"sni_hostname\": \"www.encode.io\"}"
+ },
+ {
+  "id": "H32",
+  "file": "docs/advanced/extensions.md",
+  "text": "The `target` request extension sends a literal request target, so characters such as `^` are not percent-escaped.",
+  "quote": "extensions = {\"target\": b\"/test^path\"}\nresponse = httpx.get(\"https://www.example.com\", extensions=extensions)"
+ },
+ {
+  "id": "H33",
+  "file": "docs/advanced/resource-limits.md",
+  "text": "`max_connections` in `httpx.Limits` defaults to 100, and `None` removes the limit.",
+  "quote": "`max_connections`, maximum number of allowable connections, or `None` for no limits.\n(Default 100)"
+ },
+ {
+  "id": "H34",
+  "file": "docs/advanced/event-hooks.md",
+  "text": "Hooks registered on `httpx.AsyncClient` have to be async functions.",
+  "quote": "hooks registered with `httpx.AsyncClient` MUST be async functions,\n    rather than plain functions."
+ },
+ {
+  "id": "H35",
+  "file": "docs/advanced/timeouts.md",
+  "text": "`httpx.Timeout` takes a default value plus overrides for single phases, such as `connect`.",
+  "quote": "# A client with a 60s timeout for connecting, and a 10s timeout elsewhere.\ntimeout = httpx.Timeout(10.0, connect=60.0)"
+ },
+ {
+  "id": "H36",
+  "file": "docs/advanced/text-encodings.md",
+  "text": "`default_encoding` can be a callable that receives the response bytes and returns the character set to decode them with.",
+  "quote": "This callable should be a function which takes the input bytes as an argument and returns the character set to use for decoding those bytes to text."
+ },
+ {
+  "id": "H37",
+  "file": "docs/advanced/transports.md",
+  "text": "The `retries` option of a transport only retries after `httpx.ConnectError` or `httpx.ConnectTimeout`.",
+  "quote": "Requests will be retried the given number of times in case an `httpx.ConnectError` or an `httpx.ConnectTimeout` occurs, allowing smoother operation under flaky networks."
+ },
+ {
+  "id": "H38",
+  "file": "docs/advanced/transports.md",
+  "text": "`httpx.HTTPTransport` connects over a Unix domain socket when its path is passed as `uds`.",
+  "quote": ">>> transport = httpx.HTTPTransport(uds=\"/var/run/docker.sock\")"
+ },
+ {
+  "id": "H39",
+  "file": "docs/advanced/transports.md",
+  "text": "HTTPX does not send ASGI lifespan (startup and shutdown) events to the app.",
+  "quote": "It is not in the scope of HTTPX to trigger ASGI lifespan events of your app."
+ },
+ {
+  "id": "H40",
+  "file": "docs/advanced/transports.md",
+  "text": "Mapping a URL pattern to `None` in `mounts` exempts matching requests from the proxy.",
+  "quote": "    # Except those for \"example.com\".\n    \"all://example.com\": None,"
+ },
+ {
+  "id": "H41",
+  "file": "CHANGELOG.md",
+  "text": "Setting `Response.encoding` after `Response.text` was already accessed raises a `ValueError`.",
+  "quote": "Raise `ValueError` on `Response.encoding` being set after `Response.text` has been accessed. (#2852)"
+ },
+ {
+  "id": "H42",
+  "file": "CHANGELOG.md",
+  "text": "`Response.iter_lines()` yields lines without their newline characters.",
+  "quote": "The `Response.iter_lines()` method now matches the stdlib behaviour and does not include the newline characters."
+ },
+ {
+  "id": "H43",
+  "file": "CHANGELOG.md",
+  "text": "A multipart upload whose file length cannot be determined is sent with chunked transfer encoding and is not loaded into memory first.",
+  "quote": "Multipart file uploads where the file length cannot be determine now use chunked transfer encoding, rather than loading the entire file into memory in order to determine the `Content-Length`. (#2382)"
+ },
+ {
+  "id": "H44",
+  "file": "CHANGELOG.md",
+  "text": "A client instance can be opened and closed only once and cannot be opened again.",
+  "quote": "Strictly enforce that client instances can only be opened and closed once, and cannot be re-opened. (Pull #1800)"
+ },
+ {
+  "id": "H45",
+  "file": "CHANGELOG.md",
+  "text": "Passing `auth=None` to a request method skips the default authentication set on the client.",
+  "quote": "Support `client.get(..., auth=None)` to bypass the default authentication on a clients. (Pull #1115)"
+ }
+]
