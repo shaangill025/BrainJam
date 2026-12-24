@@ -26,6 +26,8 @@ def interval(k, n):
 
 
 def main(name, *roots):
+    if not (HERE.parents[1] / "src/brain/currency/changelog.py").is_file():
+        sys.exit("The rules that this program scores were removed. Use commit aefc2f2: see README.md")
     old, new = map(Path, roots)
     data = [(HERE / f"{name}.{x}.json").read_bytes() for x in ("claims", "labels")]
     mark = hashlib.sha256(b"".join(data)).hexdigest()
