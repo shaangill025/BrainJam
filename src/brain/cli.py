@@ -41,6 +41,7 @@ def _parser() -> Parser:
     s.add_argument("--max-minutes", type=float, default=60)
     s.add_argument("--limit", type=int, help="start at most this many pages")
     s.add_argument("--retry-failed", action="store_true", help="also try the pages that failed before")
+    s.add_argument("--recheck", action="store_true", help="download nothing; take stored pages without useful text out of the search")
     s = sub.add_parser("refresh", parents=[common], help="fetch stored web pages again and show what changed; default: the pages that the wiki cites")
     s.add_argument("source", nargs="*", help="only these: document ID, revision ID or web address")
     s.add_argument("--all", action="store_true", help="every stored web page, also pages that the wiki does not cite")
@@ -145,7 +146,11 @@ def _run(a) -> tuple[dict, int]:
         from .acquire.batch import import_items
         return import_items(load(), Path(a.file) if a.file else None, tool=a.tool, sensitivity=a.sensitivity, dry_run=a.dry_run)
     if a.command == "work":
-        from .acquire.work import work
+        from .acquire.work import recheck, work
+        if a.recheck:
+            if a.retry_failed or a.limit is not None:
+                raise BrainError("USAGE", "Use --recheck alone")
+            return recheck(load())
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
     if a.command == "refresh":
@@ -312,6 +317,8 @@ def _text(result: dict) -> str:
     if result.get("contract") == "ReadResult/1":
         more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
+    if result.get("contract") == "RecheckResult/1":
+        return "\n".join([f"{result['checked']} pages checked, {len(result['set_aside'])} taken out of the search", *(f"   {x['url'] or x['doc_id']}: {x['reason']}" for x in result["set_aside"])])
     lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims") and v not in (None, [])]
     lines += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
     lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]

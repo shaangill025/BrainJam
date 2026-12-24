@@ -94,7 +94,7 @@ def _one(cfg: Config, fetcher: Fetcher, d: dict) -> tuple[str, dict, bool]:
     """Returns (new_revision, unchanged or not_checked; details; the site has a problem)."""
     try:
         r = fetch_and_store(cfg, d["url"], fetcher, title=d["title"] if d["sensitivity"] != "public" else None, subject=d["subject"], sensitivity=d["sensitivity"],
-                            triage="queued" if d["triage"] == "synthesized" else d["triage"], known=d)
+                            triage={"synthesized": "queued", "skipped": "indexed"}.get(d["triage"], d["triage"]), known=d)
         return r["status"], r, False
     except NotModified:
         c = db.open_state(cfg.state)

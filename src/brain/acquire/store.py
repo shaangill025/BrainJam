@@ -86,6 +86,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         write_atomic(cfg.vault, path, render_raw(meta, stored))
         register_revision(c, meta, path)
         c.execute("UPDATE document SET triage=? WHERE doc_id=?", (triage, doc_id))
+    c.execute("UPDATE document SET triage=? WHERE doc_id=? AND triage='skipped'", (triage, doc_id))  # it is wanted after all
     c.execute("UPDATE document SET last_checked_at=?, etag=?, last_modified=? WHERE doc_id=?", (now(), etag, last_modified, doc_id))
     for name in names:
         # a linked page that was known only by an address that leads here

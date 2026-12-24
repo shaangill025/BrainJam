@@ -58,7 +58,7 @@ All commands accept `--json`.
 brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export | forget <doc>
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--sensitivity L] [--dry-run]
 brain crawl <seed> --scope … [--dry-run]
-brain refresh [SOURCE…] [--all]                brain work [--max-minutes N] [--synthesize]
+brain refresh [SOURCE…] [--all]                brain work [--max-minutes N] [--recheck] [--synthesize]
 brain status [--cost]                          brain dashboards
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired

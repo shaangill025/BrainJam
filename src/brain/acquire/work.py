@@ -14,8 +14,11 @@ from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import now
+from ..core.revisions import read_revision
 from .fetch import Fetcher, Refused
+from .local import HTML
 from .store import refuse
+from .useful import problem, video
 from .web import fetch_and_store
 
 SITES = 4  # sites at the same time
@@ -85,6 +88,34 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
             signal.signal(number, handler)
     return {"contract": "WorkResult/1", **{k: counts[k] for k in ("stored", "already_stored", "failed", "retry_later")}, "failed_by_reason": dict(reasons.most_common()),
             "paused_sites": sorted(paused), "waiting": waiting, "stopped_by": stopped}, 0
+
+
+def recheck(cfg: Config) -> tuple[dict, int]:
+    """Use the present rules for useful text on pages that were downloaded before. Nothing is requested or deleted: a page without useful text
+    leaves the search. Pages that the user asked for or that the wiki uses are not touched."""
+    c, checked, aside = db.open_state(cfg.state), 0, []
+    try:
+        rows = c.execute("""SELECT d.doc_id, d.title, d.canonical_url AS url, d.sensitivity, r.rev_id FROM document d JOIN revision r USING(doc_id)
+                            WHERE d.triage='indexed' AND r.extractor=? AND r.seq=(SELECT max(seq) FROM revision x WHERE x.doc_id=d.doc_id)
+                            AND EXISTS (SELECT 1 FROM job j JOIN document t ON t.doc_id=j.target_id WHERE j.stage='fetch' AND j.status='done' AND d.doc_id IN (t.doc_id, t.merged_into))
+                            ORDER BY r.rowid""", (HTML,)).fetchall()
+        for r in rows:
+            try:
+                text = read_revision(cfg.vault, cfg.data, r["rev_id"])[1]
+            except (BrainError, OSError):
+                continue  # `doctor` reports it
+            checked += 1
+            if not (reason := video(r["url"]) or problem(r["title"], text)):
+                continue
+            with db.transaction(c):
+                c.execute("UPDATE document SET triage='skipped' WHERE doc_id=?", (r["doc_id"],))
+                c.execute("""UPDATE job SET status='dead', last_error=?1, updated_at=?2 WHERE stage='fetch' AND (target_id=?3 OR target_id IN (SELECT doc_id FROM document WHERE merged_into=?3))""",
+                          (f"failed: {reason}", now(), r["doc_id"]))
+            refuse(cfg, r["url"], "failed", reason)
+            aside.append({"doc_id": r["doc_id"], "url": r["url"] if r["sensitivity"] == "public" else None, "reason": reason})
+    finally:
+        c.close()
+    return {"contract": "RecheckResult/1", "checked": checked, "set_aside": aside}, 0
 
 
 def _ready(c) -> dict[str, deque]:
