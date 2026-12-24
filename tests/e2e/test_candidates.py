@@ -1,26 +1,22 @@
-"""Rules name the claims that a source change can affect. A person decides (E2E-15, first half)."""
+"""Which claims can a source change affect? One rule for lost words, and answers of a model that the user decides about (E2E-15, first half)."""
 import json
 import subprocess
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 from test_claims import claims
 from test_refresh import DOC, POOL, WAIT, changes, put, run
-from test_run import Wiki
+from test_run import SCHEMA, Wiki
 
-A, B, C, D = "clm-aaaaaaaa", "clm-bbbbbbbb", "clm-cccccccc", "clm-dddddddd"
-NOTE = "A slow server can need more time than this to answer."
+A, B, C, D, E = "clm-aaaaaaaa", "clm-bbbbbbbb", "clm-cccccccc", "clm-dddddddd", "clm-eeeeeeee"
 PROXY = "Pass the `proxies` argument to send all requests to another server."
-LOG = "# Changelog\n\n## 0.27.0 (21st February, 2024)\n\n### Fixed\n\n* The `retries` argument works again.\n\n## 0.14.0\n\n* Support for `limits` as a number.\n"
-NEW = LOG.replace("## 0.27.0", """## 0.28.0 (28th November, 2024)
-
-The 0.28 release is small.
-
-* The deprecated `proxies` argument has now been removed.
-* Users must verify their settings again.
-
-## 0.27.0""", 1)
+BASE = {**DOC, "Proxies": PROXY}
+PKG = "pkg:pypi/httpx"
+LOG = "# Changelog\n\n## 0.27.0\n\n* The `retries` argument works again.\n"
+NEW = LOG.replace("## 0.27.0", "## 0.28.0\n\n* The deprecated `proxies` argument has now been removed.\n\n## 0.27.0")
+GONE = "The deprecated `proxies` argument has now been removed."
 
 
 def claim(wiki, key, quote, note=1, applies="", text="A statement.", rev=None):
@@ -29,115 +25,146 @@ def claim(wiki, key, quote, note=1, applies="", text="A statement.", rev=None):
 
 @pytest.fixture
 def lib(web, site):
-    """Documentation and a changelog of one package. The wiki cites only the documentation."""
+    """Documentation and a changelog of one package. The wiki cites only the documentation. One claim is about another package."""
     w = Wiki(web)
-    web.url = put(site, {**DOC, "Timeouts": f"{WAIT} {NOTE}", "Proxies": PROXY})
-    web.log = put(site, LOG, "/CHANGELOG.md")
-    w.rev = web("ingest", web.url, "--subject", "pkg:pypi/httpx")["rev_id"]
-    web.logdoc = web("ingest", web.log, "--subject", "pkg:pypi/httpx")["doc_id"]
-    w.add(0, "\n\n".join([claim(w, A, WAIT), claim(w, B, POOL, 2), claim(w, C, PROXY, 3), claim(w, D, PROXY, 4, "pkg:pypi/httpx >=0.18,<0.28")]), "ingest", "--source", w.rev)
+    web.url, web.log = put(site, BASE), put(site, LOG, "/CHANGELOG.md")
+    w.rev = web("ingest", web.url, "--subject", PKG)["rev_id"]
+    web.logdoc = web("ingest", web.log, "--subject", PKG)["doc_id"]
+    other = web("ingest", put(site, DOC, "/other.md"), "--subject", "pkg:pypi/other")["rev_id"]
+    w.add(0, "\n\n".join([claim(w, A, WAIT), claim(w, B, POOL, 2), claim(w, C, PROXY, 3, f"{PKG} >=0.18,<0.28"), claim(w, D, POOL, 4, rev=other)]), "ingest", "--source", w.rev)
     web.w, web.doc = w, w.rev[:-3]
     return web
 
 
-def reasons(brain, *args):
-    return {k: [r.split(":")[0] for x in v["candidates"] for r in x["reasons"]] for k, v in claims(brain.w, "list", "--recheck", *args).items()}
+def compare(brain, *args):
+    r = brain("change", "compare", *args)
+    jsonschema.validate(r, {"$ref": "#/$defs/ComparisonTask", **SCHEMA})
+    return r
 
 
-def decide(brain, key, verdict, *args, code=0):
-    r = brain("change", "decide", key, verdict, "--reason", "I read it", *args, code=code)
+def propose(brain, task, code=0, change=lambda v: v, **alarms):
+    """`unaffected` for each claim that is not in `alarms`."""
+    v = [{"claim_id": x["claim_id"], "verdict": "unaffected", "reason": "It is still so"} | alarms.get(x["claim_id"][4:], {}) for x in task["claims"]]
+    data = {"contract": "ComparisonResult/1", "task": task["task"], "verdicts": change(v)}
+    if not code:
+        jsonschema.validate(data, {"$ref": "#/$defs/ComparisonResult", **SCHEMA})
+    r = brain("change", "propose", brain.file("answers.json", json.dumps(data)), "--model", "some-model", code=code)
+    if "error" in r:
+        return r["error"]
+    jsonschema.validate(r, {"$ref": "#/$defs/ProposalResult", **SCHEMA})
+    return r
+
+
+def waiting(brain, *args):
+    return {k: [(x["reasons"] and x["reasons"][0].split(":")[0], x.get("opinion", {}).get("verdict")) for x in v["candidates"]] for k, v in claims(brain.w, "list", "--recheck", *args).items()}
+
+
+def decide(brain, key, verdict, code=0):
+    r = brain("change", "decide", key, verdict, "--reason", "I read it", code=code)
     return r["error"]["code"] if "error" in r else r["claims"][0]
 
 
-def test_e2e_15_the_three_rules(lib, site):
-    base = {**DOC, "Timeouts": f"{WAIT} {NOTE}", "Proxies": PROXY}
-    assert reasons(lib) == {}
-    # other words in the section of a quote: no candidate
-    put(site, {**base, "Timeouts": f"{WAIT} {NOTE.replace('slow', 'busy')}"})
-    assert run(lib, lib.doc)["changed"][0]["recheck"] == [] and reasons(lib) == {}
-    # a new rule beside a quote that is still there
-    put(site, {**base, "Timeouts": f"{WAIT} {NOTE.replace('can need', 'must not need')}"})
-    x = run(lib, lib.doc)["changed"][0]
-    assert x["recheck"] == [A] and reasons(lib) == {A: ["section_signal"]}
-    # the changelog names an argument of a claim. The documentation still says the old thing, and the range of D ends before 0.28
+def test_e2e_15_a_model_compares_and_the_user_decides(lib, site):
+    assert compare(lib) == {"contract": "ComparisonTask/1", "ok": True, "task": None, "about": None, "changes": [], "claims": [], "hidden": [], "other": []}
     put(site, NEW, "/CHANGELOG.md")
     x = run(lib, lib.logdoc)["changed"][0]
-    assert x["recheck"] == [C] and reasons(lib) == {A: ["section_signal"], C: ["changelog_term"]}
-    one = claims(lib.w, "show", C)[C]["candidates"][0]
-    assert one["effective_version"] == "0.28.0" and "proxies in 0.28.0" in one["reasons"][0] and "has now been removed" in one["reasons"][0]
-    text = subprocess.run([Path(sys.executable).parent / "brain", "claim", "list", "--recheck"], capture_output=True, text=True, env=lib.env).stdout
-    assert text.count("MAY BE AFFECTED") == 2 and "changelog_term: proxies in 0.28.0" in text
-    # the words are gone
-    put(site, {**base, "Pools": POOL.replace("one hundred", "ten")})
-    run(lib, lib.doc)
-    assert reasons(lib)[B] == ["quote_gone"]
+    log = x["to_rev"]
+    # the quotes are still in the documentation, so the rule is silent. The program says that nobody compared the claims yet.
+    assert (x["recheck"], x["to_compare"]) == ([], 3) and waiting(lib) == {} and lib("claim", "list", "--recheck")["to_compare"] == 3
+    t = compare(lib)
+    assert (t["about"], [c["claim_id"] for c in t["claims"]], t["hidden"], t["other"]) == (PKG, [A, B, C], [], [])
+    assert [(s["section"], s["tier"]) for s in t["changes"][0]["sections"]] == [("0.28.0", "added")] and GONE in t["changes"][0]["sections"][0]["untrusted_new"]
+    assert (t["claims"][2]["applies"], t["claims"][2]["quotes"]) == (">=0.18,<0.28", [{"rev_id": lib.w.rev, "quote": PROXY}])
+    assert compare(lib, PKG) == compare(lib, lib.logdoc) == t
+    r = propose(lib, t, cccccccc={"verdict": "affected", "rev": log, "quote": GONE, "reason": "It is removed"}, aaaaaaaa={"verdict": "uncertain", "rev": log})
+    assert (r["affected"], r["uncertain"], r["unaffected"], r["left"]) == ([C], [A], 1, 0)
+    assert waiting(lib) == {A: [([], "uncertain")], C: [([], "affected")]} and lib("claim", "list")["to_compare"] == 0
+    one = claims(lib.w, "show", C)[C]
+    assert one["state"] == "current" and one["candidates"][0]["section"] == "0.28.0" and one["candidates"][0]["opinion"] == {"verdict": "affected", "by": "some-model", "rationale": f'It is removed "{GONE}"'}
+    assert changes(lib, "list")["changes"][0]["recheck"] == [A, C]
+    assert compare(lib)["task"] is None and propose(lib, t, code=4)["code"] == "BRAIN_E_TASK_CHANGED"
+    # only the user changes the state
+    assert decide(lib, B, "affected", code=4) == "BRAIN_E_NO_CANDIDATE" and decide(lib, "clm-zzzzzzzz", "affected", code=1) == "BRAIN_E_CLAIM_UNKNOWN"
+    assert decide(lib, A, "uncertain")["candidates"][0]["opinion"]["by"] == "user"  # nobody knows yet, so it stays
+    assert decide(lib, A, "unaffected")["recheck"] is False
+    x = decide(lib, C, "affected")
+    assert x["recheck"] and x["candidates"] == [] and [h["new_state"] for h in x["history"]] == ["current", "under_review"]
+    assert claims(lib.w, "set", C, "current")[C]["recheck"] is False and waiting(lib) == {}
     assert lib("doctor")["findings"] == []
 
 
-def test_a_person_decides_and_a_model_proposes(lib, site):
-    assert decide(lib, A, "affected", code=4) == "BRAIN_E_NO_CANDIDATE" and decide(lib, "clm-zzzzzzzz", "affected", code=1) == "BRAIN_E_CLAIM_UNKNOWN"
-    put(site, {**DOC, "Timeouts": "The client waits nine seconds.", "Pools": "Ten.", "Proxies": "Gone."})
-    run(lib, lib.doc)
-    assert set(reasons(lib)) == {A, B, C, D}
-    x = decide(lib, A, "unaffected", "--model", "some-model")
-    assert x["recheck"] and x["candidates"][0]["opinion"] == {"verdict": "unaffected", "by": "some-model", "rationale": "I read it"} and x["candidates"][0]["reasons"]
-    assert decide(lib, A, "uncertain")["candidates"][0]["opinion"]["by"] == "user"  # nobody knows yet, so it stays
-    x = decide(lib, A, "unaffected")
-    assert not x["recheck"] and x["candidates"] == [] and x["state"] == "current"
-    assert decide(lib, B, "affected", "--model", "some-model")["state"] == "current"  # a proposal changes no state
-    x = decide(lib, B, "affected")
-    assert x["recheck"] and x["candidates"] == [] and [h["new_state"] for h in x["history"]] == ["current", "under_review"]
-    assert claims(lib.w, "set", B, "current")[B]["recheck"] is False
-    assert set(reasons(lib)) == {C, D} and lib.sql("SELECT count(*) FROM claim_impact WHERE claim_id=?", A) == [(4,)]
-    # new evidence from the new text closes a candidate without a verdict
-    put(site, {**DOC, "Proxies": "Use the argument `proxy` to send all requests to another server."})
-    w, new = lib.w, run(lib, lib.doc)["changed"][0]["to_rev"]
-    w.begin()
-    p = w.w / "concepts/p0.md"
-    w.run("commit", "-m", "new", w.edit("concepts/p0.md", p.read_text().replace(f'[^3]: [[{w.rev}|S]] — "{PROXY}"', f'[^3]: [[{new}|S]] — "Use the argument `proxy` to send all requests to another server."')), w.log("new"))
-    assert set(reasons(lib)) == {D}
+def test_answers_that_are_not_usable(lib, site):
+    put(site, NEW, "/CHANGELOG.md")
+    log, t = run(lib, lib.logdoc)["changed"][0]["to_rev"], compare(lib)
+    alarm = {"verdict": "affected", "rev": log, "quote": GONE}
+    for text, args in {f"{B}: no answer": {"change": lambda v: [x for x in v if x["claim_id"] != B]}, "two answers": {"change": lambda v: v + v[:1]}, "not in the task": {"change": lambda v: v + [{**v[0], "claim_id": D}]},
+                       "needs a verdict": {"cccccccc": {"verdict": "maybe"}}, "and a reason": {"cccccccc": {"reason": " "}}, "`rev` must be": {"cccccccc": {**alarm, "rev": lib.w.rev}},
+                       "`quote` must be": {"cccccccc": {**alarm, "quote": GONE.replace("now ", "")}}, "at least 25": {"cccccccc": {**alarm, "quote": "has now been"}}}.items():
+        e = propose(lib, t, code=1, **args)
+        assert e["code"] == "BRAIN_E_ANSWER_INVALID" and text in e["message"], (text, e)
+    assert lib("change", "propose", lib.file("x.json", "[]"), "--model", "m", code=1)["error"]["code"] == "BRAIN_E_ANSWER_INVALID"
+    assert lib.sql("SELECT count(*) FROM claim_impact") == [(0,)] and compare(lib) == t
+    lib.w.add(1, claim(lib.w, E, POOL))  # one more claim: the old task is not complete any more
+    assert propose(lib, t, code=4)["code"] == "BRAIN_E_TASK_CHANGED" and len(compare(lib)["claims"]) == 4
 
 
-def test_words_that_come_back_and_claims_that_come_later(lib, site):
-    base = {**DOC, "Timeouts": f"{WAIT} {NOTE}", "Proxies": PROXY}
+def test_lost_words_wait_for_the_user(lib, site):
+    put(site, {**BASE, "Pools": "Ten.", "Notes": "Some kind words about the history of this library."})
+    new = run(lib, lib.doc)["changed"][0]["to_rev"]
+    assert waiting(lib) == {B: [("quote_gone", None)]}  # other words in another section are nothing for a rule
+    t = compare(lib)
+    assert {s["section"]: s["tier"] for s in t["changes"][0]["sections"]} == {"Pools": "signal", "Notes": "prose"}
+    propose(lib, t)
+    assert waiting(lib) == {B: [("quote_gone", "unaffected")]}  # a model cannot close it
+    text = subprocess.run([Path(sys.executable).parent / "brain", "claim", "list", "--recheck"], capture_output=True, text=True, env=lib.env).stdout
+    assert "MAY BE AFFECTED" in text and "some-model says unaffected" in text
+    # an error page comes and goes
     put(site, "# Oops\n\nWe could not find what you wanted to see. Please go home.\n")
     run(lib, lib.doc)
-    assert set(reasons(lib)) == {A, B, C, D}
-    put(site, {**base, "Pools": "Ten."})
+    assert set(waiting(lib)) == {A, B, C}
+    put(site, BASE)
     run(lib, lib.doc)
-    assert set(reasons(lib)) == {B}
-    # an agent still quotes the first text
-    lib.w.add(1, claim(lib.w, "clm-eeeeeeee", POOL))
-    assert reasons(lib) == {B: ["quote_gone"], "clm-eeeeeeee": ["quote_gone"]}
-    # a claim that was written after the release was known is not a candidate for it
+    assert waiting(lib) == {}  # all words are back, also those that a model had an opinion about
+    put(site, {**BASE, "Timeouts": "Nine."})
+    last = run(lib, lib.doc)["changed"][0]["to_rev"]
+    assert set(waiting(lib)) == {A} and new != last
+
+
+def test_several_sources_and_newer_claims(lib, site):
+    put(site, {**BASE, "Proxies": "Use `proxy` to send all requests to another server.", "Old": "Older versions had a `proxies` argument for this."})
+    doc = run(lib, lib.doc)["changed"][0]["to_rev"]
     put(site, NEW, "/CHANGELOG.md")
     log = run(lib, lib.logdoc)["changed"][0]["to_rev"]
-    lib.w.add(2, claim(lib.w, "clm-ffffffff", "The deprecated `proxies` argument has now been removed.", rev=log))
-    assert set(reasons(lib)) == {B, C, "clm-eeeeeeee"}
-    # nor is a claim from documentation that is newer than the entry
-    put(site, {**base, "Pools": "Ten.", "Old": "Older versions had a `proxies` argument for this."})
-    doc = run(lib, lib.doc)["changed"][0]["to_rev"]
-    lib.w.add(3, claim(lib.w, "clm-gggggggg", "Older versions had a `proxies` argument for this.", rev=doc))
-    assert set(reasons(lib)) == {B, C, "clm-eeeeeeee"}
+    put(site, {**DOC, "Pools": "Ten."}, "/other.md")
+    run(lib, "http://" + site.host + "/other.md")
+    # these claims were written with the new texts in view
+    lib.w.add(1, claim(lib.w, E, GONE, rev=log))
+    t = compare(lib)
+    assert (t["about"], [x["to_rev"] for x in t["changes"]], [x["claim_id"] for x in t["claims"]], t["other"]) == (PKG, [doc, log], [A, B, C], ["pkg:pypi/other"])
+    assert [x["claim_id"] for x in compare(lib, "pkg:pypi/other")["claims"]] == [D]
+    r = propose(lib, t, cccccccc={"verdict": "affected", "rev": log, "quote": GONE})
+    assert r["left"] == 1 and compare(lib)["about"] == "pkg:pypi/other"
+    c = claims(lib.w, "show", C)[C]["candidates"]
+    assert [(x["to_rev"], x["reasons"] != [], x["opinion"]["verdict"], x["opinion"]["rationale"].split(" ")[0]) for x in c] == [(doc, True, "unaffected", "see"), (log, False, "affected", "It")]
+    # new evidence closes what came before it
+    w = lib.w
+    w.begin()
+    p = w.w / "concepts/p0.md"
+    w.run("commit", "-m", "new", w.edit("concepts/p0.md", p.read_text().replace(f'[^3]: [[{w.rev}|S]] — "{PROXY}"', f'[^3]: [[{log}|S]] — "{GONE}"')), w.log("new"))
+    assert C not in waiting(lib)
 
 
-def test_entries_and_other_packages(lib, site):
-    put(site, NEW.replace("28th", "29th").replace("Users must", "The timeout option is gone.\n* Users must").replace("argument works again", "argument  works **again**").replace("as a number", "as a whole number"), "/CHANGELOG.md")  # new marks, or a correction in an old release, are not news
-    lib.w.add(1, "\n\n".join([claim(lib.w, "clm-eeeeeeee", POOL, text="Set `retries=3` and `limits=5`."), claim(lib.w, "clm-ffffffff", POOL, 2, "pkg:pypi/other", "Set `proxies=x`."),
-                              claim(lib.w, "clm-gggggggg", POOL, 3, text="Set `verify=False`."),
-                              claim(lib.w, "clm-hhhhhhhh", POOL, 4, text="Set `timeout=5`.")]))
-    run(lib, lib.logdoc)
-    assert set(reasons(lib)) == {C, "clm-hhhhhhhh"}  # `verify` is an ordinary word in its entry, and `timeout` is a name
-
-
-def test_private_reasons(web, site):
-    w = Wiki(web)
+def test_private_texts_are_not_given_to_a_model(web, site):
+    w = web.w = Wiki(web)
     url = put(site, DOC)
     w.rev = web("ingest", url, "--sensitivity", "private")["rev_id"]
-    web.w = w
     w.add(0, claim(w, B, POOL), "ingest", "--source", w.rev)
-    put(site, {**DOC, "Pools": POOL + " Never use 77 of them."})
-    run(web, w.rev[:-3])
+    put(site, {**DOC, "Pools": "Never use 77 of them in one go."})
+    new = run(web, w.rev[:-3])["changed"][0]["to_rev"]
+    t = compare(web)
+    assert (t["task"], t["claims"], t["changes"], t["hidden"]) == (None, [], [], [new]) and "77" not in json.dumps(t)
     hidden = claims(w, "list", "--recheck")[B]["candidates"][0]
-    assert (hidden["section"], hidden["reasons"]) == ("(hidden)", ["section_signal"]) and "Pools" not in json.dumps(hidden)
-    assert "Pools" in claims(w, "list", "--recheck", "--private")[B]["candidates"][0]["reasons"][0]
+    assert (hidden["section"], hidden["reasons"]) == ("(hidden)", ["quote_gone"]) and web("claim", "list")["to_compare"] == 1
+    t = compare(web, "--private")
+    propose(web, t, bbbbbbbb={"verdict": "affected", "rev": new, "quote": "Never use 77 of them in one go."})
+    assert "77" not in json.dumps(claims(w, "list", "--recheck")) and "77" in json.dumps(claims(w, "list", "--recheck", "--private"))

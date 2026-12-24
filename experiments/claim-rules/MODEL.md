@@ -45,6 +45,21 @@ The limits come from 20 §2. The Uvicorn set decides. The httpx set is informati
 - Each run opened only the files of its input folder.
 - One run read all 60 or 72 claims at once and used about 70,000 to 130,000 tokens.
 
+## The same test with the task of the program, 2026-12-24
+
+`brain change compare` gives an agent only the changed sections of the stored pages, not the complete documentation. One run of the large model on Uvicorn (`answers/uvicorn.opus-task.json`):
+
+| Input | Found | False alarms |
+|---|---|---|
+| Complete documentation, run above | 20 of 24 | 3 of 48 |
+| Task of the program | 18 of 24 | 4 of 48 |
+| Task, and the rule for lost quotes: what the user sees | 20 of 24 | 11 of 48 |
+
+- The two claims that the task lost, T12 and T13, are answered by pages that are new in 0.58.0. `brain` does not know a page that nobody stored. The changelog names the new program, but it does not say that it is now the first choice.
+- The rule for lost quotes finds both, but it adds seven false alarms. The opinion of the model stands beside each of them.
+- `brain change propose` accepted all 72 answers: each quote of an `affected` answer is really in the text.
+- This set was known when the program was written, so this is a check and not a new independent test.
+
 ## What the result does not say
 
 - **It does not test if tracked claims are useful.** The models got the claims with their quotes as input, and gave one answer for each. So the result is about the rules that select claims, not about the list. A comparison without a claim list, for example with the wiki pages, was not made.

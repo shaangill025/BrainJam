@@ -76,13 +76,13 @@ flowchart TB
 ```
 
 ```text
-candidates(old, new, changelog_entries):
+candidates(old, new):
+  for claim with evidence in this document:
+    if a quote of the claim is not in the new revision  -> candidate(reason = quote_gone)
   for claim with evidence in this document, or with the same subject:
-    if a quote of the claim is not in the new revision            -> candidate(reason = quote_gone)
-    if the section of the quote has tier signal or removed         -> candidate(reason = section_signal)
-    if a new changelog entry names an identifier in the claim      -> candidate(reason = changelog_term)
-  skip a lost quote that a person already judged for this claim    # no repeated alert
-  otherwise -> not a candidate; no model call
+    an agent compares it with the changed sections      -> affected | uncertain: waits for the user
+                                                           unaffected: recorded, no alert
+  skip a lost quote that was lost in an earlier revision  # no repeated alert
 
 impact(change, claim = affected):
   competencies = required links of the claim, where highest level >= 2
@@ -91,21 +91,27 @@ impact(change, claim = affected):
   prerequisites: list dependent competencies as "may be affected"; open nothing
 ```
 
-**Working now** (`src/brain/currency/candidates.py`, `changelog.py`): the three candidate rules and the verdicts. `impact` is not built, because there are no competencies yet.
+**Working now** (`src/brain/currency/candidates.py`, `comparison.py`): one rule, the comparison by an agent, and the verdicts. `impact` is not built, because there are no competencies yet.
 
-| Command | Effect |
-|---|---|
-| `brain claim list --recheck` | The claims that wait for a decision, each with its reasons |
-| `brain change decide CLAIM VERDICT --reason TEXT` | Records the verdict of the user for all changes that wait for this claim |
-| The same with `--model NAME` | Records a proposal. The claim stays in the list. |
+The rules for changed sections and changelog names were removed on 2026-12-24. On an independent library they gave 23 false alarms, and a model gave 3 (§4). `brain` itself calls no model.
 
-- A changelog is a source with the kind `changelog`, or with a name such as `CHANGELOG.md` or "Release notes". It must have the same `--subject` as the claims, or the claims must cite it.
-- An identifier of a claim is code in its text or quotes, for example `name=`, `some_name`, `--flag` or words in code marks. If the changelog entry marks code, only that code counts. If not, an ordinary word counts only as a name, for example "the verify argument".
-- An entry is skipped if the claim has an `applies` range that does not contain the version of the entry. Corrections of entries for old releases are skipped too.
-- A claim with evidence that is newer than the changelog entry is not a candidate for it.
-- A candidate closes when a person decides `affected` or `unaffected`, when all evidence of the claim from this source is newer, or when the lost words are in the text again. `uncertain` leaves it open.
+| Step | Command | Who |
+|---|---|---|
+| 1. A lost quote is marked | `brain claim list --recheck` | Rule |
+| 2. Give the changed sections and the claims | `brain change compare [PACKAGE or SOURCE] --json` | Program |
+| 3. Store one answer for each claim | `brain change propose FILE --model NAME` | Agent |
+| 4. Decide | `brain change decide CLAIM VERDICT --reason TEXT` | User |
+
+- A task has the claims that cite a changed source, and the claims about the same package (`--subject`). So a new changelog entry is compared with claims that cite only the documentation.
+- `propose` stores all answers or none. Each claim of the task must have an answer. An `affected` answer needs a quote that the program finds in a changed section, old or new.
+- If the claims or sources changed after the task was made, the answers are refused.
+- `to_compare` is the number of claims that nobody compared with the newest sources yet. A claim that is not in the list is safe only as far as the comparison is right.
+- A model can raise an alarm. It cannot close a lost quote, and it cannot change the state of a claim.
+- Private texts are not in the task without `--private`. Their revisions are in `hidden`, and the claims stay in `to_compare`.
+- An alarm closes when the user decides `affected` or `unaffected`, when the claim has newer evidence, or, for a lost quote, when the words are in the text again. `uncertain` leaves it open.
 - `affected` sets the claim to `under_review`. After the correction of the page: `brain claim set CLAIM current`.
-- After `unaffected` for a lost quote, the claim has no place in the new text. Add a quote from the new revision, or the section rule cannot protect it.
+- A page that is new in the documentation is not in the task until someone ingests it. In the test, two of 24 affected claims were missed for this reason.
+- A claim that is newer than the change is not compared with it. A claim with the same ID but new words is not compared again.
 
 A verdict from a model is only a proposal. Only a person's verdict opens a reassessment in Phases 2 to 7. After an `unaffected` verdict, a later wiki run may add a quote from the new revision. The system never moves a quote by itself, because the text may be gone.
 
