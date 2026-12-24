@@ -122,6 +122,7 @@ An immediate quiz score supports none of them.
 | S2 | Exact scan 33 ms p50 at 50k chunks. `IN` filter returned all 50 rows; over-fetch returned 3–8. |
 | S3 | Full candidate rule: recall 1.0 and precision 0.62 on 15 selected claims. Changelog identifiers alone: 1.0 and 0.83. Section flags: 0.60 and 0.43. The sample is too small to choose a rule. |
 | Claim rules | Uvicorn holdout: recall 0.71, precision 0.42 on 72 claims. httpx: 1.00 and 0.30 on 60 claims. |
+| B-LLM, one run each | Uvicorn: large model 0.83 and 0.87, small model 0.71 and 0.89. httpx: both 1.00 and 0.75. |
 | S4 | v0.4 DDL loads. Merge and job rules fail as described in [01](01-existing-artifact-audit.md). |
 | S5 | v0.5 DDL loads. Two affected and two unaffected competencies separated. History kept. Five wrong ways to close a reassessment, a waiver without a reason, and direct changes of attempts are refused. |
 | S6 | Hook setting is lost in a clone. Human-line loss is detected. Interrupted edit is restored. |

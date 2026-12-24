@@ -1,0 +1,290 @@
+{
+ "T01": {
+  "answer": "affected",
+  "evidence": "Settings doc and event-loop concept doc now list zuvloop as a fourth --loop option, so the three-value claim is wrong."
+ },
+ "T02": {
+  "answer": "affected",
+  "evidence": "Settings doc now lists zttp as a fourth --http option, added in changelog 0.52.0."
+ },
+ "T03": {
+  "answer": "affected",
+  "evidence": "Settings doc now lists five --ws options (auto, none, websockets, websockets-sansio, wsproto), adding websockets-sansio from 0.35.0 and 0.50.0, so the four-value claim is wrong."
+ },
+ "T04": {
+  "answer": "affected",
+  "evidence": "Settings doc no longer restricts --ws-max-size to websockets, and changelog 0.46.0 added ws_max_size support to the wsproto implementation."
+ },
+ "T05": {
+  "answer": "affected",
+  "evidence": "Settings doc drops the websockets-only restriction and changelog 0.46.0 added ws_ping_interval support to the wsproto implementation."
+ },
+ "T06": {
+  "answer": "affected",
+  "evidence": "Settings doc drops the websockets-only restriction and changelog 0.46.0 added ws_ping_timeout support to the wsproto implementation, so the claim is no longer correct."
+ },
+ "T07": {
+  "answer": "affected",
+  "evidence": "Settings doc now says 127.0.0.1 and ::1 are trusted by default, per changelog 0.53.0 which added IPv6 loopback to the default FORWARDED_ALLOW_IPS."
+ },
+ "T11": {
+  "answer": "affected",
+  "evidence": "Changelog 0.51.0 removed colorama from the standard extra, and the new installation doc no longer lists it."
+ },
+ "T12": {
+  "answer": "unaffected",
+  "evidence": "Installation doc still says uvicorn[standard] uses uvloop when it is installed, and zuvloop is not part of the standard extra."
+ },
+ "T13": {
+  "answer": "affected",
+  "evidence": "The HTTP protocol concept doc now selects zttp first under --http auto, so httptools is not used whenever it is available."
+ },
+ "T15": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc now says SIGHUP restarts the workers one at a time, which matches the claim's one-after-another restart."
+ },
+ "T16": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says the default process manager automatically restarts child processes that die unexpectedly."
+ },
+ "T17": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says the default process manager kills a child process that is stuck, with the same wording as the old docs."
+ },
+ "T18": {
+  "answer": "affected",
+  "evidence": "Changelog 0.41.0 reduced the log level of 'request limit exceeded' messages, so it is no longer logged as a warning."
+ },
+ "T19": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still describes --limit-max-requests as the maximum number of requests before terminating, and 0.41.0 only added a jitter option."
+ },
+ "T20": {
+  "answer": "affected",
+  "evidence": "Changelog 0.40.0 dropped support for Python 3.9, so the claim that Uvicorn can be run on 3.9 is no longer true."
+ },
+ "T21": {
+  "answer": "unaffected",
+  "evidence": "Python 3.10 is not dropped in any changelog entry (only 3.7, 3.8 and 3.9 were dropped), so running on 3.10 is still supported."
+ },
+ "T22": {
+  "answer": "affected",
+  "evidence": "Changelog 0.38.0 added Python 3.14 support, so 3.13 is no longer the most recent officially supported version."
+ },
+ "T23": {
+  "answer": "uncertain",
+  "evidence": "The new installation doc lists only h11 and click as minimal dependencies and no changelog entry removes typing_extensions, so the Python 3.10 requirement cannot be confirmed either way."
+ },
+ "T24": {
+  "answer": "affected",
+  "evidence": "Changelog 0.50.2 now requires websockets>=13.0 for the default implementation, so the 10.4 compatibility claim no longer holds."
+ },
+ "T26": {
+  "answer": "unaffected",
+  "evidence": "Event-loop concept doc still says the Windows SelectorEventLoop is used with multiple workers, and no changelog entry changes this."
+ },
+ "T27": {
+  "answer": "affected",
+  "evidence": "Changelog 0.52.0 says the websockets library's ISO-8859-1 header encoding is now kept intact, so the surrogateescape encoding claim no longer describes current behaviour."
+ },
+ "T28": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says the SSL context is configured through the --ssl-* options such as keyfile, certfile and ciphers."
+ },
+ "T29": {
+  "answer": "unaffected",
+  "evidence": "The log_config option still accepts a ConfigParser or IO object per the 0.30.0 entry, and 0.45.0 only added os.PathLike."
+ },
+ "T30": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still lists the same six lowercase log levels, and 0.45.0 only made acceptance case-insensitive, so the claim remains correct."
+ },
+ "T33": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says the UvicornWorker class uses the uvloop and httptools implementations."
+ },
+ "T34": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says connections without a Connection: Close header stay open until the keep-alive timeout."
+ },
+ "T35": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says a Connection: Close header makes Uvicorn close the connection after the response."
+ },
+ "T36": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says responses and tasks must complete within the configured shutdown timeouts."
+ },
+ "T37": {
+  "answer": "uncertain",
+  "evidence": "The new docs describe custom loop factories but never mention asyncio.run, and changelog 0.36.x changed loop setup without stating whether asyncio.run is still used."
+ },
+ "T38": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes the escaping of the request path before console logging, so the claim is still correct."
+ },
+ "T40": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still describes --header as adding a custom default response header as a Name:Value pair."
+ },
+ "V01": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says CLI options and uvicorn.run() arguments take precedence over environment variables."
+ },
+ "V02": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says the bind host can be set with the UVICORN_* environment variable prefix, as in UVICORN_HOST."
+ },
+ "V03": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says passing 0 to --port makes Uvicorn pick a free port."
+ },
+ "V04": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still lists the default excluded patterns as .*, .py[cod], .sw.*, ~*."
+ },
+ "V05": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says --ws-max-queue defaults to 32 and is only available with the websockets protocol."
+ },
+ "V06": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still says the --no-date-header flag has no effect on the websockets implementation."
+ },
+ "V07": {
+  "answer": "affected",
+  "evidence": "Settings doc now says the --ssl-ciphers default is OpenSSL's safe defaults, and changelog 0.48.0 changed the default from TLSv1."
+ },
+ "V08": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still describes --timeout-graceful-shutdown as the maximum seconds to wait before requests are terminated."
+ },
+ "V09": {
+  "answer": "unaffected",
+  "evidence": "Index doc now lists HTTP/2 as well, but HTTP/1.1 and WebSockets are still supported, so the claim remains correct."
+ },
+ "V10": {
+  "answer": "uncertain",
+  "evidence": "The installation and WebSocket docs still say websockets is the default, but changelog 0.50.0 made websockets-sansio the default when websockets is installed, so the docs conflict."
+ },
+ "V11": {
+  "answer": "unaffected",
+  "evidence": "Installation doc still says watchfiles is used by default for --reload when installed through uvicorn[standard]."
+ },
+ "V12": {
+  "answer": "unaffected",
+  "evidence": "Index doc still shows uvicorn.Server.serve() for use inside an already running async environment."
+ },
+ "V13": {
+  "answer": "unaffected",
+  "evidence": "Index doc still shows uvicorn --factory main:create_app for application factories."
+ },
+ "V14": {
+  "answer": "unaffected",
+  "evidence": "The uvicorn.workers deprecation and the UvicornH11Worker recommendation already appear in the 0.34.3 docs, so nothing changed between old and new."
+ },
+ "V15": {
+  "answer": "unaffected",
+  "evidence": "ASGI concept doc still says applications should raise an exception for scope types they do not handle."
+ },
+ "V16": {
+  "answer": "uncertain",
+  "evidence": "The ASGI concept doc still shows server as a (host, port) tuple, but changelog 0.41.0 added a socket path to scope['server'] without docs showing its shape."
+ },
+ "V17": {
+  "answer": "unaffected",
+  "evidence": "The asgi concept doc still reads more_body with a default of False, which matches the claim."
+ },
+ "V18": {
+  "answer": "unaffected",
+  "evidence": "The ASGI concept doc still shows streaming by sending http.response.body messages with more_body True, which matches the claim."
+ },
+ "V19": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says Uvicorn always sends response header names in lowercase, and no changelog entry changes this."
+ },
+ "V20": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says 100 Continue is only sent when the application calls receive."
+ },
+ "V21": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says Uvicorn strips the response body from HEAD requests."
+ },
+ "V22": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says an exception before a response is sent gives a 500 Server Error response."
+ },
+ "V23": {
+  "answer": "unaffected",
+  "evidence": "Server-behavior doc still says pipelined requests are queued and only processed after the previous response is done."
+ },
+ "V24": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says an app instance can only be passed to uvicorn.run() without multiple workers or reload."
+ },
+ "V25": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says Uvicorn starts worker processes with spawn and not pre-fork."
+ },
+ "V26": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says SIGTTIN adds one worker process."
+ },
+ "V27": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says --limit-concurrency is not yet supported when running with Gunicorn."
+ },
+ "V28": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still shows a UvicornWorker subclass with CONFIG_KWARGS, and the workers-module deprecation already appears in the 0.34.3 docs."
+ },
+ "V29": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still shows the supervisor command using --fd 0 to take over the socket."
+ },
+ "V30": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still shows running with --ssl-keyfile and --ssl-certfile."
+ },
+ "V31": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says that when ProxyHeadersMiddleware finds a trusted client value the client port is set to 0."
+ },
+ "V32": {
+  "answer": "unaffected",
+  "evidence": "Deployment doc still says that behind a UNIX domain socket the initial client will be None."
+ },
+ "V33": {
+  "answer": "unaffected",
+  "evidence": "Docker deployment doc still uses CMD with uv run uvicorn bound to 0.0.0.0 port 8000."
+ },
+ "V34": {
+  "answer": "unaffected",
+  "evidence": "Docker deployment doc still recommends letting the orchestration system manage the number of containers."
+ },
+ "V35": {
+  "answer": "unaffected",
+  "evidence": "Docker deployment doc still sets UVICORN_RELOAD=true in the Compose example."
+ },
+ "V36": {
+  "answer": "unaffected",
+  "evidence": "Changelog 0.33.0 removed WatchGod support and this historical fact is still true in 0.58.0."
+ },
+ "V37": {
+  "answer": "unaffected",
+  "evidence": "Changelog 0.24.0 added UVICORN_APP and no later entry removes or changes it."
+ },
+ "V38": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes the 1012 close code on shutdown for WebSockets, so the claim is still correct."
+ },
+ "V39": {
+  "answer": "unaffected",
+  "evidence": "Settings doc still gives --reload-delay a default of 0.25."
+ },
+ "V40": {
+  "answer": "unaffected",
+  "evidence": "Changelog 0.50.0 keeps exit code 3 for startup failures, so the claim that a worker start failure exits with 3 still holds."
+ }
+}
