@@ -20,7 +20,9 @@ The first half is a technical test. It can finish in Phase 2. The second half ne
 
 The holdout has at least 30 affected and 30 unaffected claims. With 30, one missed claim is 3 points, so the report gives counts and intervals, not only percentages. If one release has too few affected claims, use more releases.
 
-**Result of the rules, 2026-12-24.** On the independent library Uvicorn, the three rules found 17 of 24 affected claims, with 23 false alarms in 48. That is below the 85% limit of this section. All 7 missed claims have their quote in the changelog. Method, limits and data: [`experiments/claim-rules`](../experiments/claim-rules/README.md). Interpretation can remove false alarms, but it cannot find a claim that the rules missed. So the rules must change and need a new holdout. B-LLM is not measured yet, and it decides if the claim registry stays.
+**Result of the rules, 2026-12-24.** On the independent library Uvicorn, the three rules found 17 of 24 affected claims, with 23 false alarms in 48. That is below the 85% limit of this section. All 7 missed claims have their quote in the changelog. Method, limits and data: [`experiments/claim-rules`](../experiments/claim-rules/README.md). Interpretation can remove false alarms, but it cannot find a claim that the rules missed. 
+
+**Result of B-LLM, 2026-12-24.** A model that read the same documents and claims found 17 (small model) and 20 (large model) of the 24, with 2 and 3 false alarms ([result](../experiments/claim-rules/MODEL.md)). The stop rule applies to the candidate rules: a model comparison replaces them. The models got the tracked claims as input, so this test does not show that the claims themselves have no value. A comparison without a claim list is not made. **Open:** the user decides if the claims stay as the input and the place for verdicts.
 
 If E1 fails, keep the wiki, the learner store and revisions. Drop tracked claims and use section-level "source changed" notes.
 

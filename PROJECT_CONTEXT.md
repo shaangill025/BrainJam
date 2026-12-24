@@ -104,4 +104,4 @@ All questions and defaults: [23](docs/23-open-questions-and-risks.md).
 ## Next steps
 
 1. Ingest one real source with the skill.
-2. The remaining parts of BL-05 and BL-15 (address rules, `forget`), then the baseline B-LLM on the frozen sets, because the candidate rules found only 17 of 24 affected claims on an independent library ([result](experiments/claim-rules/README.md)). After that: better rules with a new holdout, or no tracked claims.
+2. The remaining parts of BL-05 and BL-15 (address rules, `forget`), then a decision about the candidate rules. On an independent library they found 17 of 24 affected claims with 23 false alarms; a large model that read both releases found 20 with 3 ([result](experiments/claim-rules/MODEL.md)). Proposal: a model comparison replaces the rules, and the tracked claims stay as its input.
