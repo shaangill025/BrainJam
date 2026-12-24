@@ -66,7 +66,8 @@ brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]  
 brain learner context | competency add | item add | attempt add | intervention add | grade confirm|dispute
 brain learner status | plan --minutes N | export | import
 brain change list [--source S] [--all] | show REV
-brain change decide CLAIM VERDICT --reason TEXT [--model NAME]
+brain change decide CLAIM VERDICT --reason TEXT
+brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add | scan | list
 brain mcp --profile read|author|learn
@@ -112,7 +113,7 @@ All are read-only.
 | `learn_intervention` | Competency, method, reason | Time of teaching |
 | `learn_attempt` | `Attempt/1`. A message with a grader type or an "observed" label is refused. | Outcome, new status, reasons |
 | `learn_misconception` | Record or occurrence | Status |
-| `change_decide` | `ImpactDecision/1` | Stored as a proposal with basis `llm`. Only the CLI can store basis `human`. |
+| `change_propose` | `ComparisonResult/1` | Stored as proposals with basis `llm`. Only the CLI can store basis `human`. |
 
 There is no tool for a level, a deletion, a shell command, a URL request or a free path.
 

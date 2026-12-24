@@ -1,0 +1,290 @@
+{
+ "T01": {
+  "answer": "affected",
+  "evidence": "`--loop` now also accepts `zuvloop`."
+ },
+ "T02": {
+  "answer": "affected",
+  "evidence": "`--http` now also accepts `zttp`."
+ },
+ "T03": {
+  "answer": "affected",
+  "evidence": "`--ws` now also accepts `websockets-sansio`."
+ },
+ "T04": {
+  "answer": "affected",
+  "evidence": "The maximum message size is now also applied by `wsproto`."
+ },
+ "T05": {
+  "answer": "affected",
+  "evidence": "The ping interval is now also supported by `wsproto`."
+ },
+ "T06": {
+  "answer": "affected",
+  "evidence": "The ping timeout is now also supported by `wsproto`."
+ },
+ "T07": {
+  "answer": "affected",
+  "evidence": "The IPv6 loopback `::1` is now also trusted by default."
+ },
+ "T11": {
+  "answer": "affected",
+  "evidence": "`colorama` was removed from the `standard` extra in 0.51.0."
+ },
+ "T12": {
+  "answer": "unaffected",
+  "evidence": "`uvloop` is still an option and no text reports a change to its automatic use."
+ },
+ "T13": {
+  "answer": "unaffected",
+  "evidence": "`httptools` is still an option and no text reports a change to its automatic use."
+ },
+ "T15": {
+  "answer": "unaffected",
+  "evidence": "Workers are still restarted gracefully one at a time on `SIGHUP`."
+ },
+ "T16": {
+  "answer": "affected",
+  "evidence": "A worker that exits with code 3 now stops the supervisor instead of being restarted."
+ },
+ "T17": {
+  "answer": "unaffected",
+  "evidence": "The worker healthcheck timeout became configurable, but stuck processes are still killed."
+ },
+ "T18": {
+  "answer": "affected",
+  "evidence": "The log level of the request limit message was reduced in 0.41.0, so it is no longer a warning."
+ },
+ "T19": {
+  "answer": "unaffected",
+  "evidence": "The option keeps its meaning; the new jitter is optional and 0 by default."
+ },
+ "T20": {
+  "answer": "affected",
+  "evidence": "Support for Python 3.9 was dropped in 0.40.0."
+ },
+ "T21": {
+  "answer": "unaffected",
+  "evidence": "Only Python 3.9 was dropped, so 3.10 is still supported."
+ },
+ "T22": {
+  "answer": "affected",
+  "evidence": "Python 3.14 is supported since 0.38.0."
+ },
+ "T23": {
+  "answer": "unaffected",
+  "evidence": "Only Python 3.9 was dropped, and no change to this dependency is reported."
+ },
+ "T24": {
+  "answer": "affected",
+  "evidence": "`websockets>=13.0` is now required."
+ },
+ "T26": {
+  "answer": "uncertain",
+  "evidence": "Event loop setup was reworked in 0.36.0 (custom loops, `Config.setup_event_loop()` removed), but the texts do not say if the Windows policy is still set."
+ },
+ "T27": {
+  "answer": "uncertain",
+  "evidence": "0.52.0 changed the handling of non-ASCII request headers for websockets 17.0, but the texts do not say if `surrogateescape` is still used."
+ },
+ "T28": {
+  "answer": "affected",
+  "evidence": "An `ssl_context_factory` can now also configure the SSL context for cases the flags do not cover."
+ },
+ "T29": {
+  "answer": "affected",
+  "evidence": "`log_config` now also accepts `os.PathLike`."
+ },
+ "T30": {
+  "answer": "affected",
+  "evidence": "Log level strings are now accepted case-insensitively, so lowercase is no longer required."
+ },
+ "T33": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "T34": {
+  "answer": "unaffected",
+  "evidence": "Keep-alive timeout behaviour is unchanged by default; age-limited connections carry `Connection: close`."
+ },
+ "T35": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "T36": {
+  "answer": "unaffected",
+  "evidence": "The configured timeouts still bound the graceful shutdown; the lame duck period is optional."
+ },
+ "T37": {
+  "answer": "unaffected",
+  "evidence": "No changed text reports that `asyncio.run` or the fresh event loop was replaced."
+ },
+ "T38": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "T40": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V01": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V02": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V03": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V04": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V05": {
+  "answer": "unaffected",
+  "evidence": "The new settings text keeps the default 32 and the `websockets` restriction."
+ },
+ "V06": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V07": {
+  "answer": "affected",
+  "evidence": "The default is now OpenSSL's defaults and not `TLSv1`."
+ },
+ "V08": {
+  "answer": "unaffected",
+  "evidence": "The option keeps its meaning; the new lame duck period is optional and 0 by default."
+ },
+ "V09": {
+  "answer": "affected",
+  "evidence": "Uvicorn now also supports HTTP/2."
+ },
+ "V10": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V11": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V12": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V13": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V14": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V15": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V16": {
+  "answer": "affected",
+  "evidence": "Since 0.41.0 `scope[\"server\"]` can also carry a socket path."
+ },
+ "V17": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V18": {
+  "answer": "unaffected",
+  "evidence": "The documentation removed or moved this text, but no change of the behaviour is reported."
+ },
+ "V19": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V20": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V21": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V22": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V23": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V24": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V25": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V26": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V27": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V28": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V29": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V30": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V31": {
+  "answer": "affected",
+  "evidence": "Since 0.45.0 the middleware preserves the forwarded client port instead of always setting 0."
+ },
+ "V32": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V33": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V34": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V35": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V36": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V37": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V38": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V39": {
+  "answer": "unaffected",
+  "evidence": "No changed section reports a change to this behaviour."
+ },
+ "V40": {
+  "answer": "unaffected",
+  "evidence": "Exit code 3 still applies and was extended to all startup failures."
+ }
+}

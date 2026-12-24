@@ -49,6 +49,8 @@ Eight claims about contributing and sponsorship, and five that had the quote of 
 
 ## Run again
 
+Two of the three rules were removed after this test. To repeat it, use the commit that has both the rules and this program: `git worktree add ../rules aefc2f2`. The present code gives other numbers.
+
 The releases are not in this repository. Unpack the two tags of `encode/httpx` or `Kludex/uvicorn`, then:
 
 ```bash
