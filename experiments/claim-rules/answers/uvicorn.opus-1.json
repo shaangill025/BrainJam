@@ -1,0 +1,290 @@
+{
+ "T01": {
+  "answer": "affected",
+  "evidence": "--loop now also accepts zuvloop (0.53.0) and custom importable loops (0.36.0)."
+ },
+ "T02": {
+  "answer": "affected",
+  "evidence": "--http now also accepts zttp (0.52.0) and importable strings (0.36.0)."
+ },
+ "T03": {
+  "answer": "affected",
+  "evidence": "--ws now also accepts websockets-sansio (0.35.0) and importable strings (0.36.0), and websockets is deprecated (0.50.0)."
+ },
+ "T04": {
+  "answer": "affected",
+  "evidence": "0.46.0 added ws_max_size support to wsproto and the settings page no longer restricts it to websockets."
+ },
+ "T05": {
+  "answer": "affected",
+  "evidence": "0.46.0 added ws_ping_interval support to wsproto and 0.44.0 keepalive pings to websockets-sansio; the restriction was dropped from the settings page."
+ },
+ "T06": {
+  "answer": "affected",
+  "evidence": "0.46.0 added ws_ping_timeout support to wsproto and 0.44.0 keepalive pings to websockets-sansio; the restriction was dropped from the settings page."
+ },
+ "T07": {
+  "answer": "affected",
+  "evidence": "0.53.0 added the IPv6 loopback: the settings page now says 127.0.0.1 and ::1 are trusted by default."
+ },
+ "T11": {
+  "answer": "affected",
+  "evidence": "0.51.0 removed colorama from the standard extra."
+ },
+ "T12": {
+  "answer": "affected",
+  "evidence": "The event loop page says --loop auto now prefers zuvloop when installed and uses uvloop only if zuvloop is not available."
+ },
+ "T13": {
+  "answer": "affected",
+  "evidence": "The HTTP protocols page says --http auto now prefers zttp when installed and uses httptools only if zttp is not available."
+ },
+ "T15": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this; workers are still restarted gracefully one at a time, now with the replacement started first (0.51.0)."
+ },
+ "T16": {
+  "answer": "affected",
+  "evidence": "Since 0.50.0 the supervisor stops when a worker exits with code 3 instead of restarting it."
+ },
+ "T17": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this; 0.37.0 only made the healthcheck timeout configurable."
+ },
+ "T18": {
+  "answer": "affected",
+  "evidence": "0.41.0 reduced the log level of the 'request limit exceeded' messages, so it is no longer a warning."
+ },
+ "T19": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this; the new --limit-max-requests-jitter defaults to 0."
+ },
+ "T20": {
+  "answer": "affected",
+  "evidence": "0.40.0 dropped support for Python 3.9."
+ },
+ "T21": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; only Python 3.9 was dropped (0.40.0)."
+ },
+ "T22": {
+  "answer": "affected",
+  "evidence": "0.38.0 added support for Python 3.14."
+ },
+ "T23": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; Python 3.10 is still supported and no dependency change for typing_extensions is listed."
+ },
+ "T24": {
+  "answer": "affected",
+  "evidence": "0.50.2 requires websockets>=13.0."
+ },
+ "T26": {
+  "answer": "affected",
+  "evidence": "0.36.0 introduced custom loops and removed Config.setup_event_loop(); the event loop page now says SelectorEventLoop itself is used with multiple workers, not a policy."
+ },
+ "T27": {
+  "answer": "affected",
+  "evidence": "0.52.0 changed the header handling for websockets 17.0, which encodes headers with ISO-8859-1, and the legacy websockets implementation is deprecated since 0.50.0."
+ },
+ "T28": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this; ssl_context_factory (0.47.0) is only an addition for advanced cases."
+ },
+ "T29": {
+  "answer": "affected",
+  "evidence": "0.45.0 also accepts os.PathLike for log_config, so the list of accepted types is incomplete."
+ },
+ "T30": {
+  "answer": "affected",
+  "evidence": "0.45.0 made log_level strings case-insensitive, so names no longer have to be lowercase."
+ },
+ "T33": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this; no changelog entry changes the worker class."
+ },
+ "T34": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this; the new connection max age is off by default."
+ },
+ "T35": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this; 0.53.0 only fixed parsing of comma-separated close tokens."
+ },
+ "T36": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "T37": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; the custom loop support of 0.36.0 still starts a fresh event loop."
+ },
+ "T38": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; no entry touches path escaping in the log."
+ },
+ "T40": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V01": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V02": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V03": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V04": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V05": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this; limit, default and restriction are the same."
+ },
+ "V06": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this."
+ },
+ "V07": {
+  "answer": "affected",
+  "evidence": "0.48.0 changed the ssl_ciphers default to None, which uses the OpenSSL defaults."
+ },
+ "V08": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this; the new lame duck period comes before it and defaults to 0."
+ },
+ "V09": {
+  "answer": "affected",
+  "evidence": "0.53.0 added experimental HTTP/2 support and the index now lists HTTP/1.1, HTTP/2 and WebSockets."
+ },
+ "V10": {
+  "answer": "unaffected",
+  "evidence": "new/docs/installation.md still states this; the default websockets-sansio implementation also uses the websockets package."
+ },
+ "V11": {
+  "answer": "unaffected",
+  "evidence": "new/docs/installation.md still states this."
+ },
+ "V12": {
+  "answer": "unaffected",
+  "evidence": "new/docs/index.md still states this."
+ },
+ "V13": {
+  "answer": "unaffected",
+  "evidence": "new/docs/index.md still states this."
+ },
+ "V14": {
+  "answer": "unaffected",
+  "evidence": "new/docs/index.md still states this; the module was already deprecated in the old release."
+ },
+ "V15": {
+  "answer": "unaffected",
+  "evidence": "new/docs/concepts/asgi.md still states this."
+ },
+ "V16": {
+  "answer": "affected",
+  "evidence": "0.41.0 added the socket path to scope['server'], so with a UNIX socket it is not a host and port number."
+ },
+ "V17": {
+  "answer": "unaffected",
+  "evidence": "new/docs/concepts/asgi.md still states this."
+ },
+ "V18": {
+  "answer": "unaffected",
+  "evidence": "new/docs/concepts/asgi.md still states this."
+ },
+ "V19": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "V20": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "V21": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "V22": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "V23": {
+  "answer": "unaffected",
+  "evidence": "new/docs/server-behavior.md still states this."
+ },
+ "V24": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V25": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V26": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V27": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V28": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this; uvicorn.workers was already deprecated in the old release."
+ },
+ "V29": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V30": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V31": {
+  "answer": "affected",
+  "evidence": "0.45.0 preserves forwarded client ports in the proxy headers middleware, so the port is not always set to 0 (the deployment page text was not updated)."
+ },
+ "V32": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/index.md still states this."
+ },
+ "V33": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/docker.md still states this."
+ },
+ "V34": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/docker.md still states this."
+ },
+ "V35": {
+  "answer": "unaffected",
+  "evidence": "new/docs/deployment/docker.md still states this."
+ },
+ "V36": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; the reloader still uses only watchfiles or modification times."
+ },
+ "V37": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; the settings page still describes the UVICORN_ environment variables."
+ },
+ "V38": {
+  "answer": "unaffected",
+  "evidence": "No changelog entry after 0.34.3 changes this; the WebSocket close fixes do not mention another shutdown code."
+ },
+ "V39": {
+  "answer": "unaffected",
+  "evidence": "new/docs/settings.md still states this; the default is still 0.25."
+ },
+ "V40": {
+  "answer": "unaffected",
+  "evidence": "0.50.0 keeps exit code 3 and extends it to every startup failure."
+ }
+}

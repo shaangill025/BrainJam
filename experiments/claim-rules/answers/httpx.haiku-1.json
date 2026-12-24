@@ -1,0 +1,242 @@
+{
+ "C01": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the verify argument as a string is now deprecated and will raise warnings, and ssl.md now shows an SSL context instead."
+ },
+ "C02": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the cert argument is now deprecated and will raise warnings, and ssl.md now recommends load_cert_chain on an SSL context instead."
+ },
+ "C03": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the verify argument as a string is now deprecated and will raise warnings, so passing a bundle path to verify is no longer the recommended way."
+ },
+ "C04": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the deprecated proxies argument has now been removed, so the claim that it still works is no longer true."
+ },
+ "C05": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the deprecated app argument has now been removed, so the app shortcut no longer works."
+ },
+ "H01": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still shows a list param value repeating the key in the query string."
+ },
+ "H02": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still says zstd decoding needs the zstandard package installed."
+ },
+ "H03": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still says the content argument takes bytes or a generator yielding bytes."
+ },
+ "H04": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still says response.content and response.text raise errors for streamed responses."
+ },
+ "H05": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still describes HTTPError as the base class of RequestError and HTTPStatusError."
+ },
+ "H06": {
+  "answer": "unaffected",
+  "evidence": "async.md is unchanged and still says the developer must call Response.aclose() in manual streaming mode."
+ },
+ "H07": {
+  "answer": "unaffected",
+  "evidence": "async.md is unchanged and still says HTTPX auto-detects asyncio or trio."
+ },
+ "H08": {
+  "answer": "unaffected",
+  "evidence": "exceptions.md is unchanged and still lists the four stream exceptions under StreamError."
+ },
+ "H09": {
+  "answer": "unaffected",
+  "evidence": "api.md is unchanged and still defines elapsed as the time until close() is called on the response."
+ },
+ "H10": {
+  "answer": "unaffected",
+  "evidence": "troubleshooting.md is unchanged and still says HTTPX does not properly support HTTPS proxies."
+ },
+ "H11": {
+  "answer": "unaffected",
+  "evidence": "index.md is unchanged apart from a shell prompt and still says the CLI needs httpx[cli]."
+ },
+ "H12": {
+  "answer": "unaffected",
+  "evidence": "logging.md is unchanged in its text and still says httpx and httpcore loggers can be configured separately."
+ },
+ "H13": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md is unchanged and still says response.url returns a URL instance."
+ },
+ "H14": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md still says .get/.delete/.head/.options do not support content, files, data or json, and nothing in the 0.28 changelog changes this."
+ },
+ "H15": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md is unchanged and still says str request bodies are encoded as utf-8."
+ },
+ "H16": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md is unchanged and still says response.is_success is provided and there is no is_ok."
+ },
+ "H17": {
+  "answer": "unaffected",
+  "evidence": "http2.md is unchanged and still shows httpx.AsyncClient(http2=True) to enable HTTP/2."
+ },
+ "H18": {
+  "answer": "unaffected",
+  "evidence": "environment_variables.md still says trust_env set to False makes HTTPX ignore environment variables, and the proxy section is unchanged."
+ },
+ "H19": {
+  "answer": "affected",
+  "evidence": "The SSL_CERT_FILE section was removed from environment_variables.md, and ssl.md now says HTTPX does not automatically use SSL_CERT_FILE and it must be enabled explicitly."
+ },
+ "H20": {
+  "answer": "unaffected",
+  "evidence": "authentication.md is unchanged and still shows httpx.NetRCAuth(file=...) with a file path."
+ },
+ "H21": {
+  "answer": "unaffected",
+  "evidence": "authentication.md is unchanged and still shows auth_flow(request) yielding the requests to send."
+ },
+ "H22": {
+  "answer": "unaffected",
+  "evidence": "authentication.md is unchanged and still shows requires_response_body = True on a custom Auth class."
+ },
+ "H23": {
+  "answer": "unaffected",
+  "evidence": "clients.md is unchanged and still says the top-level API establishes a new connection for every request."
+ },
+ "H24": {
+  "answer": "unaffected",
+  "evidence": "clients.md is unchanged and still says headers, query parameters and cookies are combined with request values."
+ },
+ "H25": {
+  "answer": "unaffected",
+  "evidence": "clients.md is unchanged and still shows base_url being prepended to request URLs."
+ },
+ "H26": {
+  "answer": "unaffected",
+  "evidence": "clients.md is unchanged and still says the MIME type is guessed from the file name with application/octet-stream as the fallback."
+ },
+ "H27": {
+  "answer": "unaffected",
+  "evidence": "proxies.md is unchanged apart from a shell prompt and still shows credentials in the proxy URL."
+ },
+ "H28": {
+  "answer": "unaffected",
+  "evidence": "ssl.md now reads 'By default the certifi CA bundle is used for SSL verification', so the claim still holds."
+ },
+ "H29": {
+  "answer": "affected",
+  "evidence": "The cert argument is deprecated in the 0.28.0 changelog, and ssl.md no longer documents the (cert, key, password) tuple form, replacing it with load_cert_chain."
+ },
+ "H30": {
+  "answer": "unaffected",
+  "evidence": "extensions.md is unchanged and still requires the trace handler to be an async def function in async code."
+ },
+ "H31": {
+  "answer": "unaffected",
+  "evidence": "extensions.md is unchanged and still documents the sni_hostname request extension with the same example."
+ },
+ "H32": {
+  "answer": "unaffected",
+  "evidence": "extensions.md is unchanged and the target extension is a literal bytes value, so the 0.28 percent-escape review does not change it."
+ },
+ "H33": {
+  "answer": "unaffected",
+  "evidence": "resource-limits.md is unchanged and still gives max_connections a default of 100 with None for no limit."
+ },
+ "H34": {
+  "answer": "unaffected",
+  "evidence": "event-hooks.md is unchanged and still says hooks on httpx.AsyncClient must be async functions."
+ },
+ "H35": {
+  "answer": "unaffected",
+  "evidence": "timeouts.md is unchanged and still shows httpx.Timeout(10.0, connect=60.0) with per-phase overrides."
+ },
+ "H36": {
+  "answer": "unaffected",
+  "evidence": "text-encodings.md is unchanged and still describes default_encoding as a callable taking bytes and returning a charset."
+ },
+ "H37": {
+  "answer": "unaffected",
+  "evidence": "transports.md is unchanged and still limits transport retries to ConnectError and ConnectTimeout."
+ },
+ "H38": {
+  "answer": "unaffected",
+  "evidence": "transports.md is unchanged and still shows httpx.HTTPTransport(uds=...) for Unix domain sockets."
+ },
+ "H39": {
+  "answer": "unaffected",
+  "evidence": "transports.md is unchanged and still states HTTPX does not trigger ASGI lifespan events."
+ },
+ "H40": {
+  "answer": "unaffected",
+  "evidence": "transports.md is unchanged and still shows a mounts entry mapping a URL pattern to None to exempt it from the proxy."
+ },
+ "H41": {
+  "answer": "unaffected",
+  "evidence": "The ValueError change is in the 0.25.1 changelog, which predates 0.27.2, and nothing new changes it."
+ },
+ "H42": {
+  "answer": "unaffected",
+  "evidence": "The iter_lines newline change is in the 0.24.0 changelog, which predates 0.27.2, and nothing newer changes it."
+ },
+ "H43": {
+  "answer": "unaffected",
+  "evidence": "No 0.28 changelog entry or doc page changes the chunked upload behaviour, and the 0.23.2 changelog entry still stands."
+ },
+ "H44": {
+  "answer": "unaffected",
+  "evidence": "The one-open-only rule is in an old changelog entry, and no 0.28 changelog entry or doc page changes it."
+ },
+ "H45": {
+  "answer": "unaffected",
+  "evidence": "The auth=None bypass is in an old changelog entry, and no 0.28 change or doc page removes it."
+ },
+ "U01": {
+  "answer": "unaffected",
+  "evidence": "timeouts.md is unchanged and still gives 5 seconds of network inactivity as the default."
+ },
+ "U02": {
+  "answer": "unaffected",
+  "evidence": "transports.md is unchanged and still shows httpx.HTTPTransport(retries=1) with the same retry behaviour."
+ },
+ "U03": {
+  "answer": "unaffected",
+  "evidence": "quickstart.md is unchanged and still describes the follow_redirects parameter for redirect handling."
+ },
+ "U04": {
+  "answer": "unaffected",
+  "evidence": "http2.md is unchanged apart from a shell prompt and still says HTTP/2 support is not enabled by default."
+ },
+ "U05": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md still says SSL configuration should be passed on client instantiation rather than to the request method, and the 0.28 changes do not add per-request TLS settings."
+ },
+ "U06": {
+  "answer": "unaffected",
+  "evidence": "ssl.md still shows httpx.get(..., verify=False) to disable verification for a request, and 0.28.1 fixes it further."
+ },
+ "U07": {
+  "answer": "unaffected",
+  "evidence": "resource-limits.md is unchanged and still shows httpx.Limits with max_keepalive_connections and max_connections."
+ },
+ "U08": {
+  "answer": "unaffected",
+  "evidence": "proxies.md is unchanged apart from a shell prompt and still says SOCKS needs httpx[socks]."
+ },
+ "U09": {
+  "answer": "affected",
+  "evidence": "The SSL_CERT_FILE section was removed from environment_variables.md, and ssl.md says the variable is not used automatically unless enabled explicitly."
+ },
+ "U10": {
+  "answer": "unaffected",
+  "evidence": "compatibility.md still says to read the entire response body, and the rewrite only fixed request.text to response.text."
+ }
+}
