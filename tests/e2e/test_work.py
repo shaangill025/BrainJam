@@ -124,6 +124,16 @@ def test_a_stopped_run_continues(web, site, how):
     assert web("doctor")["findings"] == [] and web.git("status", "--porcelain") == ""
 
 
+def test_a_signal_to_the_converter_does_not_lose_the_page(web, site):
+    # Ctrl-C can reach the converter in the moment when it starts. The page is good, so it must not count as failed.
+    load(web, [page(site, "/p0")])
+    p = subprocess.Popen([Path(sys.executable).parent / "brain", "work", "--json"], env=web.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    while not (found := subprocess.run(["pgrep", "-P", str(p.pid), "-f", "brain.acquire.convert"], capture_output=True, text=True).stdout.split()):
+        assert p.poll() is None
+    os.kill(int(found[0]), signal.SIGTERM)
+    assert json.loads(p.communicate(timeout=20)[0])["stored"] == 1 and web.sql("SELECT status FROM job") == [("done",)]
+
+
 def test_two_runs_do_not_share_a_job(web, site):
     web.limits(interval_seconds=0.05)
     load(web, [page(site, f"/p{i}") for i in range(12)])
