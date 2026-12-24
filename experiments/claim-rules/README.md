@@ -42,7 +42,9 @@ Eight claims about contributing and sponsorship, and five that had the quote of 
 - 24 affected claims, not the 30 that the design asks for. The intervals are wide.
 - The claims T are chosen because something changed near them. Real notes have fewer affected claims, so real precision is lower: for the blind Uvicorn claims it was 4 of 18.
 - Writers and labellers are models from one company. The person who wrote the rules, also a model, decided the four disputes. No person has checked a label yet: see [SAMPLE.md](SAMPLE.md).
-- No claim has an `applies` range, and no model interprets the alarms. The baseline B-LLM was not run.
+- No claim has an `applies` range, and no model interprets the alarms.
+- The changelog file of Uvicorn 0.58.0 ends at 0.54.0. Later changes are only on GitHub, so a change after 0.54.0 can be missing for every method.
+- A model that compares the two releases was tested later on the same claims, and it was better: [MODEL.md](MODEL.md).
 - `score.py` calls the rules directly. It does not make wiki pages.
 
 ## Run again

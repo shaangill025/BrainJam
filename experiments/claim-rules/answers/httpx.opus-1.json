@@ -1,0 +1,242 @@
+{
+ "C01": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says `verify` as a string is now deprecated and raises warnings; the new ssl.md passes an `ssl.SSLContext` instead."
+ },
+ "C02": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the `cert` argument is now deprecated and raises warnings; the new ssl.md uses `ctx.load_cert_chain()` with `verify=ctx`."
+ },
+ "C03": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says `verify` as a string is now deprecated and raises warnings; the new ssl.md passes an `ssl.SSLContext` instead."
+ },
+ "C04": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the deprecated `proxies` argument has now been removed."
+ },
+ "C05": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the deprecated `app` argument has now been removed."
+ },
+ "H01": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H02": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H03": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H04": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H05": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H06": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/async.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H07": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/async.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H08": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/exceptions.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H09": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/api.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H10": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/troubleshooting.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H11": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/index.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H12": {
+  "answer": "unaffected",
+  "evidence": "The sentence in logging.md is unchanged; only the sample log output was updated."
+ },
+ "H13": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/compatibility.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H14": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/compatibility.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H15": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/compatibility.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H16": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/compatibility.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H17": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/http2.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H18": {
+  "answer": "unaffected",
+  "evidence": "The `trust_env` text in environment_variables.md is unchanged and still applies to the proxy variables."
+ },
+ "H19": {
+  "answer": "affected",
+  "evidence": "The new ssl.md says httpx does not automatically pull in `SSL_CERT_FILE` or `SSL_CERT_DIR` and they must be enabled explicitly; the section was removed from environment_variables.md."
+ },
+ "H20": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/authentication.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H21": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/authentication.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H22": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/authentication.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H23": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/clients.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H24": {
+  "answer": "unaffected",
+  "evidence": "The merging text in clients.md is unchanged; the 0.28.0 `params={}` bugfix concerns an existing URL querystring, not the combination of client and request values."
+ },
+ "H25": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/clients.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H26": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/clients.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H27": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/proxies.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H28": {
+  "answer": "unaffected",
+  "evidence": "The new ssl.md still says the certifi CA bundle is used by default; the changelog only makes its import lazy."
+ },
+ "H29": {
+  "answer": "affected",
+  "evidence": "The 0.28.0 changelog says the `cert` argument is now deprecated and raises warnings; the new ssl.md uses `ctx.load_cert_chain()` with `verify=ctx`."
+ },
+ "H30": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/extensions.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H31": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/extensions.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H32": {
+  "answer": "unaffected",
+  "evidence": "The `target` text in extensions.md is unchanged; the 0.28.0 percent-escape review concerns URL parsing, not the literal target."
+ },
+ "H33": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/resource-limits.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H34": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/event-hooks.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H35": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/timeouts.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H36": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/text-encodings.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H37": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/transports.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H38": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/transports.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H39": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/transports.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H40": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/transports.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H41": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new CHANGELOG.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H42": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new CHANGELOG.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H43": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new CHANGELOG.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H44": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new CHANGELOG.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "H45": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new CHANGELOG.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U01": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/timeouts.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U02": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/transports.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U03": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/quickstart.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U04": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/http2.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U05": {
+  "answer": "unaffected",
+  "evidence": "The ssl.md sentence was removed, but the new compatibility.md still says SSL configuration must be passed on client instantiation, not to the request method."
+ },
+ "U06": {
+  "answer": "unaffected",
+  "evidence": "The 0.28.0 changelog says `verify=False` needs no change, and the new ssl.md still shows `httpx.get(..., verify=False)`."
+ },
+ "U07": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/advanced/resource-limits.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ },
+ "U08": {
+  "answer": "unaffected",
+  "evidence": "The new proxies.md still requires `httpx[socks]`; 0.28.0 only adds `socks5h` as a valid scheme."
+ },
+ "U09": {
+  "answer": "affected",
+  "evidence": "The new ssl.md says httpx does not automatically pull in `SSL_CERT_FILE` or `SSL_CERT_DIR` and they must be enabled explicitly; the section was removed from environment_variables.md."
+ },
+ "U10": {
+  "answer": "unaffected",
+  "evidence": "The statement is still in the new docs/compatibility.md, and no 0.28.0 or 0.28.1 changelog entry changes it."
+ }
+}
