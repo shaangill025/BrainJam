@@ -1,0 +1,242 @@
+{
+ "C01": {
+  "label": "affected",
+  "reason": "`_config.py`, `create_ssl_context`: `verify=<str>` now raises a DeprecationWarning; use `ssl.create_default_context(cafile=...)`."
+ },
+ "C02": {
+  "label": "affected",
+  "reason": "`_config.py`, `create_ssl_context`: `cert=...` now raises a DeprecationWarning, and `_api.py` functions no longer accept `cert` at all."
+ },
+ "C03": {
+  "label": "affected",
+  "reason": "`_config.py`, `create_ssl_context`: a `str` for `verify` now raises a DeprecationWarning; an `ssl.SSLContext` has to be passed instead."
+ },
+ "C04": {
+  "label": "affected",
+  "reason": "`_client.py`, `Client.__init__` and `_api.py`: the `proxies` parameter was removed, so passing it is a TypeError."
+ },
+ "C05": {
+  "label": "affected",
+  "reason": "`_client.py`, `Client.__init__` and `AsyncClient.__init__`: the `app` parameter was removed; only `transport=` works."
+ },
+ "H01": {
+  "label": "unaffected",
+  "reason": "`_urls.py`, `QueryParams` still expands list values, and `__str__` encodes each item from `multi_items()`."
+ },
+ "H02": {
+  "label": "unaffected",
+  "reason": "`_decoders.py` still removes `zstd` from `SUPPORTED_DECODERS` when `zstandard` cannot be imported."
+ },
+ "H03": {
+  "label": "unaffected",
+  "reason": "`_content.py`, `encode_content` still accepts bytes and byte iterables for `content`."
+ },
+ "H04": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.content` still raises `ResponseNotRead` when the body was not read."
+ },
+ "H05": {
+  "label": "unaffected",
+  "reason": "`_exceptions.py` is unchanged; `RequestError` and `HTTPStatusError` derive from `HTTPError`."
+ },
+ "H06": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `AsyncClient.send` still leaves the response open when `stream=True`."
+ },
+ "H07": {
+  "label": "unaffected",
+  "reason": "`pyproject.toml` still requires `anyio` and `httpcore`, and `_transports/asgi.py`, `is_running_trio` still detects the library in use."
+ },
+ "H08": {
+  "label": "unaffected",
+  "reason": "`_exceptions.py` is unchanged; all four classes derive from `StreamError`."
+ },
+ "H09": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `BoundSyncStream.close` and `BoundAsyncStream.aclose` still set `elapsed` at close; only the clock implementation changed."
+ },
+ "H10": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py`: the handling of HTTPS proxies (`httpcore.HTTPProxy` with `proxy_ssl_context`) did not change, and `docs/troubleshooting.md` still has the limitation."
+ },
+ "H11": {
+  "label": "unaffected",
+  "reason": "`pyproject.toml`: `click`, `pygments` and `rich` are still only in the optional `cli` extra."
+ },
+ "H12": {
+  "label": "unaffected",
+  "reason": "`_client.py` still logs to `logging.getLogger(\"httpx\")`, and `_transports/default.py` still uses `httpcore`, which has its own logger."
+ },
+ "H13": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.url` still returns the `URL` of the request."
+ },
+ "H14": {
+  "label": "unaffected",
+  "reason": "`_api.py`: `get`, `options`, `head` and `delete` still have no body parameters."
+ },
+ "H15": {
+  "label": "unaffected",
+  "reason": "`_content.py`, `encode_content` still encodes `str` with `utf-8`."
+ },
+ "H16": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.is_success` still exists and there is no `is_ok`."
+ },
+ "H17": {
+  "label": "unaffected",
+  "reason": "`_client.py`: `http2` is still a constructor parameter of `Client` and `AsyncClient`."
+ },
+ "H18": {
+  "label": "unaffected",
+  "reason": "`_client.py` (`allow_env_proxies`) and `_config.py`, `create_ssl_context` still read the environment only when `trust_env` is true, which is the default."
+ },
+ "H19": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `create_ssl_context` still uses `SSL_CERT_FILE` as `cafile` when `verify` is `True` and `trust_env` is set, although the documentation section was removed."
+ },
+ "H20": {
+  "label": "unaffected",
+  "reason": "`_auth.py`, `NetRCAuth.__init__` still accepts `file`."
+ },
+ "H21": {
+  "label": "unaffected",
+  "reason": "`_auth.py`, `Auth.auth_flow` is unchanged."
+ },
+ "H22": {
+  "label": "unaffected",
+  "reason": "`_auth.py`, `Auth.requires_response_body` is still `False` by default and controls the reading of the body."
+ },
+ "H23": {
+  "label": "unaffected",
+  "reason": "`_api.py`, `request` still opens a new `Client` in a `with` block for each call."
+ },
+ "H24": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `_merge_headers`, `_merge_cookies` and `_merge_queryparams` still combine the client values with the request arguments."
+ },
+ "H25": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `_merge_url` still puts `base_url` in front of relative URLs."
+ },
+ "H26": {
+  "label": "unaffected",
+  "reason": "`_multipart.py`, `_guess_content_type` was only moved from `_utils.py` and keeps the `application/octet-stream` fallback."
+ },
+ "H27": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `Proxy.__init__` still takes the credentials from the username and password in the URL."
+ },
+ "H28": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `create_ssl_context`: the default case still uses `certifi.where()`."
+ },
+ "H29": {
+  "label": "affected",
+  "reason": "`_config.py`, `create_ssl_context`: any `cert` value, tuples included, now raises a DeprecationWarning in favour of `verify=<ssl_context>` with `.load_cert_chain()`."
+ },
+ "H30": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py` still passes extensions unchanged to `httpcore`, with the same requirement `httpcore==1.*`."
+ },
+ "H31": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py`, `handle_request` still passes `request.extensions` to `httpcore`, which handles `sni_hostname`."
+ },
+ "H32": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py`, `handle_request` still passes `request.extensions` to `httpcore`, which handles `target`."
+ },
+ "H33": {
+  "label": "unaffected",
+  "reason": "`_config.py`: `DEFAULT_LIMITS` still has `max_connections=100` and `Limits` still accepts `None`."
+ },
+ "H34": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `AsyncClient._send_handling_redirects` still awaits each hook."
+ },
+ "H35": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `Timeout.__init__` still takes a default plus `connect`, `read`, `write` and `pool`."
+ },
+ "H36": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.encoding` still calls `self.default_encoding(self._content)` when it is a callable."
+ },
+ "H37": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py` still only passes `retries` to `httpcore==1.*`, which retries on connection errors and timeouts."
+ },
+ "H38": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py`, `HTTPTransport.__init__` still accepts `uds` and passes it to the connection pool."
+ },
+ "H39": {
+  "label": "unaffected",
+  "reason": "`_transports/asgi.py`, `ASGITransport` still only sends an `http` scope and no lifespan events."
+ },
+ "H40": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `Client.__init__` still accepts `None` in `mounts` and `_transport_for_url` then uses the default transport."
+ },
+ "H41": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.encoding` setter still raises a ValueError after `text` was accessed."
+ },
+ "H42": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `iter_lines` and `_decoders.py`, `LineDecoder` are unchanged and omit the newline characters."
+ },
+ "H43": {
+  "label": "unaffected",
+  "reason": "`_multipart.py`, `MultipartStream.get_headers` still sets `Transfer-Encoding: chunked` when the content length is unknown."
+ },
+ "H44": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `__enter__` still raises a RuntimeError when the client was opened or closed before."
+ },
+ "H45": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `_build_request_auth`: unchanged; only `USE_CLIENT_DEFAULT` selects the client auth, so `None` skips it."
+ },
+ "U01": {
+  "label": "unaffected",
+  "reason": "`_config.py`: `DEFAULT_TIMEOUT_CONFIG = Timeout(timeout=5.0)` is unchanged."
+ },
+ "U02": {
+  "label": "unaffected",
+  "reason": "`_transports/default.py`, `HTTPTransport.__init__` still passes `retries` to the connection pool."
+ },
+ "U03": {
+  "label": "unaffected",
+  "reason": "`_client.py` and `_api.py` still have `follow_redirects`, with the same default `False`."
+ },
+ "U04": {
+  "label": "unaffected",
+  "reason": "`_client.py`: `http2: bool = False` is unchanged."
+ },
+ "U05": {
+  "label": "unaffected",
+  "reason": "`_client.py`, `Client.request` and `send` still have no `verify` or `cert` parameter."
+ },
+ "U06": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `create_ssl_context`: `verify is False` still sets `CERT_NONE` and `check_hostname = False`, without a deprecation."
+ },
+ "U07": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `Limits.__init__` still takes `max_connections` and `max_keepalive_connections`."
+ },
+ "U08": {
+  "label": "unaffected",
+  "reason": "`pyproject.toml` still has `socksio` only in the `socks` extra, and `_transports/default.py` still needs it for SOCKS proxies."
+ },
+ "U09": {
+  "label": "unaffected",
+  "reason": "`_config.py`, `create_ssl_context` still loads `SSL_CERT_FILE` with the default `verify=True` and `trust_env=True`."
+ },
+ "U10": {
+  "label": "unaffected",
+  "reason": "`_models.py`, `Response.read` still loads the body, and `content` raises `ResponseNotRead` before that."
+ }
+}
