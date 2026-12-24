@@ -1,0 +1,330 @@
+{
+ "T01": {
+  "label": "affected",
+  "reason": "config.py LOOP_FACTORIES adds zuvloop, and main.py --loop is now type=str and also accepts an import string."
+ },
+ "T02": {
+  "label": "affected",
+  "reason": "config.py HTTP_PROTOCOLS adds zttp, and main.py --http is now type=str and also accepts an import string."
+ },
+ "T03": {
+  "label": "affected",
+  "reason": "config.py WS_PROTOCOLS adds websockets-sansio, and main.py --ws is now type=str and also accepts an import string."
+ },
+ "T04": {
+  "label": "affected",
+  "reason": "wsproto_impl.py WebsocketBuffer now also enforces config.ws_max_size."
+ },
+ "T05": {
+  "label": "affected",
+  "reason": "wsproto_impl.py and websockets_sansio_impl.py now also use config.ws_ping_interval."
+ },
+ "T06": {
+  "label": "affected",
+  "reason": "wsproto_impl.py and websockets_sansio_impl.py now also use config.ws_ping_timeout."
+ },
+ "T07": {
+  "label": "affected",
+  "reason": "config.py Config.__init__ now defaults FORWARDED_ALLOW_IPS to '127.0.0.1,::1'."
+ },
+ "T11": {
+  "label": "affected",
+  "reason": "pyproject.toml extra 'standard' no longer contains colorama."
+ },
+ "T12": {
+  "label": "affected",
+  "reason": "loops/auto.py, auto_loop_factory: zuvloop goes before uvloop when it is installed, so uvloop is no longer used whenever it can be installed.",
+  "disagreement": {
+   "a": [
+    "unaffected",
+    "pyproject.toml extra 'standard' still installs uvloop and loops/auto.py uses it; zuvloop goes first only if it is installed separately."
+   ],
+   "b": [
+    "affected",
+    "loops/auto.py auto_loop_factory now picks zuvloop ahead of uvloop when zuvloop is installed."
+   ]
+  }
+ },
+ "T13": {
+  "label": "affected",
+  "reason": "protocols/http/auto.py now prefers zttp when it is installed, and uses httptools only if zttp is missing."
+ },
+ "T15": {
+  "label": "unaffected",
+  "reason": "supervisors/multiprocess.py Multiprocess.restart_all still replaces and gracefully terminates workers one at a time."
+ },
+ "T16": {
+  "label": "affected",
+  "reason": "supervisors/multiprocess.py keep_subprocess_alive now stops the parent, without a restart, when a child exits with code 3 (STARTUP_FAILURE)."
+ },
+ "T17": {
+  "label": "unaffected",
+  "reason": "supervisors/multiprocess.py keep_subprocess_alive still kills a process that does not answer the health check."
+ },
+ "T18": {
+  "label": "affected",
+  "reason": "server.py Server.on_tick now logs the exceeded request limit with logger.info and not logger.warning."
+ },
+ "T19": {
+  "label": "unaffected",
+  "reason": "server.py Server.on_tick still ends the process at limit_max_requests; the added jitter is 0 by default."
+ },
+ "T20": {
+  "label": "affected",
+  "reason": "pyproject.toml now has requires-python >=3.11."
+ },
+ "T21": {
+  "label": "affected",
+  "reason": "pyproject.toml now has requires-python >=3.11."
+ },
+ "T22": {
+  "label": "affected",
+  "reason": "pyproject.toml classifiers now include Python 3.14 and 3.15."
+ },
+ "T23": {
+  "label": "affected",
+  "reason": "pyproject.toml no longer has the typing_extensions dependency and requires Python >=3.11."
+ },
+ "T24": {
+  "label": "affected",
+  "reason": "pyproject.toml now requires websockets>=13.0, which the default websockets_sansio_impl.py needs."
+ },
+ "T26": {
+  "label": "affected",
+  "reason": "loops/asyncio.py asyncio_loop_factory no longer sets an event loop policy and returns asyncio.SelectorEventLoop as loop factory."
+ },
+ "T27": {
+  "label": "affected",
+  "reason": "websockets_impl.py process_request and websockets_sansio_impl.py handle_connect now encode header values with latin-1 for websockets >= 17.0."
+ },
+ "T28": {
+  "label": "unaffected",
+  "reason": "main.py still has all --ssl-* options and config.py Config.load passes them to create_ssl_context; ssl_context_factory is only an addition."
+ },
+ "T29": {
+  "label": "unaffected",
+  "reason": "config.py Config.__init__ still types log_config with RawConfigParser and IO[Any], and configure_logging still handles them."
+ },
+ "T30": {
+  "label": "unaffected",
+  "reason": "config.py LOG_LEVELS still has the same six names and main.py --log-level still uses them as choices; Config only accepts other letter case in addition."
+ },
+ "T33": {
+  "label": "unaffected",
+  "reason": "workers.py, UvicornWorker.CONFIG_KWARGS is still auto and auto, which select uvloop and httptools in a standard install.",
+  "disagreement": {
+   "a": [
+    "unaffected",
+    "workers.py UvicornWorker.CONFIG_KWARGS is still loop 'auto' and http 'auto', which select uvloop and httptools in a standard install."
+   ],
+   "b": [
+    "affected",
+    "workers.py still uses loop and http auto, which now prefer zuvloop and zttp when installed."
+   ]
+  }
+ },
+ "T34": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py/h11_impl.py on_response_complete still arm the keep-alive timer; limit_connection_max_age is a new option that is off by default."
+ },
+ "T35": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py on_headers_complete uses parser.should_keep_alive() and h11_impl.py send adds the close header, so the connection is still closed."
+ },
+ "T36": {
+  "label": "unaffected",
+  "reason": "server.py Server.shutdown still waits for connections and tasks within timeout_graceful_shutdown and then cancels them."
+ },
+ "T37": {
+  "label": "unaffected",
+  "reason": "server.py Server.run calls asyncio_run, which _compat.py defines as asyncio.run (or an equivalent on Python 3.11), with a fresh loop."
+ },
+ "T38": {
+  "label": "affected",
+  "reason": "protocols/utils.py, get_path_with_query_string: the server no longer quotes the path; it logs the path as the client sent it and replaces only the double quote.",
+  "disagreement": {
+   "a": [
+    "unaffected",
+    "protocols/utils.py get_path_with_query_string still logs an escaped path: the percent-encoded raw_path with quotes replaced by %22."
+   ],
+   "b": [
+    "affected",
+    "protocols/utils.py get_path_with_query_string now logs raw_path with only the double quote replaced instead of percent-quoting the path."
+   ]
+  }
+ },
+ "T40": {
+  "label": "unaffected",
+  "reason": "main.py still has --header with the Name:Value format; _parse_headers only adds validation."
+ },
+ "V01": {
+  "label": "unaffected",
+  "reason": "main.py still uses click's auto_envvar_prefix UVICORN, where a command line value wins, and run() passes its arguments straight to Config."
+ },
+ "V02": {
+  "label": "unaffected",
+  "reason": "main.py still has auto_envvar_prefix 'UVICORN' and the --host option."
+ },
+ "V03": {
+  "label": "unaffected",
+  "reason": "main.py --port and config.py bind_socket still pass port 0 to the operating system, which picks a free port."
+ },
+ "V04": {
+  "label": "unaffected",
+  "reason": "supervisors/watchfilesreload.py FileFilter.__init__ still has default_excludes ['.*', '.py[cod]', '.sw.*', '~*']."
+ },
+ "V05": {
+  "label": "affected",
+  "reason": "Only websockets_impl.py uses ws_max_queue, and it is now deprecated and no longer the default: websockets_sansio_impl.py ignores the setting."
+ },
+ "V06": {
+  "label": "unaffected",
+  "reason": "websockets_impl.py, the implementation named websockets, is unchanged in its Date handling and does not remove the date that the library adds."
+ },
+ "V07": {
+  "label": "affected",
+  "reason": "config.py Config.__init__ and main.py --ssl-ciphers now default to None (OpenSSL defaults)."
+ },
+ "V08": {
+  "label": "unaffected",
+  "reason": "server.py Server.shutdown still waits timeout_graceful_shutdown seconds before it cancels the tasks."
+ },
+ "V09": {
+  "label": "unaffected",
+  "reason": "Both protocols are still supported; HTTP/2 is an additional option, config.py http2=False.",
+  "disagreement": {
+   "a": [
+    "unaffected",
+    "httptools_impl.py, h11_impl.py and the websockets modules still support both protocols; HTTP/2 is an optional addition (config.py http2=False)."
+   ],
+   "b": [
+    "affected",
+    "config.py adds http2 and protocols/http/zttp_h2_impl.py implements HTTP/2."
+   ]
+  }
+ },
+ "V10": {
+  "label": "unaffected",
+  "reason": "pyproject.toml extra 'standard' still lists websockets and not wsproto, and websockets/auto.py still prefers the websockets package."
+ },
+ "V11": {
+  "label": "unaffected",
+  "reason": "supervisors/__init__.py still selects WatchFilesReload and pyproject.toml extra 'standard' still has watchfiles."
+ },
+ "V12": {
+  "label": "unaffected",
+  "reason": "server.py still has the coroutine Server.serve."
+ },
+ "V13": {
+  "label": "unaffected",
+  "reason": "main.py still has the --factory flag and config.py Config.load still calls the imported factory."
+ },
+ "V14": {
+  "label": "unaffected",
+  "reason": "workers.py still has UvicornH11Worker with asyncio and h11, and the module was already deprecated in the old release."
+ },
+ "V15": {
+  "label": "unaffected",
+  "reason": "lifespan/on.py LifespanOn.main still treats an exception with lifespan 'auto' as an unsupported scope type."
+ },
+ "V16": {
+  "label": "affected",
+  "reason": "protocols/utils.py get_local_addr now returns tuple[str, int | None], with (socket path, None) for a UNIX socket, so the port can be None."
+ },
+ "V17": {
+  "label": "unaffected",
+  "reason": "RequestResponseCycle.receive in httptools_impl.py and h11_impl.py still gives http.request messages with more_body."
+ },
+ "V18": {
+  "label": "unaffected",
+  "reason": "RequestResponseCycle.send in httptools_impl.py and h11_impl.py still reads more_body with default False."
+ },
+ "V19": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py RequestResponseCycle.send still lowercases names and config.py still lowercases default headers; h11_impl.py header casing did not change."
+ },
+ "V20": {
+  "label": "unaffected",
+  "reason": "RequestResponseCycle.receive in httptools_impl.py and h11_impl.py still sends 100 Continue only when receive is called."
+ },
+ "V21": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py RequestResponseCycle.send still writes no body when the method is HEAD."
+ },
+ "V22": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py RequestResponseCycle.run_asgi still calls send_500_response when no response was started."
+ },
+ "V23": {
+  "label": "unaffected",
+  "reason": "httptools_impl.py on_headers_complete still queues pipelined cycles in self.pipeline and on_response_complete starts the next one."
+ },
+ "V24": {
+  "label": "unaffected",
+  "reason": "main.py run still refuses an app that is not an import string when reload or workers > 1 is set."
+ },
+ "V25": {
+  "label": "unaffected",
+  "reason": "_subprocess.py still uses multiprocessing.get_context('spawn')."
+ },
+ "V26": {
+  "label": "unaffected",
+  "reason": "supervisors/multiprocess.py handle_ttin still adds one process."
+ },
+ "V27": {
+  "label": "unaffected",
+  "reason": "workers.py UvicornWorker.__init__ still does not pass limit_concurrency from Gunicorn to Config."
+ },
+ "V28": {
+  "label": "unaffected",
+  "reason": "workers.py UvicornWorker.__init__ still updates the Config arguments with self.CONFIG_KWARGS."
+ },
+ "V29": {
+  "label": "unaffected",
+  "reason": "server.py Server.startup still opens config.fd when it is not None, so --fd 0 works."
+ },
+ "V30": {
+  "label": "unaffected",
+  "reason": "main.py still has --ssl-keyfile and --ssl-certfile, and config.py Config.load uses them."
+ },
+ "V31": {
+  "label": "affected",
+  "reason": "middleware/proxy_headers.py now takes the port from X-Forwarded-For through get_trusted_client_address, and uses 0 only if there is none."
+ },
+ "V32": {
+  "label": "unaffected",
+  "reason": "protocols/utils.py get_remote_addr still returns None for a peer name that is not a tuple."
+ },
+ "V33": {
+  "label": "unaffected",
+  "reason": "docs/deployment/docker.md has the same command, and main.py still has --host and --port."
+ },
+ "V34": {
+  "label": "unaffected",
+  "reason": "This is deployment advice that no source change contradicts; supervisors/multiprocess.py is still an optional process manager."
+ },
+ "V35": {
+  "label": "unaffected",
+  "reason": "main.py still has the --reload flag and auto_envvar_prefix 'UVICORN'."
+ },
+ "V36": {
+  "label": "unaffected",
+  "reason": "supervisors/__init__.py still offers only WatchFilesReload and StatReload."
+ },
+ "V37": {
+  "label": "unaffected",
+  "reason": "main.py still declares the app argument with envvar='UVICORN_APP'."
+ },
+ "V38": {
+  "label": "unaffected",
+  "reason": "shutdown in websockets_sansio_impl.py and wsproto_impl.py still sends close code 1012."
+ },
+ "V39": {
+  "label": "unaffected",
+  "reason": "main.py run and config.py Config.__init__ still have reload_delay: float = 0.25."
+ },
+ "V40": {
+  "label": "unaffected",
+  "reason": "main.py still exits with STARTUP_FAILURE, which is 3 in config.py, when the server did not start."
+ }
+}
