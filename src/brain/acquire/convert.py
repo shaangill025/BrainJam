@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 
+from ..core.helper import run_apart
 from .fetch import Refused
 
 SECONDS = 60
@@ -33,7 +34,7 @@ def convert_pdf(data: bytes, max_pages: int) -> dict:
 
 def _run(args: list[str], data: bytes) -> dict:
     try:
-        r = subprocess.run([sys.executable, "-I", "-m", "brain.acquire.convert", *args], input=data, capture_output=True, timeout=SECONDS * 2, env={}, start_new_session=True)
+        r = run_apart([sys.executable, "-I", "-m", "brain.acquire.convert", *args], input=data, capture_output=True, timeout=SECONDS * 2, env={})
     except subprocess.TimeoutExpired:
         raise Refused("failed", "The file took too long to convert")
     if r.returncode:
