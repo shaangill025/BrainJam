@@ -166,3 +166,50 @@ def test_no_network_stops_the_run(web):
     r = run(web)
     assert r["stopped_by"] == "network problem" and r["waiting"] == 40 and r["retry_later"] < 15
     assert web.sql("SELECT count(*) FROM job WHERE attempts=0")[0][0] > 25
+
+
+def html(title, body):
+    return f"<html><head><title>{title}</title></head><body><main>{body}</main></body></html>"
+
+
+SHORT = "<p>" + "This lesson explains how a small service keeps its data safe when the network fails and why each request needs a time limit that fits the work.</p>"
+
+
+def test_pages_without_useful_text_are_not_stored(web, site):
+    bad = {"/404": html("404 Page Not Found", "<h1>404</h1>" + SHORT), "/old": html("Page Archived | Shop", SHORT), "/nf": html("Not Found : School", SHORT * 3),
+           "/frame": html("Kubernetes explained", "<a href='/terms'>Terms</a> <a href='/privacy'>Privacy</a> <img src='/a.png' alt='" + "many words " * 30 + "'>")}
+    good = {"/short": html("A lesson", SHORT), "/list": html("Tutorials", "".join(f"<li><a href='/t{i}'>Learn part {i}</a></li>" for i in range(12))),
+            "/about404": html("404 not found: what the error means", SHORT * 9), "/media": html("404 Media", SHORT), "/zh": html("服务", "<p>每个请求都需要一个时间限制，这样网络出现故障时，服务仍然可以保护自己的数据，并且继续工作。</p>")}
+    urls = [site.add(k, v) for k, v in {**bad, **good}.items()]
+    load(web, [*urls, "https://www.youtube.com:1/watch?v=abc", "https://youtu.be:1/abc"])  # a request to this port would fail with another reason
+    r = run(web)
+    assert (r["stored"], r["failed"], r["waiting"]) == (len(good), len(bad) + 2, 0), r
+    assert sorted(r["failed_by_reason"].values()) == [1, 2, 3] and any("YouTube" in k for k in r["failed_by_reason"])
+    assert {u.split("/")[-1] for u, in web.sql("SELECT canonical_url FROM document WHERE kind='web'")} == {k[1:] for k in good}
+    assert "youtube" not in json.dumps(web("doctor")["findings"])  # a known limit is not a fault
+
+
+def test_recheck_takes_old_pages_out_of_the_search(web, site):
+    """These pages were stored before the rule existed. A saved file has no such rule, so it makes the same state."""
+    body = html("Page Archived | Shop", "<p>The zebra course is closed.</p>")
+    urls = [site.add(f"/{i}", body.replace("zebra", f"zebra{i}")) for i in range(3)]
+    good = page(site, "/good")
+    load(web, [*urls, good])
+    ids = [web("ingest", web.file(f"{i}.html", body.replace("zebra", f"zebra{i}")), "--url", u)["rev_id"] for i, u in enumerate(urls)]
+    assert run(web)["stored"] == 1
+    write(web, "UPDATE document SET triage='indexed' WHERE doc_id IN ('%s','%s')" % (ids[0][:-3], ids[1][:-3]))
+    before, asked = web.git("rev-parse", "HEAD"), len(site.requests)
+    find = lambda word: [x["owner_id"] for x in web("search", word)["evidence"]]
+    assert find("zebra0") == [ids[0]]
+    r = web("work", "--recheck")
+    jsonschema.validate(r, {"$ref": "#/$defs/RecheckResult", **SCHEMA})
+    assert r["checked"] == 3 and [x["doc_id"] for x in r["set_aside"]] == [ids[0][:-3], ids[1][:-3]]  # the third is one that the user asked for
+    assert (find("zebra0"), find("zebra1"), find("zebra2")) == ([], [], [ids[2]])
+    assert len(site.requests) == asked and web.git("rev-parse", "HEAD") == before and web.git("status", "--porcelain") == ""  # nothing is requested or deleted
+    assert "zebra0" in web("read", ids[0])["untrusted_text"] and web("doctor")["ok"]
+    assert web("work", "--recheck")["set_aside"] == []
+    # the page has text again, or the user wants it as it is
+    site.add("/0", ARTICLE.replace("five", "zebra0"))
+    assert run(web, "--retry-failed")["stored"] == 1 and find("zebra0") == [ids[0][:-1] + "2"]
+    web("ingest", web.file("1.html", body.replace("zebra", "zebra1")), "--url", urls[1])
+    assert find("zebra1") == [ids[1]]
