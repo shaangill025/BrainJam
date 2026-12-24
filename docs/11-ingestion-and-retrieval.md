@@ -79,6 +79,14 @@ An extraction test compares the output with a stored reference for headings, cod
 
 **PDF rules** (`src/brain/acquire/pdf.py`). Each page starts with the heading `## Page N`, so a quote can name its page and Obsidian can link to it (`[[res_….r1#Page 5]]`). The title comes from the PDF properties, or from the largest letters on the first page. A word that is split at a line end is joined only if the document has the same word elsewhere; otherwise the printed form stays. A scan, a PDF with a password, and a PDF with unreadable fonts are refused with a reason. Tables and formulas lose their layout. The limit is `max_pdf_pages` in `[fetch]` of `brain.toml` (default 1,000).
 
+**Useful text** (`src/brain/acquire/useful.py`). Some sites answer "OK" for an error page or an empty frame. In a first real batch, about 10 of 76 stored pages were of this kind. A web page is refused with a reason if:
+
+- its title says that the page is gone, and it has fewer than 200 words
+- it has fewer than 25 words, with the words of links and without pictures
+- it is a YouTube page. `brain` cannot read captions yet, so it does not request these pages (BL-31).
+
+`brain work --recheck` uses these rules on pages that were downloaded before. It requests and deletes nothing: the page stays in `raw/`, its state becomes `skipped`, and the search leaves it out. Pages that the user asked for or that the wiki uses are not touched. A member-only preview is not detected, because it has real sentences.
+
 **Saved pages.** `brain ingest page.html` accepts a page that was saved from a browser. Use it for pages that need a login or JavaScript.
 
 **Known limit.** Some older pages, for example on sqlite.org, do not mark their main content. Their menu text stays in the evidence. A rule that guesses could also remove real content, so there is none. If a changed menu causes false revisions, save the page by hand and ingest the file.
@@ -184,6 +192,7 @@ These numbers show speed only. Random vectors say nothing about relevance. The t
 
    - Four sites run at the same time. One site gets one request at a time, at the normal rate.
    - A temporary failure runs again after about 1, 5 and 20 minutes, in a later run. The fourth failure is final. `--retry-failed` starts again.
+   - `failed` also counts pages without useful text (section 4).
    - A site with three temporary failures in a row, or one HTTP 429, is left alone for the rest of the run.
    - Eight temporary failures in a row from any site stop the run, because the network of this computer is probably down. A Git or disk error also stops it. Neither marks the waiting links as failed.
    - Ctrl-C finishes the pages in progress. After a crash, a job runs again when its lease of 15 minutes ends.

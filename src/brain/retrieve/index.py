@@ -128,7 +128,7 @@ def _revisions(cfg: Config) -> dict[str, dict]:
     state = db.open_state(cfg.state)
     try:
         rows = state.execute("""SELECT r.rev_id, r.doc_id, r.md_path, r.body_sha256, r.observed_at, r.seq=max(r.seq) OVER (PARTITION BY r.doc_id) AS is_latest,
-                                d.kind, d.title, d.subject, d.canonical_url, d.sensitivity FROM revision r JOIN document d USING(doc_id)""").fetchall()
+                                d.kind, d.title, d.subject, d.canonical_url, d.sensitivity FROM revision r JOIN document d USING(doc_id) WHERE d.triage<>'skipped'""").fetchall()
     finally:
         state.close()
     return {r["rev_id"]: {**dict(r), "stamp": json.dumps([r["body_sha256"], r["is_latest"], r["title"], r["kind"], r["subject"], r["canonical_url"], r["sensitivity"]])} for r in rows}
