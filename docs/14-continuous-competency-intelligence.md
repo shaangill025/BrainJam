@@ -38,7 +38,20 @@
 
 **Class** is an interpretation by a model or a person: clarified, expanded, modified, deprecated, superseded, contradicted, withdrawn, uncertain. "Unchanged" and "cosmetic" from the brief are tiers, because rules can decide them.
 
-A punctuation change can matter, for example in a version number or an operator. The cosmetic rule therefore does not remove characters inside numbers, inline code or code blocks. The S3 prototype did not have this protection. Phase 2 must add it.
+A punctuation change can matter, for example in a version number or an operator. The cosmetic rule therefore does not remove characters inside numbers, inline code or code blocks. The S3 prototype did not have this protection.
+
+**Working now** (`src/brain/currency/compare.py`). `brain refresh`, `brain change list` and `brain change show REV` use these rules, also for a file that was ingested again. In addition to the table:
+
+- The word after a number counts as its unit, so "5 s" to "5 ms" is `signal`. Signs, currencies and operators count too.
+- A section with a new heading and a changed value keeps the tier `signal`. `moved` means that only the place or the heading changed.
+- A shell prompt (`$ `) before a command and a new link target are cosmetic.
+- If more than half of the old words are in removed sections, the result has `review_page`. It can be a rewrite, or an error page that looks like success.
+- A new version of the extractor of `brain` is not a source change.
+- If a rule is not sure, it chooses the stronger tier.
+
+On the httpx documentation 0.27.2 to 0.28.1, the program reports 6 `signal`, 6 `added` and 6 `removed` sections, and 8 cosmetic ones that it does not show. It counts 185 old sections; S3 counted 198, also empty parts. Two rules were corrected after this test, so it is not an independent result.
+
+**Not built:** the candidate rules for tiers and changelogs (BL-21), verdicts and reassessments. The program now names only claims whose exact quote is gone.
 
 ## 3. Pipeline
 

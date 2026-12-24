@@ -2,11 +2,12 @@
 import re
 from urllib.parse import urlsplit
 
+from ..core import db
 from ..core.config import Config
 from .convert import convert_html, convert_pdf
 from .fetch import Fetcher, Refused
 from .local import HTML, PDF, TEXT, split_properties
-from .store import refuse, store
+from .store import find_document, refuse, store
 from .text import canonical_url
 
 LOGIN = re.compile(r"/(log-?in|sign-?in|sso|auth)(/|$|\.)", re.I)
@@ -20,17 +21,27 @@ def ingest_url(cfg: Config, url: str, **options) -> tuple[dict, int]:
         return refuse(cfg, asked, e.status, e.reason), 3
 
 
-def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued") -> dict:
-    """Raises Refused if there is no page to store."""
-    asked, page = canonical_url(url), fetcher.get(url.strip())
+def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None) -> dict:
+    """Raises Refused if there is no page to store. `known` is the stored document that is fetched again."""
+    asked, page = canonical_url(url), fetcher.get(url.strip(), known)
     if LOGIN.search(urlsplit(page.url).path) and not LOGIN.search(urlsplit(url).path):
         raise Refused("auth_gated", "The site sent a login page. Save the page yourself and ingest the file.")
     found, extractor, natural = _read(page, cfg)
     final = canonical_url(page.url)
+    if known and final != asked and (other := _owner(cfg, final)) not in (None, known["doc_id"]):
+        raise Refused("failed", f"The address now leads to another stored page, {other}")
     meta = {"kind": kind or natural, "origin": "url", "canonical_url": final, "title": title or found.get("title") or final, "author": author or found.get("author"),
             "published_at": found.get("published_at"), "subject": subject, "subject_version": subject_version, "extractor": extractor}
     steps = tuple(canonical_url(s) for s in page.steps)
-    return store(cfg, page.data, found["body"], meta, sensitivity=sensitivity, steps=(asked, *steps), etag=page.etag, last_modified=page.last_modified, triage=triage, contents=found.get("outline"))
+    return {"url": final, **store(cfg, page.data, found["body"], meta, sensitivity=sensitivity, steps=(asked, *steps), etag=page.etag, last_modified=page.last_modified, triage=triage, contents=found.get("outline"))}
+
+
+def _owner(cfg: Config, url: str) -> str | None:
+    c = db.open_state(cfg.state)
+    try:
+        return find_document(c, [url])
+    finally:
+        c.close()
 
 
 def _read(page, cfg: Config) -> tuple[dict, str, str]:
