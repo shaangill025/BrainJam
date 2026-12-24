@@ -1,0 +1,62 @@
+{
+ "clean_vault_findings": [],
+ "damage": {
+  "changed quote": {
+   "found": [
+    "L04_quote_not_found"
+   ],
+   "expected": "L04_quote_not_found",
+   "ok": true
+  },
+  "wiki page as evidence": {
+   "found": [
+    "L07_not_a_revision"
+   ],
+   "expected": "L07_not_a_revision",
+   "ok": true
+  },
+  "edited raw file": {
+   "found": [
+    "L05_raw_changed"
+   ],
+   "expected": "L05_raw_changed",
+   "ok": true
+  },
+  "broken link": {
+   "found": [
+    "L01_broken_link"
+   ],
+   "expected": "L01_broken_link",
+   "ok": true
+  },
+  "page not in index": {
+   "found": [
+    "L02_index"
+   ],
+   "expected": "L02_index",
+   "ok": true
+  },
+  "sourced claim without quote": {
+   "found": [
+    "L06_no_evidence",
+    "footnote_mismatch"
+   ],
+   "expected": "L06_no_evidence",
+   "ok": true
+  },
+  "mastery in a wiki page": {
+   "found": [
+    "L12_learner_data"
+   ],
+   "expected": "L12_learner_data",
+   "ok": true
+  },
+  "duplicate claim ID": {
+   "found": [
+    "L03_duplicate_id"
+   ],
+   "expected": "L03_duplicate_id",
+   "ok": true
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "F1_http_404_stored_as_extracted": true,
+ "F2_query_string_pages_overwrite_one_file": true,
+ "F3_same_basename_assets_overwrite_one_file": true,
+ "F3_surviving_content": "WEEK TWO",
+ "F4_robots_disallowed_asset_was_fetched": true,
+ "F5_rerun_refetches_every_html_page": true,
+ "F6_rerun_skips_changed_linked_asset": true,
+ "F7_changed_page_overwritten_and_old_revision_lost": true,
+ "F8_manifest_reports_no_change_signal": true,
+ "F9_unchanged_text_gets_new_hash_when_html_noise_differs": true,
+ "F10_code_indentation_lost": true,
+ "F11_heading_structure_lost": true
+}

@@ -1,0 +1,117 @@
+# 17 — Security, Privacy and Recovery
+
+## 1. What needs protection
+
+1. Learner records: mistakes, weaknesses, goals. They cannot be created again.
+2. Private documents and project facts.
+3. Integrity of the wiki and the evidence.
+4. The user's machine and credentials.
+
+## 2. Main risk
+
+The system holds private data and reads hostile text by design. If the same agent can also send data out, an injected instruction can steal data (R3-34). Prompt rules and delimiters do not stop this: adaptive attacks passed such defences with more than 95% success (R3-32). The design removes capabilities instead.
+
+```mermaid
+flowchart LR
+  T[Untrusted text] --> A[Agent]
+  A -->|allowed| W[Isolated worktree]
+  A -. no tool .-x N[Network]
+  A -. no tool .-x SH[Shell]
+  A -. no tool .-x L[Learner records]
+  W --> K[Check] --> P[Person merges]
+```
+
+## 3. Threat model
+
+| ID | Threat | Mitigation | Remaining risk |
+|---|---|---|---|
+| T1 | A document tells the agent to run a command or send data | MCP profiles without shell, network or free paths. Unattended runs use only `author`. | **Attended sessions in a full coding agent still have shell and network.** Use the recommended host permissions, and read the diff. |
+| T2 | A document puts false facts in the wiki | Quotes link to the source; authority label; diff review; revert | A well-written false source can pass |
+| T3 | Private text goes to a model provider | `private` bodies stay outside the vault. A tool returns them only from an MCP server that the user started for a named provider in `brain.toml`. Default: no provider. | `brain` cannot see which model a host really uses, so the binding is the user's statement. Quotes from private sources in wiki pages are visible to every model that reads the wiki. A host with file access can read the disk. The user can misclassify. |
+| T4 | Learner records leak through search or publishing | Separate `learn` profile; not in the index; not in Git by default; allow-list for publishing | A host with file access can read the disk |
+| T5 | The fetcher reaches private services (SSRF) | Resolve, then block private, loopback and link-local addresses at each redirect. Only `http` and `https`. | DNS rebinding: connect to the checked address |
+| T6 | A malicious PDF, HTML or archive | Extract in a subprocess with limits for time (60 s processor time), memory (2 GB) and output, and with no environment; size and page limits. Access to the network is not blocked for this process yet. | Parser flaws. Keep dependencies current. |
+| T7 | Archive path traversal or a decompression bomb | Reject absolute paths, `..` and links; limit files and total size | – |
+| T8 | Active content in the vault | Keep Markdown only. Remove raw HTML, scripts, `javascript:` and remote images from `raw/`. | Obsidian plugins are outside our control |
+| T9 | A write outside the vault | One `safe_path` function resolves links and checks the root | – |
+| T10 | Secrets committed to the vault | Pattern scan in `wiki check` | Unknown formats |
+| T11 | A compromised package | Locked versions with hashes; few dependencies; update on purpose | – |
+| T12 | A model marks its own work as verified | The contracts refuse grader type, "observed" and human basis. Code sets them. | A shell agent could call the CLI as the user. `decide --human` asks in a real terminal. |
+| T13 | Direct change of `state.sqlite` by an agent with shell access | Host permission rule; triggers; backup | Triggers stop mistakes, not an attacker |
+| T14 | A private project name in a public export | Exports list each page and its sources before writing | Human error |
+
+Recommended host permissions for attended work: deny reads of `$BRAIN_DATA_DIR/state.sqlite*` and `backups/`; ask before network commands while a source is open; allow `brain` commands. Phase 1 supplies a template for Claude Code and Codex. The template must be tested on the current host versions.
+
+## 4. Fetch rules
+
+Implemented in `src/brain/acquire/fetch.py`, the only module that opens connections. The `[fetch]` section of `brain.toml` can change `max_bytes`, `timeout_seconds`, `interval_seconds` and `allow_hosts`. The last one permits a local or private host by exact `host:port`. It is empty by default, and only the user should change it.
+
+- 30 s per request, 50 MB per file, 5 redirects, 1 request per second per host by default.
+- robots.txt for each request, by host. If robots.txt gives a server error, wait and do not fetch.
+- An honest user agent with no personal data.
+- No login, paywall or bot-check bypass. The document gets the status `auth_gated`, and the user can supply a file.
+
+## 5. Copyright and access
+
+Captured text is for private use. `raw/` is never published. Published pages use short quotes with links. The bodies of `licensed` documents, such as paid courses, and of `private` documents are outside the vault, so no Git remote receives them.
+
+## 6. Credentials
+
+API keys come from the environment or the operating system keychain. They are never in `brain.toml`, the vault, SQLite or logs. Run records store model names and token counts, not prompts. Prompt logging for debugging is off by default and has a clear warning.
+
+## 7. Audit
+
+Each change has a `run`: operation, actor, model, start and end commit, tokens, cost. Git trailers repeat the main fields, so history survives the loss of SQLite. Impact verdicts, grade revisions, dismissed findings and waivers store who decided and when. A person's verdict does not replace the model's proposal.
+
+This log helps honest users to find mistakes. It is not protected against a person who controls the machine.
+
+## 8. Backup
+
+| Data | Method | Frequency | Test |
+|---|---|---|---|
+| `state.sqlite` | SQLite backup API, integrity check, encrypted copy off the machine | Daily, and before migration | Restore drill each quarter |
+| Learner export (JSON Lines) | `brain export learner` | Weekly | Import into an empty system |
+| `blobs/`, `restricted/` | Incremental encrypted copy | Daily | Hash check of a sample |
+| Vault | Git push to a private remote | After sessions | Clone and `brain doctor` |
+| `personal/` | With `state.sqlite` | Daily | Same drill |
+| `index.sqlite` | None | – | Rebuild |
+
+The tool for off-machine copies is the user's choice, for example `restic`. The application makes the local snapshot. Nothing is scheduled without the user's action.
+
+**Working now** (`src/brain/core/backup.py`):
+
+| Command | Effect |
+|---|---|
+| `brain backup [FOLDER]` | Makes a snapshot of the vault, `personal/`, uncommitted notes, all Git history, `state.sqlite`, `blobs/`, `restricted/` and `brain.toml`. Files that did not change are not copied again. |
+| `brain backup [FOLDER] --verify` | Reads one snapshot completely and compares all hashes |
+| `brain backup [FOLDER] --list` | Lists the snapshots |
+| `brain restore FOLDER [--vault DIR] [--data-dir DIR]` | Checks the snapshot, then writes it to new or empty folders. It never replaces a file. |
+| `brain restore FOLDER --keep-vault` | Restores only the data folder, for a vault that is newer or comes from a clone. It registers newer sources and adds absent `personal/` files. |
+
+- The folder comes from the command, or from `folder` in `[backup]` of `brain.toml`, or is `backups/full` in the data folder. The last one is on the same disk, and `brain` warns.
+- During the last step, no other `brain` command can write. Therefore the database, Git and the files agree. A damaged database gives no snapshot, and older snapshots stay.
+- `brain doctor` warns if the last backup is older than 7 days.
+- **The copy is not encrypted, and it contains private text.** Use an encrypted disk.
+- Not in the backup: `dashboards/`, symbolic links, the addresses of Git remotes, older stashes, and which changes were staged.
+- `brain` never deletes a snapshot. To save space, delete an old folder in `snapshots/`. The files in `files/` are shared, so keep them.
+- Without `brain`: `git clone FOLDER/snapshots/<time>/vault.bundle` gives the committed vault.
+- One measurement on the development computer: 5,000 posts and 800 MB of originals took 10 s for the first backup, 2 s for the second and 11 s for the restore, all on the internal disk.
+
+The learner export is not built.
+
+## 9. Recovery procedures
+
+| Situation | Steps |
+|---|---|
+| Index is damaged | Delete `index.sqlite`; `brain rebuild` |
+| Interrupted wiki run | `brain doctor` → resume or restore |
+| Bad commit | `brain wiki revert <run>` |
+| `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. Attempts, verdicts and review states after the last backup are lost. |
+| Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
+| New machine | Install → restore data folder → clone vault → run `brain init --existing` to set the hook path → `brain doctor` → rebuild |
+
+**`brain forget`** also lists quotes from the document in `claim_evidence`, in page footnotes and in Git history. It removes the first after confirmation. The user edits the pages in a normal run.
+
+## 10. Failure behaviour
+
+Fail closed for writes, publishing and private data. Fail open for reading: if a check cannot run, show the text with a warning.

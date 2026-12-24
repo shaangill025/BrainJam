@@ -1,0 +1,83 @@
+"""End-to-end tests only (ADR-0019). Each test runs the installed `brain` command against a temporary vault with real Git and SQLite."""
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[2]
+
+
+class Brain:
+    def __init__(self, tmp: Path):
+        self.tmp, self.vault, self.data = tmp, tmp / "vault", tmp / "data"
+        home = tmp / "home"
+        home.mkdir()
+        keep = {k: v for k, v in os.environ.items() if not k.startswith(("BRAIN_", "GIT_"))}
+        # HOME and the Git settings are replaced, so a test can never reach the user's own vault or data
+        self.env = {**keep, "HOME": str(home), "BRAIN_DATA_DIR": str(self.data), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
+
+    def __call__(self, *args, code=0, env=None):
+        r = subprocess.run([Path(sys.executable).parent / "brain", *map(str, args), "--json"], capture_output=True, text=True, env={**self.env, **(env or {})})
+        assert r.returncode == code, (r.returncode, r.stdout, r.stderr)
+        assert not r.stderr, r.stderr
+        return json.loads(r.stdout)
+
+    def init(self):
+        return self("init", "--vault", self.vault)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.vault, "-c", "user.name=user", "-c", "user.email=u@localhost", *args],
+                              capture_output=True, text=True, check=True, env=self.env).stdout.strip()
+
+    def sql(self, query, *args):
+        c = sqlite3.connect(self.data / "state.sqlite")
+        try:
+            return c.execute(query, args).fetchall()
+        finally:
+            c.close()
+
+    def file(self, name, text):
+        p = self.tmp / name
+        p.write_bytes(text if isinstance(text, bytes) else text.encode())
+        return p
+
+
+@pytest.fixture
+def brain(tmp_path):
+    return Brain(tmp_path)
+
+
+@pytest.fixture
+def ready(brain):
+    brain.init()
+    return brain
+
+
+def codes(report):
+    return {f["code"] for f in report["findings"]}
+
+
+@pytest.fixture
+def site():
+    from site_fixture import Site
+    s = Site()
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def web(ready, site):
+    """A vault that may read the local test site, and no other local address."""
+    settings = ready.data / "brain.toml"
+    base = settings.read_text()
+
+    def limits(**values):
+        lines = {"interval_seconds": 0, **values}
+        settings.write_text(base + f'[fetch]\nallow_hosts = ["{site.host}"]\n' + "".join(f"{k} = {v}\n" for k, v in lines.items()))
+    limits()
+    ready.limits = limits
+    return ready

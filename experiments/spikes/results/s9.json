@@ -1,0 +1,8 @@
+{
+ "httpx": "0.28.1",
+ "python": "3.13.13",
+ "variable not set": "client created",
+ "variable set to a missing file": "FileNotFoundError",
+ "same, trust_env=False": "client created",
+ "conclusion": "The variable is read when trust_env is on."
+}

@@ -1,0 +1,66 @@
+"""A local web site (fixture FX-SITE). It is the only fake at the network edge."""
+import gzip
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PARAGRAPH = "The client waits five seconds for network activity and then raises a timeout error. " * 4
+HTML = ("text/html; charset=utf-8", 200)
+ARTICLE = f"""<!doctype html><html><head><title>Timeouts | Docs</title><meta property="og:title" content="Timeouts"><meta name="author" content="A. Writer"></head>
+<body><nav>Menu entry</nav><header>Site banner</header><main><h1>Timeouts<a class="headerlink" href="#t">¶</a></h1><p>{PARAGRAPH}</p>
+<p>Use <code>&lt;script&gt;</code> with care &lt;b&gt;. See <a href="../other">other</a> <a href="javascript:evil()">bad</a><img src="/pixel.png" alt="chart"></p>
+<div class="highlight-python"><pre><span>def</span> f(x):
+\tif x:   
+
+
+        return "a  b"</pre></div><blockquote><pre>&gt;&gt;&gt; <span>quoted()</span></pre></blockquote>
+<ul><li>item<pre>in_list()   # &lt;script&gt;</pre></li></ul>
+<table><tr><th>Name</th><th>Value</th></tr><tr><td>connect</td><td>5</td></tr></table>
+<script>steal()</script></main><footer>Copyright line</footer></body></html>"""
+
+
+class Site:
+    def __init__(self):
+        self.pages, self.requests, site = {}, [], self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                site.requests.append((time.time(), self.path, dict(self.headers)))
+                page = site.pages.get(self.path) or site.pages.get(self.path.split("?")[0], (b"not here", "text/html", 404, {}))
+                if callable(page):
+                    return page(self)
+                body, kind, status, headers = page
+                self.send_response(status)
+                for k, v in {"Content-Type": kind, "Content-Length": len(body), **headers}.items():
+                    self.send_header(k, str(v))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.server.handle_error = lambda *args: None  # the client closes early on purpose
+        self.host = f"127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, args=(0.05,), daemon=True).start()
+
+    def add(self, path, body, kind=HTML[0], status=200, **headers):
+        data = body.encode() if isinstance(body, str) else body
+        self.pages[path] = (data, kind, status, {k.replace("_", "-"): v for k, v in headers.items()})
+        return f"http://{self.host}{path}"
+
+    def redirect(self, path, to, status=302):
+        return self.add(path, "", status=status, Location=to)
+
+    def zipped(self, path, size):
+        return self.add(path, gzip.compress(b"a" * size), Content_Encoding="gzip")
+
+    def paths(self):
+        return [p for _, p, _ in self.requests]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
