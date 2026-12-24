@@ -127,9 +127,12 @@ def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
 
 # ---- commands
 
-def report(cfg: Config, *, state: str | None = None, source: str | None = None, recheck: bool = False, only: str | None = None) -> dict:
-    c = _open(cfg)
+def report(cfg: Config, *, state: str | None = None, source: str | None = None, recheck: bool = False, only: str | None = None, private: bool = False) -> dict:
+    from ..currency import candidates, changes
+    c = db.open_state(cfg.state)
     try:
+        changes.update(cfg, c)
+        waiting = candidates.waiting(c, private)
         if only and not c.execute("SELECT 1 FROM claim WHERE claim_id=?", (only,)).fetchone():
             raise BrainError("CLAIM_UNKNOWN", f"No claim {only[:40]}", "List them with: brain claim list")
         if source and not c.execute("SELECT 1 FROM document WHERE doc_id=? UNION SELECT 1 FROM revision WHERE rev_id=?", (source, source)).fetchone():
@@ -151,9 +154,11 @@ def report(cfg: Config, *, state: str | None = None, source: str | None = None, 
                     one |= {"newest_rev": f"{doc}.r{newest[doc]}", "in_newest": _still_there(cfg, f"{doc}.r{newest[doc]}", e["quote"], texts)}
                 evidence.append(one)
             f = here.get(r["claim_id"])
-            changed = [e for e in evidence if e.get("in_newest", True) is not True]
+            # a lost quote is a candidate; this finds the cases that the rules could not compare
+            changed = [e for e in evidence if e.get("in_newest", True) is None or e.get("in_newest") is False and not candidates.judged(c, r["claim_id"], *_place(e["rev_id"]))]
             one = {"claim_id": r["claim_id"], "state": r["state"], "class": r["class"], "text": f["text"] if f else _last_text(cfg, r["claim_id"]), "page": f["page"] if f else None, "line": f["line"] if f else None,
-                   "subject": r["subject"], "applies": r["applies"], "successor_id": r["successor_id"], "evidence": evidence, "missing": active and not f, "recheck": active and (r["state"] == "under_review" or bool(changed))}
+                   "subject": r["subject"], "applies": r["applies"], "successor_id": r["successor_id"], "evidence": evidence, "missing": active and not f, "candidates": waiting.get(r["claim_id"], []),
+                   "recheck": active and (r["state"] == "under_review" or bool(changed) or r["claim_id"] in waiting)}
             if only:
                 one["history"] = [dict(h) for h in c.execute("SELECT at, old_state, new_state, run_id, by FROM claim_state_event WHERE claim_id=? ORDER BY rowid", (only,))]
             if one["recheck"] or not recheck:
@@ -183,16 +188,30 @@ def set_state(cfg: Config, key: str, new: str) -> dict:
     return report(cfg, only=key)
 
 
-def _open(cfg: Config):
-    """Only a commit since the last command needs the writer lock."""
+def _place(rev: str) -> tuple[str, int]:
+    doc, _, seq = rev.rpartition(".r")
+    return doc, int(seq)
+
+
+def review(c, key: str, change_id: str) -> None:
+    """A person said that a source change affects this claim."""
+    if c.execute("SELECT state FROM claim WHERE claim_id=?", (key,)).fetchone()[0] == "current":
+        at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        c.execute("UPDATE claim SET state='under_review', updated_at=? WHERE claim_id=?", (at, key))
+        c.execute("INSERT INTO claim_state_event(claim_id,at,old_state,new_state,change_id,by) VALUES(?,?,'current','under_review',?,'command')", (key, at, change_id))
+
+
+def ensure(cfg: Config) -> None:
+    """Make the registry describe the last commit. Only a commit since the last command needs the writer lock."""
     from .run import writer
     c = db.open_state(cfg.state)
-    if synced(c) != git(cfg.vault, "rev-parse", "HEAD"):
+    try:
+        old = synced(c) != git(cfg.vault, "rev-parse", "HEAD")
+    finally:
         c.close()
+    if old:
         with writer(cfg):
             pass
-        c = db.open_state(cfg.state)
-    return c
 
 
 def _still_there(cfg: Config, rev: str, quote: str, texts: dict) -> bool | None:
