@@ -58,7 +58,12 @@ def _parser() -> Parser:
     s.add_argument("claim")
     s.add_argument("verdict", choices=["unaffected", "affected", "uncertain"])
     s.add_argument("--reason", required=True)
-    s.add_argument("--model", metavar="NAME", help="a proposal of this model; without it, the verdict is the user's")
+    s = change.add_parser("compare", parents=[common], help="give an agent the changed sections and the claims that they can affect; brain calls no model")
+    s.add_argument("source", nargs="?", metavar="PACKAGE|SOURCE", help="for example pkg:pypi/httpx; default: the first that waits")
+    s.add_argument("--private", action="store_true", help="also private texts; the agent sends them to its model provider")
+    s = change.add_parser("propose", parents=[common], help="store the answers of a model as proposals; the user decides")
+    s.add_argument("file", type=Path)
+    s.add_argument("--model", metavar="NAME", required=True)
     s = sub.add_parser("wiki", help="work with the pages in wiki/").add_subparsers(dest="action", required=True, parser_class=Parser)
     wiki = s
     s = wiki.add_parser("check", parents=[common], help="check quotes, links, IDs, index and claims; changes nothing")
@@ -150,9 +155,13 @@ def _run(a) -> tuple[dict, int]:
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return refresh(load(), a.source, everything=a.all, max_minutes=a.max_minutes, private=a.private, progress=show)
     if a.command == "change":
-        from .currency import candidates, changes
+        from .currency import candidates, changes, comparison
         if a.action == "decide":
-            return candidates.decide(load(), a.claim, a.verdict, a.reason, a.model), 0
+            return candidates.decide(load(), a.claim, a.verdict, a.reason), 0
+        if a.action == "compare":
+            return comparison.task(load(), a.source, a.private), 0
+        if a.action == "propose":
+            return comparison.propose(load(), a.file, a.model), 0
         return changes.list_changes(load(), a.source, a.all, a.private) if a.action == "list" else changes.show(load(), a.revision, a.private), 0
     if a.command in ("search", "rebuild"):
         from .retrieve import index, search
@@ -243,6 +252,8 @@ def _claims_text(r: dict) -> str:
             if "opinion" in w:
                 out.append(f"   {w['opinion']['by']} says {w['opinion']['verdict']}: {w['opinion']['rationale']}")
         out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
+    if r["to_compare"]:
+        out.append(f"{r['to_compare']} claims were not compared with the newest sources yet. Ask your agent to compare them.")
     return "\n".join(out) or "No claims"
 
 
@@ -257,6 +268,8 @@ def _changes_text(changes: list[dict]) -> list[str]:
         out += [f"   {s['tier']}: {s['section'] or 'the order of the sections'}" for s in x["sections"]]
         if x["recheck"]:
             out.append(f"   RECHECK CLAIMS: {', '.join(x['recheck'])}")
+        if x["to_compare"]:
+            out.append(f"   {x['to_compare']} claims were not compared with this yet. Ask your agent to compare them.")
     return out
 
 
@@ -278,7 +291,16 @@ def _change_text(r: dict) -> str:
     return "\n".join(out)
 
 
+def _task_text(r: dict) -> str:
+    if not r["task"]:
+        return "Nothing to compare" + (f". Hidden, because private or not on this computer: {', '.join(r['hidden'])}" if r["hidden"] else "")
+    sections = sum(len(x["sections"]) for x in r["changes"])
+    return f"{r['about']}: {len(r['claims'])} claims, {sections} changed sections in {len(r['changes'])} sources. An agent reads the task with --json." + (f"\nAlso waiting: {', '.join(r['other'])}" if r["other"] else "")
+
+
 def _text(result: dict) -> str:
+    if result.get("contract") == "ComparisonTask/1":
+        return _task_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
     if result.get("contract") == "ChangeList/1":

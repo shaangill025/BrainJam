@@ -128,7 +128,7 @@ def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
 # ---- commands
 
 def report(cfg: Config, *, state: str | None = None, source: str | None = None, recheck: bool = False, only: str | None = None, private: bool = False) -> dict:
-    from ..currency import candidates, changes
+    from ..currency import candidates, changes, comparison
     c = db.open_state(cfg.state)
     try:
         changes.update(cfg, c)
@@ -163,7 +163,9 @@ def report(cfg: Config, *, state: str | None = None, source: str | None = None, 
                 one["history"] = [dict(h) for h in c.execute("SELECT at, old_state, new_state, run_id, by FROM claim_state_event WHERE claim_id=? ORDER BY rowid", (only,))]
             if one["recheck"] or not recheck:
                 claims.append(one)
-        return {"contract": "ClaimList/1", "ok": True, "commit": synced(c), "claims": claims}
+        # these claims are not proved to be safe: nobody compared them with a new revision yet
+        late = {i for g in comparison.pending(cfg, c).values() for i in g["claims"]}
+        return {"contract": "ClaimList/1", "ok": True, "commit": synced(c), "claims": claims, "to_compare": len(late)}
     finally:
         c.close()
 

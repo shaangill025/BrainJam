@@ -6,7 +6,7 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, now
 from ..core.revisions import read_revision
-from . import candidates
+from . import candidates, comparison
 from .compare import compare, differences
 
 SHOWN = 4000  # characters of each side of one section
@@ -38,7 +38,10 @@ def fill(cfg: Config, c) -> None:
 def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | None = None, everything: bool = False, private: bool = False) -> list[dict]:
     """Changes, newest first. A change of only spacing, case or marks is left out unless `everything`."""
     update(cfg, c)
-    out, affected = [], {}
+    out, affected, open_ = [], {}, {}
+    for group in comparison.pending(cfg, c).values():
+        for r, ids in group["revisions"]:
+            open_[r["rev_id"]] = len(ids)
     for claim, rows in candidates.waiting(c).items():
         for x in rows:
             affected.setdefault(x["to_rev"], set()).add(claim)
@@ -54,7 +57,7 @@ def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | 
         hidden = r["sensitivity"] == "private" and not private
         out.append({"doc_id": r["doc_id"], "title": r["title"], "url": r["canonical_url"], "from_rev": r["from_rev"], "to_rev": r["to_rev"], "at": r["at"], "private": hidden,
                     "sections": [{"section": "(hidden)" if hidden else x["section"], "tier": x["tier"]} for x in shown], "cosmetic": sum(x["tier"] == "cosmetic" for x in rows), "review_page": page,
-                    "recheck": sorted(affected.get(r["to_rev"], ()))})
+                    "recheck": sorted(affected.get(r["to_rev"], ())), "to_compare": open_.get(r["to_rev"], 0)})
     return out
 
 
