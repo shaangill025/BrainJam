@@ -194,7 +194,8 @@ These numbers show speed only. Random vectors say nothing about relevance. The t
    - A temporary failure runs again after about 1, 5 and 20 minutes, in a later run. The fourth failure is final. `--retry-failed` starts again.
    - `failed` also counts pages without useful text (section 4).
    - A site with three temporary failures in a row, or one HTTP 429, is left alone for the rest of the run.
-   - Eight temporary failures in a row from any site stop the run, because the network of this computer is probably down. A Git or disk error also stops it. Neither marks the waiting links as failed.
+   - After eight links in a row without an answer, `brain` checks the network. It asks up to three sites that gave a page before for their `robots.txt`. If one answers, the links are bad and the run continues. If none answers, or if there is no such site, the run stops with `network problem`. An HTTP error is an answer, so it does not count.
+   - A Git or disk error also stops the run. Neither stop marks the waiting links as failed.
    - Ctrl-C finishes the pages in progress. After a crash, a job runs again when its lease of 15 minutes ends.
    - Links to X posts are recorded, never requested.
  It can stop and continue at any time.
