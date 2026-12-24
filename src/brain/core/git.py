@@ -1,19 +1,19 @@
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 from .errors import BrainError
+from .helper import run_apart
 
 IDENTITY = ["-c", "user.name=brain", "-c", "user.email=brain@localhost", "-c", "commit.gpgsign=false"]
 
 
 def git_bytes(vault: Path, *args: str, data: bytes | None = None, check: bool = True) -> bytes:
     """Exact output for file contents. Uses the index of the commit in progress, if there is one."""
-    r = subprocess.run(["git", "-C", str(vault), *args], input=data, capture_output=True, env=_env(True), start_new_session=True)
+    r = run_apart(["git", "-C", str(vault), *args], input=data, capture_output=True, env=_env(True))
     if check and r.returncode:
         raise BrainError("GIT_FAILED", f"git {args[0]}: {r.stderr.decode(errors='replace').strip()}", exit_code=3)
     return r.stdout if r.returncode == 0 else b""
@@ -27,7 +27,7 @@ def _env(index: bool) -> dict:
 def git(vault: Path, *args: str, check: bool = True, index: bool = False) -> str:
     if not shutil.which("git"):
         raise BrainError("GIT_MISSING", "Git is not installed", exit_code=3)
-    r = subprocess.run(["git", "-C", str(vault), *args], capture_output=True, text=True, env=_env(index), start_new_session=True)  # Ctrl-C must not stop a commit in the middle
+    r = run_apart(["git", "-C", str(vault), *args], capture_output=True, text=True, env=_env(index))  # Ctrl-C must not stop a commit in the middle
     if check and r.returncode:
         raise BrainError("GIT_FAILED", f"git {args[0]}: {(r.stderr or r.stdout).strip()}", exit_code=3)
     return r.stdout.strip() if r.returncode == 0 else ""
