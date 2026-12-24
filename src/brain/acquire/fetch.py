@@ -32,6 +32,10 @@ class Refused(Exception):
         self.status, self.reason, self.retryable = status, reason, retryable
 
 
+class NotModified(Exception):
+    """The site says that the page is the same as last time."""
+
+
 @dataclass
 class Page:
     data: bytes
@@ -58,19 +62,26 @@ class Fetcher:
     def __init__(self, cfg: Config):
         self.cfg, self.limits, self._robots = cfg, cfg.fetch, {}
 
-    def get(self, url: str) -> Page:
-        steps = []
+    def get(self, url: str, known: dict | None = None) -> Page:
+        """`known` has the etag and last_modified of the last answer. The site can then answer 304 without the page."""
+        steps, ask = [], {}
+        for name, header in (("etag", "If-None-Match"), ("last_modified", "If-Modified-Since")):
+            value = (known or {}).get(name)
+            if value and not ask and re.fullmatch(r"[ -~]{1,300}", value):
+                ask[header] = value
         for _ in range(REDIRECTS + 1):
             url = url.split("#")[0]
             rules, delay = self._rules(url)
             u = urlsplit(url)
             if not allowed(rules, (u.path or "/") + (f"?{u.query}" if u.query else "")):
                 raise Refused("blocked_by_robots", f"robots.txt of {u.hostname} does not permit this page")
-            status, headers, data = self._request(url, self.limits["max_bytes"], delay)
+            status, headers, data = self._request(url, self.limits["max_bytes"], delay, ask=ask)
             if status in (301, 302, 303, 307, 308) and headers.get("Location"):
                 steps.append(url)
                 url = urljoin(url, headers["Location"].strip())
                 continue
+            if status == 304 and ask:
+                raise NotModified
             self._check_status(status)
             return Page(data, headers.get_content_type(), headers.get_content_charset(), url, steps, headers.get("ETag"), headers.get("Last-Modified"))
         raise Refused("failed", f"More than {REDIRECTS} redirects")
@@ -128,7 +139,7 @@ class Fetcher:
             f.truncate()
             f.write(str(time.time()))
 
-    def _request(self, url: str, max_bytes: int, delay: float, truncate: bool = False):
+    def _request(self, url: str, max_bytes: int, delay: float, truncate: bool = False, ask: dict | None = None):
         u = urlsplit(url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise BrainError("URL_INVALID", f"Not a web address: {url[:200]}")
@@ -146,7 +157,7 @@ class Fetcher:
         stop = threading.Timer(self.limits["timeout_seconds"], conn.stop)  # a slow server cannot hold the command
         stop.start()
         try:
-            conn.request("GET", path, headers={"User-Agent": AGENT, "Accept": "text/html, text/markdown;q=0.9, text/plain;q=0.8, */*;q=0.1", "Accept-Encoding": "gzip", "Connection": "close"})
+            conn.request("GET", path, headers={"User-Agent": AGENT, "Accept": "text/html, text/markdown;q=0.9, text/plain;q=0.8, */*;q=0.1", "Accept-Encoding": "gzip", "Connection": "close", **(ask or {})})
             r = conn.getresponse()
             media = r.headers.get_content_maintype() in ("image", "audio", "video", "font")  # never stored, so not downloaded
             data = b"" if r.status != 200 or media else self._body(r, max_bytes, truncate)

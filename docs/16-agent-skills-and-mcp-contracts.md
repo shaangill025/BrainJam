@@ -58,14 +58,14 @@ All commands accept `--json`.
 brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export | forget <doc>
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--sensitivity L] [--dry-run]
 brain crawl <seed> --scope … [--dry-run]
-brain refresh [--subject S]                    brain work [--max-minutes N] [--synthesize]
+brain refresh [SOURCE…] [--all]                brain work [--max-minutes N] [--synthesize]
 brain status [--cost]                          brain dashboards
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner context | competency add | item add | attempt add | intervention add | grade confirm|dispute
 brain learner status | plan --minutes N | export | import
-brain change list | candidates | decide | waive REASSESSMENT --reason TEXT
+brain change list [--source S] [--all] | show REV | candidates | decide | waive REASSESSMENT --reason TEXT
 brain project add | scan | list
 brain mcp --profile read|author|learn
 ```

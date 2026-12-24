@@ -41,6 +41,19 @@ def _parser() -> Parser:
     s.add_argument("--max-minutes", type=float, default=60)
     s.add_argument("--limit", type=int, help="start at most this many pages")
     s.add_argument("--retry-failed", action="store_true", help="also try the pages that failed before")
+    s = sub.add_parser("refresh", parents=[common], help="fetch stored web pages again and show what changed; default: the pages that the wiki cites")
+    s.add_argument("source", nargs="*", help="only these: document ID, revision ID or web address")
+    s.add_argument("--all", action="store_true", help="every stored web page, also pages that the wiki does not cite")
+    s.add_argument("--max-minutes", type=float, default=30)
+    s.add_argument("--private", action="store_true", help="also show section names of private texts")
+    change = sub.add_parser("change", help="changes between the revisions of a source").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = change.add_parser("list", parents=[common], help="list the changed sections, newest first")
+    s.add_argument("--source", help="document ID, revision ID or web address")
+    s.add_argument("--all", action="store_true", help="also changes of only spacing, case or marks")
+    s.add_argument("--private", action="store_true", help="also show section names of private texts")
+    s = change.add_parser("show", parents=[common], help="show the old and the new text of the changed sections")
+    s.add_argument("revision", help="the new revision")
+    s.add_argument("--private", action="store_true", help="permit a private text")
     s = sub.add_parser("wiki", help="work with the pages in wiki/").add_subparsers(dest="action", required=True, parser_class=Parser)
     wiki = s
     s = wiki.add_parser("check", parents=[common], help="check quotes, links, IDs, index and claims; changes nothing")
@@ -124,6 +137,15 @@ def _run(a) -> tuple[dict, int]:
         from .acquire.work import work
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
+    if a.command == "refresh":
+        from .acquire.refresh import refresh
+        if a.source and a.all:
+            raise BrainError("USAGE", "Use --all or name the sources, not both")
+        show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
+        return refresh(load(), a.source, everything=a.all, max_minutes=a.max_minutes, private=a.private, progress=show)
+    if a.command == "change":
+        from .currency import changes
+        return changes.list_changes(load(), a.source, a.all, a.private) if a.action == "list" else changes.show(load(), a.revision, a.private), 0
     if a.command in ("search", "rebuild"):
         from .retrieve import index, search
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
@@ -212,7 +234,43 @@ def _claims_text(r: dict) -> str:
     return "\n".join(out) or "No claims"
 
 
+def _changes_text(changes: list[dict]) -> list[str]:
+    out = []
+    for x in changes:
+        out.append(f"{x['title'] if not x['private'] else x['doc_id']} — {x['from_rev']} -> {x['to_rev']}")
+        if x.get("now_at"):
+            out.append(f"   the page is now at {x['now_at']}")
+        if x["review_page"]:
+            out.append("   MOST OF THE OLD TEXT IS GONE. Look at the page first: it can be a rewrite, or an error page.")
+        out += [f"   {s['tier']}: {s['section'] or 'the order of the sections'}" for s in x["sections"]]
+        if x["recheck"]:
+            out.append(f"   RECHECK CLAIMS: {', '.join(x['recheck'])}")
+    return out
+
+
+def _refresh_text(r: dict) -> str:
+    out = _changes_text(r["changed"]) + [f"NOT CHECKED: {x['url']} — {x['status']}: {x['reason']}" for x in r["not_checked"]]
+    out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
+    names = {"checked_recently": "checked in the last hours", "not_from_the_web": "not fetched from the web", "not_cited": "not cited in the wiki (add --all)"}
+    if any(r["skipped"].values()):
+        out.append("Skipped: " + ", ".join(f"{n} {names[k]}" for k, n in r["skipped"].items() if n))
+    if r["changed"]:
+        out.append("See the text with: brain change show <new revision>")
+    return "\n".join(out)
+
+
+def _change_text(r: dict) -> str:
+    out = _changes_text(r["changes"]) or ["No changes"]
+    for t in r.get("texts", []):
+        out += ["", f"## {t['tier']}: {t['section']}", *(f"- {x}" for x in t["untrusted_old"].split("\n") if x.strip()), *(f"+ {x}" for x in t["untrusted_new"].split("\n") if x.strip())] + (["[cut]"] if t["cut"] else [])
+    return "\n".join(out)
+
+
 def _text(result: dict) -> str:
+    if result.get("contract") == "RefreshResult/1":
+        return _refresh_text(result)
+    if result.get("contract") == "ChangeList/1":
+        return _change_text(result)
     if result.get("contract") == "ClaimList/1":
         return _claims_text(result)
     if result.get("contract") == "SearchResult/1":

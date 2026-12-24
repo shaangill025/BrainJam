@@ -107,6 +107,23 @@ Rules come first. The model cost is zero until a document is `queued`.
 
 Order of checks: ETag or Last-Modified, then the hash of the normalized body. Only 3 of 8 tested documentation URLs sent an ETag ([R3-21](research/R3-technical-verification.md)), so the body hash is the real test. Sitemap dates are a hint only.
 
+### Working now: `brain refresh` (`src/brain/acquire/refresh.py`)
+
+| Command | Effect |
+|---|---|
+| `brain refresh` | Fetches the web pages that the wiki cites again. A page that was checked in the last 20 hours waits. |
+| `brain refresh SOURCE…` | Only these pages, at once. A document ID, a revision ID or a web address. |
+| `brain refresh --all` | Every stored web page, also pages that the wiki does not cite |
+
+- It runs only when the user starts it. The schedules in the table above are not built. The fetch rules are the same as for `ingest`: robots.txt, address checks and one request at a time for each site.
+- The program sends the last ETag or Last-Modified. After a 304 or an equal text, only the check date changes.
+- A new text becomes a new revision. The old revision stays. If the wiki used the document, it returns to the synthesis queue.
+- A page that cannot be read is `not_checked`, never `unchanged`, and its check date stays. After two problems in a row, or HTTP 429, the site gets no more requests in this run.
+- If the address now leads to another stored document, nothing is stored.
+- X posts, imported items and files that the user saved are not fetched. The user must export or save them again.
+
+A page with text that changes on each visit, such as a date or a counter, gets a new revision each time.
+
 A monitored library must have its **changelog** registered as well as its documentation. In S3, two removals were announced only in the changelog.
 
 ## 7. Query routing
