@@ -1,0 +1,176 @@
+# 11 — Ingestion and Retrieval
+
+## 1. Ingestion stages
+
+```mermaid
+flowchart LR
+  C[Connector] --> R[Resolve identity] --> F[Fetch] --> G{Status gate}
+  G -->|good| B[(Blob)]
+  G -->|404, login, script shell| X[Finding, no revision]
+  B --> E[Extract and normalize] --> D{Body changed?}
+  D -->|no| K[Record check date]
+  D -->|yes| N[New revision and raw file] --> I[Index] --> T{Triage}
+  T -->|indexed| L[Searchable only]
+  T -->|queued| Q[Synthesis queue] --> S[Agent ingest run]
+```
+
+The stages up to **Index** use no model (ACQ-13).
+
+## 2. Connectors
+
+| Connector | Input | Notes | Phase |
+|---|---|---|---|
+| `url` | One URL | Uses a published Markdown version of the page if one exists | 1 |
+| `file` | File or folder | PDF, Markdown, HTML, text | 1 |
+| `site` | Seed, prefix, depth, limits | Scope model from the Website Ingestor | 3 |
+| `course` | `site` plus asset hosts | Keeps order and section in `collection_member` | 3 |
+| `import` | The export or output of another tool | Built in: xarchive JSON. Any other tool through `SourceItem/1`. Does not contact X. | 3, done early |
+| `clipper` | Obsidian Web Clipper folder | Copies the file, then treats it as a document | 3 |
+| `rss`, `notion_in` | – | Deferred | – |
+
+**X exports.** xarchive exists and is MIT-licensed. It calls a private API with session credentials, and X terms forbid scraping without consent ([R3-10](research/R3-technical-verification.md)). The user decided to support such tools (2026-12-24, [ADR-0022](adr/0022-other-tools-connect-through-sourceitem.md)). The user installs and runs the tool. `brain` reads the result.
+
+**Tools from other projects.** There are three ways in:
+
+| Way | Command | Use |
+|---|---|---|
+| Built-in reader | `brain import export.json` | An xarchive export. The format is detected. |
+| Neutral file | `brain import items.jsonl` | One `SourceItem/1` object on each line |
+| Configured tool | `brain import [file] --tool NAME` | `brain` runs the command and reads `SourceItem/1` lines from its output |
+
+A tool is added in `brain.toml`, by the user only:
+
+```toml
+[tools.my-exporter]
+command = ["node", "/path/to/convert.js", "{file}"]
+```
+
+There is no shell. The tool gets only `PATH`, `HOME`, `LANG` and `TMPDIR`. It has 15 minutes. If it fails, nothing is stored. The tool is **not** in a sandbox: it runs with the rights of the user.
+
+## 3. Identity
+
+```text
+canonical(url):
+  lower-case scheme and host; remove default port, fragment and known tracking parameters
+  keep all other query parameters, sorted                      # corrects F2
+  apply resolver rule: arXiv abs/pdf -> one ID; GitHub blob -> repo, path, ref; youtu.be -> watch
+  follow redirects (public addresses only); every step becomes an alias
+document = alias lookup, else new
+```
+
+File names use `rev_id`, so two URLs can never write to one file (F2, F3).
+
+Equal bodies at different URLs create a `possible_duplicate` finding. They do not merge (ADR-0005).
+
+arXiv abstract and PDF URLs are one document. `v1` and `v2` are revisions with a `subject_version`.
+
+## 4. Extraction
+
+| Kind | Default | Optional | Locator |
+|---|---|---|---|
+| Web | `markdownify` on the main element, with code blocks copied without conversion. A published `.md` page is preferred. | Playwright, later | Heading path |
+| PDF | `pypdfium2` with page markers | Docling | `page=N` |
+| Video | Captions with timestamps, 60–90 s windows, repeated lines removed | Whisper, later | `t=142s` |
+| Post | Export parser | – | Post ID |
+| Repo file | Raw file at a commit | – | Path and line |
+| EPUB | Later | – | Chapter |
+
+An extraction test compares the output with a stored reference for headings, code whitespace and tables (F10, F11). Spike S10 compared two converters on five pages. `trafilatura`, the earlier default, kept 330 of 480 code lines and lost all 19 headings of one page. `markdownify` with a rule for code blocks kept all code lines and headings. It does not remove page furniture by itself, so the extractor must select the main element.
+
+**PDF rules** (`src/brain/acquire/pdf.py`). Each page starts with the heading `## Page N`, so a quote can name its page and Obsidian can link to it (`[[res_….r1#Page 5]]`). The title comes from the PDF properties, or from the largest letters on the first page. A word that is split at a line end is joined only if the document has the same word elsewhere; otherwise the printed form stays. A scan, a PDF with a password, and a PDF with unreadable fonts are refused with a reason. Tables and formulas lose their layout. The limit is `max_pdf_pages` in `[fetch]` of `brain.toml` (default 1,000).
+
+**Saved pages.** `brain ingest page.html` accepts a page that was saved from a browser. Use it for pages that need a login or JavaScript.
+
+**Known limit.** Some older pages, for example on sqlite.org, do not mark their main content. Their menu text stays in the evidence. A rule that guesses could also remove real content, so there is none. If a changed menu causes false revisions, save the page by hand and ingest the file.
+
+## 5. Triage
+
+Rules come first. The model cost is zero until a document is `queued`.
+
+| Signal | Result |
+|---|---|
+| The user asked for this source | `queued` |
+| Same `subject` as an existing page, or a monitored document changed | `queued` (maintenance) |
+| Normative or primary source | `queued`, with a suggestion |
+| Bookmark with no link and under 40 words | `indexed` |
+| Everything else in a bulk import | `indexed` |
+
+`dashboards/knowledge.md` shows counts by state: captured, failed, indexed only, queued, synthesized. An answer that relies on unsynthesized evidence says so.
+
+## 6. Refresh
+
+| Policy | Use |
+|---|---|
+| `never` | Posts, books, fixed paper versions |
+| `weekly`, `monthly` | Documentation, changelogs and standards pages that support tracked claims |
+| `on_demand` | Other web documents, when the user chooses it |
+
+Order of checks: ETag or Last-Modified, then the hash of the normalized body. Only 3 of 8 tested documentation URLs sent an ETag ([R3-21](research/R3-technical-verification.md)), so the body hash is the real test. Sitemap dates are a hint only.
+
+A monitored library must have its **changelog** registered as well as its documentation. In S3, two removals were announced only in the changelog.
+
+## 7. Query routing
+
+```text
+route(question):
+  asks for an exact quote, a specific source or verification   -> evidence search, then read
+  asks about a very recent change                               -> check currency, refresh, evidence
+  otherwise -> read index.md (or domain index) -> open up to 5 pages -> follow links
+     covered and current       -> answer from the pages, with their citations
+     partly covered            -> wiki search -> evidence search for the gap
+     not covered               -> evidence search -> say that the wiki has no page
+     no evidence               -> abstain; offer external research
+```
+
+The agent decides coverage. The application supplies facts: page status, open findings, claims under review, evidence dates. Each answer states its basis: `wiki`, `evidence`, `external` or `model knowledge`. The last one is never shown as a citation.
+
+## 8. Search
+
+- **Lexical:** FTS5 over title, heading, context and body with weights 5, 3, 2, 1. The weights are starting values.
+- **Vector (optional):** exact scan. Filters use `chunk_id IN (SELECT …)`.
+- **Fusion:** `score = Σ 1/(60 + rank)`. Change it only with labelled queries.
+- **Shape:** wiki and evidence are ranked separately and returned in two lists. Evidence volume then cannot hide wiki pages. At most 2 results per document. A bookmark's text attaches to the document that it links.
+- **Scope:** latest revisions, unless `--all-revisions` or `--rev` is set.
+- **Chunks:** by heading, 300–350 tokens, with 10–15% overlap inside long sections only. The maximum follows the model in `index_meta`.
+
+**Working now** (`src/brain/retrieve/`): `brain search`, `brain read` and `brain rebuild`, lexical only.
+
+- **The index updates itself** before each search. It reads only new and changed texts. A damaged or old index is made again. `brain rebuild` is never necessary in normal use.
+- **Words:** English word endings are ignored, so `timeouts` finds `timeout`. Common words are dropped. Other words are combined with OR, and the ranking prefers passages with more of them. Inside single quotes, `'"exact phrase" -word'` gives a phrase and an exclusion. There is no other syntax.
+- **Not found:** `words_not_found` lists words that are in no text. The agent can then say that the subject is not covered.
+- **Private text** is in the index file, which only the user can read. `search` and `read` do not show it without `--private`. `search` gives only the number of private documents that match.
+- **Changed evidence:** if a source differs from its recorded hash when it is indexed, it is not searchable and the result says so.
+- **Passages** are exact pieces of the text, at most 1,400 characters. `--rev` removes the limit of 2 per document.
+- **Not searched:** `notes/`, `learning/` and `personal/`. Languages without spaces between words, such as Chinese, are found only by complete phrases.
+- **Not built:** vectors, and the rule that attaches a bookmark's text to the linked page. The post is a separate result.
+
+**Relevance, one small test.** 27 questions about two papers and RFC 9309 were written before the first search. Inside the correct document, the first passage had the answer for 20 of 27, and the first five for 27 of 27. Across the three documents, the correct one was first for 23 of 27. The author of the program wrote the questions, some expected answers were common words, and there were only three documents. The test shows no large fault. It is not the evaluation of [18](18-evaluation-and-benchmarking.md).
+
+**Speed, development computer,** 10,000 synthetic documents and 50,000 passages: rebuild 7–10 s, index 148 MB. A search inside the program, with three words and without the 90 most common ones: p50 27 ms, p95 52 ms. **This is just over the target of 50 ms (NFR-01).** With words that are in most passages: p95 161 ms. Starting the program adds about 0.2 s.
+
+### Measured latency (S2, Apple M1, 8 GB, synthetic 384-dimension vectors)
+
+| Chunks | FTS top 50, p50 / p95 | Vector top 50, p50 / p95 | 1% filter with `IN` | 1% filter, over-fetch 500 |
+|---|---|---|---|---|
+| 5,000 | 1.2 / 3.9 ms | 3.6 / 7.0 ms | 50 rows, 1.3 ms | 3 rows, 5.3 ms |
+| 20,000 | 0.6 / 1.3 ms | 13 / 19 ms | 50 rows, 6.2 ms | 8 rows, 20 ms |
+| 50,000 | 2.2 / 7.4 ms | 32 / 43 ms | 50 rows, 15 ms | 3 rows, 52 ms |
+| 200,000 | 7.3 / 15 ms | 132 / 147 ms | 50 rows, 68 ms | 6 rows, 207 ms |
+
+These numbers show speed only. Random vectors say nothing about relevance. The time to embed a query is not included.
+
+## 9. Import of 5,000 bookmarks
+
+1. `brain import export.json --dry-run` reports posts, links and top domains.
+2. Posts become documents at once, in groups of 250. A stop loses at most one group, and a second run continues. Links become `fetch` jobs with a rate limit per host.
+3. `brain work --max-minutes 60` drains jobs.
+
+   - Four sites run at the same time. One site gets one request at a time, at the normal rate.
+   - A temporary failure runs again after about 1, 5 and 20 minutes, in a later run. The fourth failure is final. `--retry-failed` starts again.
+   - A site with three temporary failures in a row, or one HTTP 429, is left alone for the rest of the run.
+   - Eight temporary failures in a row from any site stop the run, because the network of this computer is probably down. A Git or disk error also stops it. Neither marks the waiting links as failed.
+   - Ctrl-C finishes the pages in progress. After a crash, a job runs again when its lease of 15 minutes ends.
+   - Links to X posts are recorded, never requested.
+ It can stop and continue at any time.
+4. Failures are grouped by reason: login, script page, gone, robots.
+5. Triage marks a small set as `queued`. The user selects from the list. Nothing is synthesized automatically.

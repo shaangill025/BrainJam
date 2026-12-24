@@ -1,0 +1,149 @@
+# 13 — Learning and Assessment
+
+The evidence for these choices is in [R1](research/R1-learning-science.md). Most studies used students, not one experienced engineer. The rules are defensible defaults. They are not proven settings.
+
+## 1. Modes
+
+| Mode | Behaviour | Records |
+|---|---|---|
+| `explain` | Direct answer. No quiz. | None |
+| `study` | Guided reading of pages or a document | Optional practice |
+| `socratic` | One question per turn, no early answers | Full |
+| `drill` | Short recall and multiple-choice screening | Items, attempts |
+| `practice` | Code, debugging and design tasks | Attempts, with tests when possible |
+| `exam` | Closed resources, mixed items | Checks |
+| `onboard` | Learn a codebase | Items linked to a project page |
+| `relearn` | Difference between old and new knowledge | Reassessment |
+
+The skill starts a recorded mode only after an explicit request or a clear yes. `just tell me` always works. In a recorded mode, the tutor then calls `record_intervention` for that competency.
+
+## 2. Session flow
+
+```text
+context = brain learner context --topic T      # status, misconceptions, due checks, prerequisites
+diagnose: 3-5 questions, easy to hard, no teaching; ask for confidence before feedback
+choose focus: open reassessment > missing prerequisite > active misconception > due check > new goal
+loop:
+  ask one question; stop
+  wrong -> narrower question that shows the contradiction; explain after 2-3 failures; test again from a new angle
+  explanation given -> record intervention (method, reason)
+  right -> sometimes challenge; later, unprompted, ask again in another form
+  record attempt: response, criteria met, assistance given, error kind
+end: integrative problem; summary; next checks; optional wiki update through a normal run
+```
+
+Reason for guidance before answers: in one trial, open access to a model raised practice grades by 48% and lowered later unaided grades by 17%. A guarded tutor largely removed the harm (R1-19).
+
+## 3. Grading
+
+1. An item has binary criteria, for example "states that the timeout counts inactivity, not total time".
+2. The grader returns met, not met or **cannot judge** for each criterion, with a quote from the learner's answer.
+3. Code computes the outcome. All required criteria met is `correct`. Some met is `partial`. A required "cannot judge" makes the attempt `void` until a person decides.
+4. Prefer objective checks: tests, exact output, an answer key.
+5. An LLM grade alone cannot supply the objective evidence for level 4.
+6. Two calls to one model are not two independent graders (R1-29).
+7. The user can dispute or confirm a grade, or mark an error as a slip. A `grade_revision` row records the result and its basis. The attempt itself never changes.
+8. The application sets the grader type. `tests` and `key` are set only after `brain` ran the check. `human` is set only from a prompt in the user's terminal. All other grades are `llm`. A tutor cannot send these values.
+9. Before LLM grades count, compare the model with about 50 answers that the user labels. Repeat this after a model or prompt change. Record false passes separately.
+
+**Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs a correct answer to the same point without help in the same session.
+
+## 4. Mastery policy `p1`
+
+| Level | Rubric meaning | Required evidence |
+|---|---|---|
+| – | Not assessed | No valid attempt |
+| 0 | Unaware | Attempts, none correct or partly correct |
+| 1 | Familiar with terms | One correct or partial answer of any form. Multiple choice stops here. |
+| 2 | Follows guided reasoning | One correct free answer, guided or better, not AI-produced |
+| 3 | Performs with assistance | One correct production task (derive, apply, debug, design) with hints or open book, **or** one independent correct free answer |
+| 4 | Independent | Two or more independent correct answers on different items **and** different days; one at least 24 h after teaching; one production task with an objective or human-confirmed grade |
+| 5 | Teaches and generalizes | Level 4, plus an independent teach-back **and** a transfer task, one of them at least 7 days after teaching |
+
+- `independent` means closed resources, no hint, and observed. The application sets `observed` only for an item that it issued in an open session.
+- **Teaching gap.** The time since teaching comes from intervention records. If the session was a teaching mode with no intervention record, or if there is no session record, the 24-hour and 7-day conditions are not met.
+- An independent wrong answer that is not a slip limits the current level to 3. Only an observed, independent, correct production task removes this limit. `highest_level` keeps the earlier result.
+- A wrong answer in a probe for an open `external_change` reassessment does not limit the level. It shows that the old rule is still in use, not that a skill was lost. The reassessment stays open.
+- A self-reported attempt never counts as independent. It can support level 3 at most.
+- The policy is one pure function. Spike S7 checked it with 18 fixed histories and with 300 random assisted-only histories. None of the random histories passed level 3.
+- **Limit:** two passes are weak evidence. With a uniform prior, the 5th percentile of the success rate is only 0.37 (R1, "Not established", item 6). The interface shows the count, for example "level 4, from 2 checks".
+
+This is stricter than the Socratic rubric, which permits level 4 within one session. In a trial with more than 6,000 students, a mastery streak did not by itself improve a test one week later (R1-15).
+
+## 5. Separate dimensions
+
+| Dimension | Value | Source |
+|---|---|---|
+| Demonstrated level | 0–5 or not assessed, plus highest level | Policy |
+| Retention | Recall probability for recall items. Days since the last independent success for skills. | FSRS, attempts |
+| Currency | Four states | Reassessments, monitoring |
+| Confidence in the evidence | Number of independent checks, days and grader types | Attempts |
+| Coverage | Competencies assessed / defined for a goal | Counts |
+| Practical ability | Best independent production form | Attempts |
+| Relevance | Link to an active goal or project | Goals, projects |
+
+There is no total score.
+
+## 6. Scheduling
+
+- **Recall items:** `py-fsrs` 6.x (MIT), default parameters, target retention 0.9. Rating: wrong = Again, correct with help = Hard, correct = Good, quick and confident = Easy. The package keeps its default parameters below 512 next-day reviews (R1-04), so the interface says "default schedule".
+- **Skills:** checks at about 7, 30 and 90 days. These intervals are guesses. A failed check opens a `forgotten` reassessment.
+- FSRS does not predict skill, transfer or currency. If a rule changes, the new rule is a new item. The old item gets a version range and stays only for projects on the old version.
+- Knowledge tracing models are not used. One learner gives too little data, and simple models perform about as well (R1-16 to R1-18).
+
+## 7. Session planner
+
+```text
+plan(minutes):
+  pool = open reassessments(now) + failed checks + due recall + due skill checks + next goal step
+  order by: urgency now, project use, prerequisite of something in the pool, overdue days
+  fill: recall up to 25% of the time; one production task if minutes >= 20; one new topic only if minutes >= 45
+  output each choice with its reason
+```
+
+| Time | Typical content |
+|---|---|
+| 10 min | Due recall, one confusable pair |
+| 20 min | One reassessment: probe, difference, task |
+| 45 min | Recall 10, reassessment or skill check 15, new material 20 |
+| 2 h | One deep Socratic topic with a break and an unprompted recheck |
+| 4 weeks | Exam domains by weight, diagnostic first, delayed checks in weeks 2 and 4 |
+| 12 weeks | Prerequisite order, one production task per week, integrative project |
+
+Curricula are Markdown files in `learning/`. They link competencies and do not copy their status.
+
+## 8. Misconceptions
+
+A record has the wrong model, why it fails, the correction, evidence for the correction, and its occurrences.
+
+| Status | Rule |
+|---|---|
+| suspected | One error that a specific wrong model explains |
+| confirmed | The same model predicted a wrong answer on a second, different item |
+| corrected | Independent correct answers on two items that the old model would fail, on different days |
+| relapsed | A new occurrence after correction |
+| rejected | A test item contradicted the suspicion |
+
+**Across domains.** `root_hypothesis` can group records, for example "assumes that a check stays true until the action". The tutor writes an item where the shared cause and separate causes predict different answers. Similar errors are not merged without that test. Corrections use refutation form: old idea, why it fails, correct idea, example (R1-33).
+
+## 9. Does teaching work?
+
+Each `intervention` has a method and a reason. Its outcome is the first **independent, delayed** attempt after it. Reports show raw counts per method and no ranking before Phase 9.
+
+A causal answer needs a matched-pair trial. Pair topics of equal difficulty. Assign one of each pair at random. Fix the outcome in advance. Test without help after a delay. Grade without knowledge of the condition. Use a paired randomization test. Six pairs is the minimum at which p < 0.05 is possible (R1, recommendation 10). A before-and-after chart is not evidence (R1-39).
+
+Automatic personalization of methods is out of scope until enough trials exist.
+
+## 10. AI-assisted work in software
+
+| Evidence | What it can show |
+|---|---|
+| Reads and explains code | Level 2–3 |
+| Code passes tests, AI produced it | The code has the tested properties. The learner level stays at 1 from this evidence. |
+| Code passes tests, with hints | Level 3 |
+| Writes it in a closed session | Counts toward level 4 |
+| Debugs unfamiliar code alone | Counts toward level 4 |
+| Adapts the solution to a changed requirement alone | Transfer. Counts toward level 5. |
+| Does it again after 30 days | Retention |
+
+The application observes only its own session. Other work is `self_report` and is shown as such. The application cannot detect that a learner secretly used help. It is a tool for a person who wants honest feedback, not an anti-cheating system.

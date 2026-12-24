@@ -1,0 +1,78 @@
+{
+ "status_after_change": {
+  "cmp-verifystr": [
+   4,
+   4,
+   "needs_recheck"
+  ],
+  "cmp-cert": [
+   4,
+   4,
+   "needs_recheck"
+  ],
+  "cmp-timeout": [
+   4,
+   4,
+   "no_known_change"
+  ],
+  "cmp-http2": [
+   4,
+   4,
+   "no_known_change"
+  ],
+  "cmp-new": [
+   null,
+   null,
+   "never_assessed"
+  ]
+ },
+ "project_applicability": {
+  "legacy": "old_claim_still_applies",
+  "service": "affected_now"
+ },
+ "close_refused": {
+  "att-hint": true,
+  "att-self": true,
+  "att-nover": true,
+  "att-other": true
+ },
+ "close_without_attempt_refused": true,
+ "waive_without_reason_refused": true,
+ "status_after_reassessment": {
+  "cmp-verifystr": [
+   4,
+   4,
+   "needs_recheck"
+  ],
+  "cmp-cert": [
+   4,
+   4,
+   "no_known_change"
+  ],
+  "cmp-timeout": [
+   4,
+   4,
+   "no_known_change"
+  ],
+  "cmp-http2": [
+   4,
+   4,
+   "no_known_change"
+  ],
+  "cmp-new": [
+   null,
+   null,
+   "never_assessed"
+  ]
+ },
+ "history_preserved": true,
+ "grader_rewrite_blocked": "attempts are append-only; add a grade_revision",
+ "replace_blocked": "attempts are append-only",
+ "attempt_delete_blocked": "attempts are append-only",
+ "attempt_rewrite_blocked": "attempts are append-only; add a grade_revision",
+ "revision_update_blocked": "revision rows are immutable",
+ "index_ddl_loads": true,
+ "page_can_return_to_an_old_body": true,
+ "second_main_writer_blocked": true,
+ "status_if_source_not_checked": "not_monitored"
+}

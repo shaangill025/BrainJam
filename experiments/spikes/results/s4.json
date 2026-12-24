@@ -1,0 +1,10 @@
+{
+ "ddl_loads": true,
+ "sqlite": "3.53.4",
+ "distinct_posts_with_equal_text_would_merge": true,
+ "citation_to_loser_resolvable_after_merge": false,
+ "has_revision_table": false,
+ "has_citation_table": false,
+ "second_fetch_job_allowed": false,
+ "second_fetch_error": "UNIQUE constraint failed: jobs.doc_id, jobs.stage"
+}

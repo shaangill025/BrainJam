@@ -1,0 +1,5 @@
+a_hooksPath_in_clone=[]
+hook_blocks_commit_exit=1
+d_no_verify_bypasses_exit=0
+b_human_lines_removed_by_agent=[My own note: verified on prod.]
+c_interrupted_edit_restored=true

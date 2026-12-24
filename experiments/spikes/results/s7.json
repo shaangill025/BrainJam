@@ -1,0 +1,93 @@
+{
+ "no attempts -> not assessed": {
+  "got": null,
+  "expected": null,
+  "ok": true
+ },
+ "50 correct multiple-choice answers -> 1": {
+  "got": 1,
+  "expected": 1,
+  "ok": true
+ },
+ "10 hinted code tasks over 10 days -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "AI-produced passing code -> 1": {
+  "got": 1,
+  "expected": 1,
+  "ok": true
+ },
+ "two independent successes on the same day -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "right after teaching, two days, never delayed -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "same, but the teaching was not recorded -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "no session record -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "two days, delayed, objective -> 4": {
+  "got": 4,
+  "expected": 4,
+  "ok": true
+ },
+ "same but graded only by an LLM -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "level 4 then independent failure -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "then a correct multiple-choice answer -> still 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "then an independent production success -> 4": {
+  "got": 4,
+  "expected": 4,
+  "ok": true
+ },
+ "level 4 then careless slip -> 4": {
+  "got": 4,
+  "expected": 4,
+  "ok": true
+ },
+ "level 4, source changes, old answer in the probe -> 4": {
+  "got": 4,
+  "expected": 4,
+  "ok": true
+ },
+ "self-reported independent work over 10 days -> 3": {
+  "got": 3,
+  "expected": 3,
+  "ok": true
+ },
+ "teach and transfer just after teaching -> 4": {
+  "got": 4,
+  "expected": 4,
+  "ok": true
+ },
+ "teach and transfer, a week later -> 5": {
+  "got": 5,
+  "expected": 5,
+  "ok": true
+ },
+ "max_level_from_300_random_assisted_only_histories": 3
+}

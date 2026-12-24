@@ -1,0 +1,202 @@
+{
+ "docs_total": 23,
+ "docs_changed": 9,
+ "sections_total": 198,
+ "section_tiers": {
+  "unchanged": 178,
+  "cosmetic": 8,
+  "removed": 6,
+  "signal": 4,
+  "prose": 2
+ },
+ "claims": [
+  {
+   "id": "C01",
+   "truth": "affected",
+   "span_gone": true,
+   "changelog_term_hit": true,
+   "section_tier": "removed",
+   "generic_term_hit": true,
+   "note": "verify=<str> deprecated"
+  },
+  {
+   "id": "C02",
+   "truth": "affected",
+   "span_gone": true,
+   "changelog_term_hit": false,
+   "section_tier": "removed",
+   "generic_term_hit": true,
+   "note": "cert= deprecated"
+  },
+  {
+   "id": "C03",
+   "truth": "affected",
+   "span_gone": true,
+   "changelog_term_hit": true,
+   "section_tier": "signal",
+   "generic_term_hit": true,
+   "note": "verify=<str> deprecated"
+  },
+  {
+   "id": "C04",
+   "truth": "affected",
+   "span_gone": false,
+   "changelog_term_hit": true,
+   "section_tier": "unchanged",
+   "generic_term_hit": true,
+   "note": "removed in 0.28.0; announced only in the changelog"
+  },
+  {
+   "id": "C05",
+   "truth": "affected",
+   "span_gone": false,
+   "changelog_term_hit": true,
+   "section_tier": "unchanged",
+   "generic_term_hit": true,
+   "note": "removed in 0.28.0; announced only in the changelog"
+  },
+  {
+   "id": "U01",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "unchanged",
+   "generic_term_hit": false,
+   "note": ""
+  },
+  {
+   "id": "U02",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "unchanged",
+   "generic_term_hit": false,
+   "note": ""
+  },
+  {
+   "id": "U03",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "unchanged",
+   "generic_term_hit": false,
+   "note": ""
+  },
+  {
+   "id": "U04",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "cosmetic",
+   "generic_term_hit": false,
+   "note": "same file has cosmetic edits"
+  },
+  {
+   "id": "U05",
+   "truth": "unaffected",
+   "span_gone": true,
+   "changelog_term_hit": false,
+   "section_tier": "removed",
+   "generic_term_hit": false,
+   "note": "text deleted, behaviour the same"
+  },
+  {
+   "id": "U06",
+   "truth": "unaffected",
+   "span_gone": true,
+   "changelog_term_hit": true,
+   "section_tier": "removed",
+   "generic_term_hit": true,
+   "note": "text reworked, behaviour the same"
+  },
+  {
+   "id": "U07",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "unchanged",
+   "generic_term_hit": false,
+   "note": ""
+  },
+  {
+   "id": "U08",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "cosmetic",
+   "generic_term_hit": false,
+   "note": "prompt character added"
+  },
+  {
+   "id": "U09",
+   "truth": "unaffected",
+   "span_gone": true,
+   "changelog_term_hit": false,
+   "section_tier": "removed",
+   "generic_term_hit": false,
+   "note": "docs section deleted and new docs state the opposite, but 0.28.1 source still honours SSL_CERT_FILE"
+  },
+  {
+   "id": "U10",
+   "truth": "unaffected",
+   "span_gone": false,
+   "changelog_term_hit": false,
+   "section_tier": "prose",
+   "generic_term_hit": false,
+   "note": "doc typo fixed nearby"
+  }
+ ],
+ "candidate_rule_scores": {
+  "any_change_in_document": {
+   "tp": 5,
+   "fp": 6,
+   "fn": 0,
+   "precision": 0.45,
+   "recall": 1.0
+  },
+  "span_disappeared": {
+   "tp": 3,
+   "fp": 3,
+   "fn": 2,
+   "precision": 0.5,
+   "recall": 0.6
+  },
+  "span_gone_OR_changelog_term": {
+   "tp": 5,
+   "fp": 3,
+   "fn": 0,
+   "precision": 0.62,
+   "recall": 1.0
+  },
+  "changelog_term_only": {
+   "tp": 4,
+   "fp": 1,
+   "fn": 1,
+   "precision": 0.8,
+   "recall": 0.8
+  },
+  "section_flag_any_relevant_tier": {
+   "tp": 3,
+   "fp": 4,
+   "fn": 2,
+   "precision": 0.43,
+   "recall": 0.6
+  },
+  "generic_changelog_term": {
+   "tp": 5,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.83,
+   "recall": 1.0
+  },
+  "design_rule_span_OR_section_signal_OR_generic_term": {
+   "tp": 5,
+   "fp": 3,
+   "fn": 0,
+   "precision": 0.62,
+   "recall": 1.0
+  }
+ },
+ "sections_added_in_new_docs": 6,
+ "limits": "n=15 hand-picked claims, one library, one release, one labeller. Shows failure modes; does not estimate population accuracy."
+}
