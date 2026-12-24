@@ -16,7 +16,8 @@ Tests answer "does it work?". Evaluations answer "how good is it?".
 | Fixture | Content | Status |
 |---|---|---|
 | FX-SITE | Local site: 404 page, query pages, equal file names, robots rules, login page, script page, redirect to a private address, changed page, noise-only change | Partly exists in S1 |
-| FX-HTTPX | httpx documentation and changelog, tags 0.27.2 and 0.28.1, with labelled claims | Exists in S3 with 15 claims. Extend to 60. |
+| FX-HTTPX | httpx documentation and changelog, tags 0.27.2 and 0.28.1, with labelled claims | Done: 60 claims, `experiments/claim-rules` |
+| FX-HOLDOUT | Uvicorn documentation and changelog, 0.34.3 and 0.58.0 | Done: 72 claims, of which 24 are affected. It is used up: a changed rule needs another library. |
 | FX-SYN | Synthetic library with versions 2.4 and 3.1. Timeout and retry change. Authentication and pagination do not. Cosmetic edits are negative controls. | Design in [20](20-architecture-4-validation-experiment.md) |
 | FX-DOCS | 10 PDFs, 5 transcripts and 20 pages, with reference text | To make |
 | FX-QA | 40 questions with the correct pages, including 8 without an answer | To make in Phase 1 from the real corpus |
@@ -120,6 +121,7 @@ An immediate quiz score supports none of them.
 | S1 | 11 crawler defects tested, 11 reproduced |
 | S2 | Exact scan 33 ms p50 at 50k chunks. `IN` filter returned all 50 rows; over-fetch returned 3–8. |
 | S3 | Full candidate rule: recall 1.0 and precision 0.62 on 15 selected claims. Changelog identifiers alone: 1.0 and 0.83. Section flags: 0.60 and 0.43. The sample is too small to choose a rule. |
+| Claim rules | Uvicorn holdout: recall 0.71, precision 0.42 on 72 claims. httpx: 1.00 and 0.30 on 60 claims. |
 | S4 | v0.4 DDL loads. Merge and job rules fail as described in [01](01-existing-artifact-audit.md). |
 | S5 | v0.5 DDL loads. Two affected and two unaffected competencies separated. History kept. Five wrong ways to close a reassessment, a waiver without a reason, and direct changes of attempts are refused. |
 | S6 | Hook setting is lost in a clone. Human-line loss is detected. Interrupted edit is restored. |

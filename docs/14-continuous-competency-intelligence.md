@@ -141,6 +141,8 @@ Lessons:
 
 The sample is small, and the person who labelled the claims knew the release. Do not use these figures as expected accuracy.
 
+**Larger test, 2026-12-24.** On the independent library Uvicorn, the three rules found 17 of 24 affected claims, with 23 false alarms in 48. That is below the 85% limit of [20 §2](20-architecture-4-validation-experiment.md). All 7 missed claims have their quote in the changelog. Method, limits and data: [`experiments/claim-rules`](../experiments/claim-rules/README.md). A claim that is not in the list is therefore not proved to be correct.
+
 ## 5. Rules and models
 
 | Step | Rule | Model | Person |

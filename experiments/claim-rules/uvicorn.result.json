@@ -1,0 +1,631 @@
+{
+ "library": "uvicorn",
+ "releases": [
+  "0.34.3",
+  "0.58.0"
+ ],
+ "pages_without_a_new_version": [],
+ "groups": {
+  "all": {
+   "claims": 72,
+   "affected": 24,
+   "unaffected": 48,
+   "uncertain": 0,
+   "rules": {
+    "all three rules": {
+     "recall": "17/24 = 0.71 (0.51 to 0.85)",
+     "false_alarms": "23/48 = 0.48 (0.34 to 0.62)",
+     "precision": "17/40 = 0.42 (0.29 to 0.58)"
+    },
+    "only quote_gone": {
+     "recall": "12/24 = 0.50 (0.31 to 0.69)",
+     "false_alarms": "8/48 = 0.17 (0.09 to 0.30)",
+     "precision": "12/20 = 0.60 (0.39 to 0.78)"
+    },
+    "only section_signal": {
+     "recall": "2/24 = 0.08 (0.02 to 0.26)",
+     "false_alarms": "8/48 = 0.17 (0.09 to 0.30)",
+     "precision": "2/10 = 0.20 (0.06 to 0.51)"
+    },
+    "only changelog_term": {
+     "recall": "15/24 = 0.62 (0.43 to 0.79)",
+     "false_alarms": "13/48 = 0.27 (0.17 to 0.41)",
+     "precision": "15/28 = 0.54 (0.36 to 0.70)"
+    },
+    "quote_gone or changelog_term": {
+     "recall": "16/24 = 0.67 (0.47 to 0.82)",
+     "false_alarms": "17/48 = 0.35 (0.23 to 0.50)",
+     "precision": "16/33 = 0.48 (0.33 to 0.65)"
+    },
+    "baseline: any change in the page": {
+     "recall": "24/24 = 1.00 (0.86 to 1.00)",
+     "false_alarms": "45/48 = 0.94 (0.83 to 0.98)",
+     "precision": "24/69 = 0.35 (0.25 to 0.47)"
+    },
+    "baseline: the section changed": {
+     "recall": "14/24 = 0.58 (0.39 to 0.76)",
+     "false_alarms": "16/48 = 0.33 (0.22 to 0.47)",
+     "precision": "14/30 = 0.47 (0.30 to 0.64)"
+    }
+   }
+  },
+  "blind": {
+   "claims": 40,
+   "affected": 4,
+   "unaffected": 36,
+   "uncertain": 0,
+   "rules": {
+    "all three rules": {
+     "recall": "4/4 = 1.00 (0.51 to 1.00)",
+     "false_alarms": "14/36 = 0.39 (0.25 to 0.55)",
+     "precision": "4/18 = 0.22 (0.09 to 0.45)"
+    },
+    "only quote_gone": {
+     "recall": "2/4 = 0.50 (0.15 to 0.85)",
+     "false_alarms": "7/36 = 0.19 (0.10 to 0.35)",
+     "precision": "2/9 = 0.22 (0.06 to 0.55)"
+    },
+    "only section_signal": {
+     "recall": "1/4 = 0.25 (0.05 to 0.70)",
+     "false_alarms": "4/36 = 0.11 (0.04 to 0.25)",
+     "precision": "1/5 = 0.20 (0.04 to 0.62)"
+    },
+    "only changelog_term": {
+     "recall": "3/4 = 0.75 (0.30 to 0.95)",
+     "false_alarms": "7/36 = 0.19 (0.10 to 0.35)",
+     "precision": "3/10 = 0.30 (0.11 to 0.60)"
+    },
+    "quote_gone or changelog_term": {
+     "recall": "4/4 = 1.00 (0.51 to 1.00)",
+     "false_alarms": "11/36 = 0.31 (0.18 to 0.47)",
+     "precision": "4/15 = 0.27 (0.11 to 0.52)"
+    },
+    "baseline: any change in the page": {
+     "recall": "4/4 = 1.00 (0.51 to 1.00)",
+     "false_alarms": "33/36 = 0.92 (0.78 to 0.97)",
+     "precision": "4/37 = 0.11 (0.04 to 0.25)"
+    },
+    "baseline: the section changed": {
+     "recall": "3/4 = 0.75 (0.30 to 0.95)",
+     "false_alarms": "11/36 = 0.31 (0.18 to 0.47)",
+     "precision": "3/14 = 0.21 (0.08 to 0.48)"
+    }
+   }
+  },
+  "targeted": {
+   "claims": 32,
+   "affected": 20,
+   "unaffected": 12,
+   "uncertain": 0,
+   "rules": {
+    "all three rules": {
+     "recall": "13/20 = 0.65 (0.43 to 0.82)",
+     "false_alarms": "9/12 = 0.75 (0.47 to 0.91)",
+     "precision": "13/22 = 0.59 (0.39 to 0.77)"
+    },
+    "only quote_gone": {
+     "recall": "10/20 = 0.50 (0.30 to 0.70)",
+     "false_alarms": "1/12 = 0.08 (0.01 to 0.35)",
+     "precision": "10/11 = 0.91 (0.62 to 0.98)"
+    },
+    "only section_signal": {
+     "recall": "1/20 = 0.05 (0.01 to 0.24)",
+     "false_alarms": "4/12 = 0.33 (0.14 to 0.61)",
+     "precision": "1/5 = 0.20 (0.04 to 0.62)"
+    },
+    "only changelog_term": {
+     "recall": "12/20 = 0.60 (0.39 to 0.78)",
+     "false_alarms": "6/12 = 0.50 (0.25 to 0.75)",
+     "precision": "12/18 = 0.67 (0.44 to 0.84)"
+    },
+    "quote_gone or changelog_term": {
+     "recall": "12/20 = 0.60 (0.39 to 0.78)",
+     "false_alarms": "6/12 = 0.50 (0.25 to 0.75)",
+     "precision": "12/18 = 0.67 (0.44 to 0.84)"
+    },
+    "baseline: any change in the page": {
+     "recall": "20/20 = 1.00 (0.84 to 1.00)",
+     "false_alarms": "12/12 = 1.00 (0.76 to 1.00)",
+     "precision": "20/32 = 0.62 (0.45 to 0.77)"
+    },
+    "baseline: the section changed": {
+     "recall": "11/20 = 0.55 (0.34 to 0.74)",
+     "false_alarms": "5/12 = 0.42 (0.19 to 0.68)",
+     "precision": "11/16 = 0.69 (0.44 to 0.86)"
+    }
+   }
+  }
+ },
+ "claims": {
+  "V01": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V02": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V03": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V04": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V05": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "section_signal: a number, code or a strong word changed in \"Implementation\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "V06": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "section_signal: a number, code or a strong word changed in \"HTTP\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "V07": {
+   "label": "affected",
+   "reasons": [
+    "quote_gone: the words \"`--ssl-ciphers <str>` - The ciphers to use. **Default:** *\"TLSv1\"*.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "V08": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Timeouts\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "V09": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"Uvicorn currently supports **HTTP/1.1** and **WebSockets**.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "V10": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"the websocket protocol will be handled by `websockets` (should you want to use `wsproto` you'd need to install it manually) if possible.\" are not in the new text",
+    "changelog_term: wsproto in 0.52.1: \"Complete the closing handshake on server-initiated WebSocket closes in the websockets-sansio and wsproto implementations, waiting for the client's close reply with ",
+    "changelog_term: standard in 0.51.0: \"Remove colorama from the standard extra (#3027)\"",
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets, wsproto in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\""
+   ],
+   "section": "signal"
+  },
+  "V11": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"the `--reload` flag in development mode will use `watchfiles`.\" are not in the new text",
+    "changelog_term: standard in 0.51.0: \"Remove colorama from the standard extra (#3027)\"",
+    "changelog_term: --reload in 0.50.0: \"Skip the eager app import in the parent process with --reload or --workers, fixing a memory regression introduced in 0.47.0 (#3012)\""
+   ],
+   "section": "signal"
+  },
+  "V12": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V13": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V14": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"For a [PyPy][pypy] compatible configuration use `uvicorn.workers.UvicornH11Worker`.\" are not in the new text"
+   ],
+   "section": "prose"
+  },
+  "V15": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"It's good practice for applications to raise an exception on scope types\nthat they do not handle.\" are not in the new text"
+   ],
+   "section": "removed"
+  },
+  "V16": {
+   "label": "affected",
+   "reasons": [
+    "quote_gone: the words \"    'server': ('127.0.0.1', 8000),\" are not in the new text",
+    "changelog_term: scope, server in 0.41.0: \"Add socket path to scope[\"server\"] (#2561)\""
+   ],
+   "section": "removed"
+  },
+  "V17": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"more_body = message.get('more_body', False)\" are not in the new text"
+   ],
+   "section": "removed"
+  },
+  "V18": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"            'type': 'http.response.body',\n            'body': chunk,\n            'more_body': True\" are not in the new text",
+    "changelog_term: response in 0.54.0: \"Add HTTP/2 response trailers through the ASGI http.response.trailers extension. Clients must send TE: trailers to receive them (#3146)\"",
+    "changelog_term: response in 0.54.0: \"Add HTTP/2 103 Early Hints through the ASGI http.response.early_hint extension (#3137)\""
+   ],
+   "section": "removed"
+  },
+  "V19": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V20": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: receive in 0.43.0: \"Emit http.disconnect ASGI receive() event on server shutting down for streaming responses (#2829)\""
+   ],
+   "section": null
+  },
+  "V21": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V22": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V23": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V24": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V25": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Built-in\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "V26": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Built-in\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "V27": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V28": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V29": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V30": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V31": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: ProxyHeadersMiddleware in 0.50.0: \"Memoize trusted host checks in ProxyHeadersMiddleware (#2970)\"",
+    "changelog_term: ProxyHeadersMiddleware in 0.49.0: \"Consume duplicate forwarding headers in ProxyHeadersMiddleware (reverses the 0.48.0 behavior of ignoring them) (#2971)\"",
+    "changelog_term: ProxyHeadersMiddleware in 0.48.0: \"Ignore duplicate forwarding headers in ProxyHeadersMiddleware (#2944)\""
+   ],
+   "section": null
+  },
+  "V32": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V33": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V34": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V35": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V36": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: --reload in 0.50.0: \"Skip the eager app import in the parent process with --reload or --workers, fixing a memory regression introduced in 0.47.0 (#3012)\""
+   ],
+   "section": null
+  },
+  "V37": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V38": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "V39": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: Config in 0.36.1: \"Raise an exception when calling removed Config.setup_event_loop() (#2709)\""
+   ],
+   "section": null
+  },
+  "V40": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "T01": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: auto in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the deprecated",
+    "changelog_term: auto in 0.50.0: \"Default --ws auto to websockets-sansio when websockets is installed (#2985)\"",
+    "changelog_term: --loop in 0.36.0: \"Allow to provide importable string in --http, --ws and --loop (#2658)\"",
+    "quote_gone: the words \"**Options:** *'auto', 'asyncio', 'uvloop'.* **Default:** *'auto'*.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T02": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: --http in 0.54.0: \"HTTP/2 support remains experimental. Install zttp>=0.0.34 and enable it with --http zttp --http2.\"",
+    "changelog_term: --http in 0.53.0: \"This release adds experimental HTTP/2 support through zttp. Enable it with --http zttp --http2. Upgrade-based h2c and WebSockets over HTTP/2 are not supported.\"",
+    "changelog_term: --http in 0.52.0: \"It is still experimental, so don't put it in front of production traffic yet. Try it with --http zttp, and please send any feedback to the issue tracker.\"",
+    "changelog_term: --http in 0.52.0: \"Add an experimental zttp HTTP/1.1 implementation, selectable with --http zttp (#2979)\"",
+    "changelog_term: auto in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the deprecated",
+    "quote_gone: the words \"**Options:** *'auto', 'h11', 'httptools'.* **Default:** *'auto'*.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T03": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: wsproto in 0.52.1: \"Complete the closing handshake on server-initiated WebSocket closes in the websockets-sansio and wsproto implementations, waiting for the client's close reply with ",
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: --ws, auto, websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to ",
+    "changelog_term: --ws, auto in 0.50.0: \"Default --ws auto to websockets-sansio when websockets is installed (#2985)\"",
+    "changelog_term: websockets, wsproto in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "quote_gone: the words \"**Options:** *'auto', 'none', 'websockets', 'wsproto'.* **Default:** *'auto'*.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T04": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "quote_gone: the words \"`--ws-max-size <int>` - Set the WebSockets max message size, in bytes. Only available with the `websockets` protocol.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T05": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "quote_gone: the words \"`--ws-ping-interval <float>` - Set the WebSockets ping interval, in seconds. Only available with the `websockets` protocol.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T06": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\"",
+    "quote_gone: the words \"`--ws-ping-timeout <float>` - Set the WebSockets ping timeout, in seconds. Only available with the `websockets` protocol.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T07": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: FORWARDED_ALLOW_IPS in 0.53.0: \"Trust IPv6 loopback in the default FORWARDED_ALLOW_IPS value (#3119)\"",
+    "quote_gone: the words \"Defaults to the `$FORWARDED_ALLOW_IPS` environment variable if available, or '127.0.0.1'.\" are not in the new text"
+   ],
+   "section": "signal"
+  },
+  "T11": {
+   "label": "affected",
+   "reasons": [
+    "quote_gone: the words \"Windows users will have `colorama` installed for the colored logs.\" are not in the new text",
+    "changelog_term: colorama, standard in 0.51.0: \"Remove colorama from the standard extra (#3027)\""
+   ],
+   "section": "signal"
+  },
+  "T12": {
+   "label": "affected",
+   "reasons": [
+    "quote_gone: the words \"the event loop `uvloop` will be installed and used if possible.\" are not in the new text",
+    "changelog_term: standard in 0.51.0: \"Remove colorama from the standard extra (#3027)\""
+   ],
+   "section": "signal"
+  },
+  "T13": {
+   "label": "affected",
+   "reasons": [
+    "quote_gone: the words \"the http protocol will be handled by `httptools` if possible.\" are not in the new text",
+    "changelog_term: httptools in 0.49.0: \"Bump httptools minimum version to 0.8.0 (#2962)\""
+   ],
+   "section": "signal"
+  },
+  "T15": {
+   "label": "unaffected",
+   "reasons": [
+    "quote_gone: the words \"`SIGHUP`: Work processeses are graceful restarted one after another.\" are not in the new text",
+    "changelog_term: SIGHUP in 0.51.0: \"Restart workers one at a time on SIGHUP, bringing each replacement up before retiring the old worker, so reloads no longer drop requests (#3025)\""
+   ],
+   "section": "signal"
+  },
+  "T16": {
+   "label": "affected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Built-in\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "T17": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Built-in\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "T18": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T19": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"Resource Limits\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "T20": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T21": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T22": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T23": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T24": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\""
+   ],
+   "section": null
+  },
+  "T26": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T27": {
+   "label": "affected",
+   "reasons": [
+    "changelog_term: websockets in 0.50.2: \"Require websockets>=13.0, which the default websockets-sansio implementation needs (#3021)\"",
+    "changelog_term: websockets in 0.50.0: \"If you use WebSockets, note that --ws auto now picks the websockets-sansio implementation. You shouldn't need it, but you can pin --ws websockets to get the depr",
+    "changelog_term: websockets in 0.50.0: \"Deprecate the legacy websockets implementation; use websockets-sansio or wsproto instead (#2985)\""
+   ],
+   "section": null
+  },
+  "T28": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: SSLContext in 0.47.0: \"Add ssl_context_factory for custom SSLContext configuration (#2920)\"",
+    "section_signal: a number, code or a strong word changed in \"HTTPS\", the section of the quote"
+   ],
+   "section": "signal"
+  },
+  "T29": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: log_config in 0.45.0: \"Accept os.PathLike for log_config (#2905)\""
+   ],
+   "section": null
+  },
+  "T30": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "T33": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: httptools in 0.49.0: \"Bump httptools minimum version to 0.8.0 (#2962)\""
+   ],
+   "section": null
+  },
+  "T34": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: Connection in 0.53.0: \"Handle comma-separated, case-insensitive Connection: close tokens across HTTP implementations (#3103)\""
+   ],
+   "section": null
+  },
+  "T35": {
+   "label": "unaffected",
+   "reasons": [
+    "changelog_term: Connection in 0.53.0: \"Handle comma-separated, case-insensitive Connection: close tokens across HTTP implementations (#3103)\""
+   ],
+   "section": null
+  },
+  "T36": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": "cosmetic"
+  },
+  "T37": {
+   "label": "unaffected",
+   "reasons": [],
+   "section": null
+  },
+  "T38": {
+   "label": "affected",
+   "reasons": [],
+   "section": null
+  },
+  "T40": {
+   "label": "unaffected",
+   "reasons": [
+    "section_signal: a number, code or a strong word changed in \"HTTP\", the section of the quote"
+   ],
+   "section": "signal"
+  }
+ }
+}
