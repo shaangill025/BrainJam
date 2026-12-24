@@ -81,7 +81,7 @@ A second model reviewed the design on 2026-12-23 with no access to the reasoning
 | 7 | An unattended run blocked attended work, and no merge step existed | `workspace`, status `proposed`, `wiki merge` | S5 (lock) |
 | 8 | Files written by the application were committed as human text | `ingest` commits its own files | Design only |
 | 9 | A restore from an old backup could not replay newer commits | Recovery fields in `raw/`; `doctor` registers revisions first | Design only |
-| 10 | Claim succession and revert had no stored history | `supersedes` field, `claim_state_event` | Design only |
+| 10 | Claim succession and revert had no stored history | `supersedes` field, `claim_state_event` | Built and tested (E2E-25, 33, 34) |
 | 11 | A person's verdict replaced the model's proposal | Append-only verdicts, waiver reason, target version | S5 |
 | 12, 13 | Some tests needed later phases. Scenarios had no pass condition. | Steps marked by phase; pass conditions in 25; new E2E-49 | Document check |
 | 14 | `private` text could not be protected in an attended session | Bodies outside the vault; honest limits in T3 | Design only |
