@@ -1,0 +1,179 @@
+# 14 — Continuous Competency Intelligence
+
+**Status of the idea.** The mechanism is feasible: S3 and S5 ran its two halves separately. Its accuracy and its learning benefit are **not established**. We found no study that tests targeted relearning after a documentation or software change (R1, "Not established", item 1).
+
+## 1. Two kinds of decay
+
+| | Personal decay | External decay |
+|---|---|---|
+| What changed | The person | The world |
+| Signal | Failed or overdue independent check | New revision that affects a claim |
+| Record | `reassessment.reason = forgotten` or `relapse` | `reassessment.reason = external_change` |
+| Level | Current level can fall after a failed check | **Level does not change**, also if the probe is answered with the old rule |
+| Treatment | Retrieval practice, review | Difference training, then a recheck |
+
+### Six states that must stay separate (CUR-09)
+
+| State | How it is stored |
+|---|---|
+| A claim changed | `claim.state = superseded`. The new claim has `[supersedes:: …]`. |
+| A claim does not apply here | `claim.applies` excludes the project version. The claim stays `current`. |
+| The learner forgot | Failed delayed check, reason `forgotten` |
+| The learner misunderstood | `misconception` with an occurrence |
+| Never assessed | No attempt. Status `never_assessed`. |
+| The question is obsolete | `item.applies` excludes the target version. `validity = obsolete` only if no version is left. Reason `item_obsolete`. |
+
+## 2. Change classes
+
+**Tier** is computed by rules for each section.
+
+| Tier | Rule | Candidate? |
+|---|---|---|
+| (none) | Same text | No |
+| `cosmetic` | Same after whitespace, case, punctuation and Markdown marks are removed | No |
+| `moved` | Same or similar text under another heading | Only if a quote is lost |
+| `prose` | Words changed. No change in numbers, inline code or modal words. | Low priority |
+| `signal` | A number, inline code or a word such as "not", "must", "default" or "deprecated" changed | Yes |
+| `added`, `removed` | Section exists on one side only | Yes |
+
+**Class** is an interpretation by a model or a person: clarified, expanded, modified, deprecated, superseded, contradicted, withdrawn, uncertain. "Unchanged" and "cosmetic" from the brief are tiers, because rules can decide them.
+
+A punctuation change can matter, for example in a version number or an operator. The cosmetic rule therefore does not remove characters inside numbers, inline code or code blocks. The S3 prototype did not have this protection. Phase 2 must add it.
+
+## 3. Pipeline
+
+```mermaid
+flowchart TB
+  A[New revision] -->|rule| B[Section tiers]
+  CH[Changelog entry] -->|rule| C
+  B -->|rule| C[Candidate claims]
+  C -->|model proposes, person confirms| D{Verdict}
+  D -->|unaffected| E[Record the verdict. Keep the old evidence.]
+  D -->|uncertain| F[Review queue. No learner effect.]
+  D -->|affected| G[Claim under review, then successor or new range]
+  G -->|rule| H[Pages, learning files, items]
+  G -->|rule| I{Competency requires the claim and level is 2 or more?}
+  I -->|no| J[Update material only]
+  I -->|yes| K[Reassessment open]
+  P[Project versions] -->|rule| U[Urgency]
+  U --> K
+  K --> L[Targeted relearning] --> M[Independent check for the new version]
+  M -->|correct| N[Satisfied]
+  M -->|wrong| L
+```
+
+```text
+candidates(old, new, changelog_entries):
+  for claim with evidence in this document, or with the same subject:
+    if a quote of the claim is not in the new revision            -> candidate(reason = quote_gone)
+    if the section of the quote has tier signal or removed         -> candidate(reason = section_signal)
+    if a new changelog entry names an identifier in the claim      -> candidate(reason = changelog_term)
+  skip a lost quote that a person already judged for this claim    # no repeated alert
+  otherwise -> not a candidate; no model call
+
+impact(change, claim = affected):
+  competencies = required links of the claim, where highest level >= 2
+  for each: open reassessment(urgency, target_version) unless one is open for this release
+  items linked to the claim -> applies = old range only; projects on the old version keep them
+  prerequisites: list dependent competencies as "may be affected"; open nothing
+```
+
+A verdict from a model is only a proposal. Only a person's verdict opens a reassessment in Phases 2 to 7. After an `unaffected` verdict, a later wiki run may add a quote from the new revision. The system never moves a quote by itself, because the text may be gone.
+
+**Prerequisites do not cascade automatically.** The Examen project removed its dependency-based drift check because it flagged every dependent question (R2-04). Dependents are shown as information.
+
+## 4. What S3 showed on a real release
+
+Source: httpx documentation 0.27.2 to 0.28.1. There were 23 pages and 198 sections, with 15 hand-selected claims (5 affected, 10 not affected).
+
+| Candidate rule | True | False | Missed | Precision | Recall |
+|---|---|---|---|---|---|
+| Any change in the document | 5 | 6 | 0 | 0.45 | 1.00 |
+| Quote disappeared | 3 | 3 | 2 | 0.50 | 0.60 |
+| Changelog names a term | 4 | 1 | 1 | 0.80 | 0.80 |
+| Quote gone **or** changelog term | 5 | 3 | 0 | 0.62 | 1.00 |
+| *Added after review:* section has a relevant tier | 3 | 4 | 2 | 0.43 | 0.60 |
+| *Added after review:* changelog names any identifier in the quote, no fixed term list | 5 | 1 | 0 | 0.83 | 1.00 |
+| *Added after review:* the full rule in §3 | 5 | 3 | 0 | 0.62 | 1.00 |
+
+The first changelog rule used a term list that was written for this release. The rule without a list was added later, with the labels already known. On this sample, the changelog alone did better than the full rule. Fifteen claims cannot decide this. Experiment E1 therefore scores each rule separately.
+
+Of 198 old sections, 178 were unchanged and 8 were cosmetic. Twelve needed interpretation. The new version also has 6 added sections, so the real number is higher.
+
+Lessons:
+
+1. **Page comparison is not enough.** The removal of the `proxies` and `app` arguments appears only in the changelog.
+2. **A lost quote is not a changed fact.** Three claims lost their text but the behaviour stayed.
+3. **Documentation can be wrong.** The 0.28.1 TLS page says the client does not read `SSL_CERT_FILE` automatically. Spike S9 ran 0.28.1 with that variable set to a missing file, and the client tried to load it.
+4. **Rules find, but do not decide.** An interpretation step is necessary.
+
+The sample is small, and the person who labelled the claims knew the release. Do not use these figures as expected accuracy.
+
+## 5. Rules and models
+
+| Step | Rule | Model | Person |
+|---|---|---|---|
+| Detect a new revision | ✔ | | |
+| Section tier | ✔ | | |
+| Candidates | ✔ | | |
+| Class and verdict | | proposes | confirms `affected` |
+| Effective version | from a changelog heading | proposes otherwise | confirms if unclear |
+| Pages, items, competencies affected | ✔ from links | | |
+| Project applicability | ✔ | | |
+| Urgency | ✔ | | can change |
+| Relearning content | | ✔ | |
+| Reassessment closed | ✔ from attempts | grades criteria | can dispute or waive |
+
+## 6. Relearning session (about 20 minutes)
+
+1. **Probe** without warning about the change. Use an item where the old rule gives a wrong answer. Record it with `purpose = reassessment`. A wrong answer keeps the level and keeps the reassessment open.
+2. **State the difference** in refutation form: old rule, why it is wrong now, new rule, versions, evidence. People who were told that a sequence had changed updated better in one lab study (R1-38).
+3. **Contrast practice** with mixed old-version and new-version cases. The learner must first say which rule applies. Old and new knowledge can coexist (R1-37, R1-38).
+4. **Practical task** for the new version, with tests.
+5. **Independent check** for the affected competency. This is an immediate check, so it is weak evidence. It closes the reassessment, and the status shows "rechecked, delayed check pending".
+6. **Delayed check** after about 7 days. Success removes the "pending" note. A failure opens a new `forgotten` reassessment.
+
+If the learner passes the probe independently and gives the reason, steps 2 to 4 are skipped and the probe closes the reassessment. The person already knew the change.
+
+## 7. Reference scenario: new defaults for timeout and retry
+
+| Step in the brief | Mechanism | Rule or interpretation |
+|---|---|---|
+| 1 Detect the changes | New revision; sections "Timeouts" and "Retries" have tier `signal` | Rule |
+| 2 Preserve old documentation | `r1` stays unchanged | Rule |
+| 3 Identify claims | Two claims are candidates. Authentication and pagination claims keep their quotes. | Rule, then interpretation |
+| 4 Versions | Changelog heading 3.0.0. The old claim becomes `>=2.0,<3.0`. The new claim is `>=3.0`. | Mostly rule |
+| 5 Wiki pages | Pages that hold the claims | Rule |
+| 6 Learning material | Files in `learning/` that link the claims | Rule |
+| 7 Assessment evidence | Items and attempts through `item_claim` | Rule |
+| 8 Projects | Project A at 2.4: old rule still applies. Project B at 3.1: affected now. | Rule |
+| 9 Relearning | 20-minute plan for two claims | Interpretation |
+| 10 Reassess | New independent item | Interpretation, objective test |
+| 11 Preserve mastery | Level 4 stays. Status is `needs_recheck` until step 10 succeeds. | Rule |
+
+**Failure modes**
+
+| Failure | Effect | Control |
+|---|---|---|
+| The change is documented in a source that nobody monitors | Missed | Coverage report (CUR-10); register the changelog |
+| The model says "unaffected" for a real change | Missed | Phase 2 measures it. A person sees all candidates at first. |
+| Too many false alarms | The user ignores all alerts | One digest per week; only `urgency = now` interrupts; precision target in [18](18-evaluation-and-benchmarking.md) |
+| A page is reorganized completely | Many lost quotes | If more than 40% of sections change, ask for one page-level review |
+| The competency links the wrong claims | Wrong target | The tutor confirms links when it creates a competency |
+| Documentation is wrong | False change | Rule 3 in [12 §6](12-knowledge-compilation-and-maintenance.md): test it |
+
+**Cost.** Rules cost nothing. If a release has 10 candidates with 1,500 input and 200 output tokens each, interpretation costs about $0.10 on a frontier model or $0.0025 on a small model at the prices in [R3](research/R3-technical-verification.md).
+
+## 8. What the user sees
+
+```text
+httpx 0.27.2 -> 0.28.1   checked 2026-12-23 (documentation, changelog)
+Affected now        TLS trust configuration      level 4, 3 checks, last 2026-08-02
+                    why: verify=<string> is deprecated    project: service (0.28.1)
+Later upgrade       Client certificates          project: legacy (0.27.2)
+Not affected        Timeouts, HTTP/2, redirects, connection limits
+Not monitored       2 competencies have no monitored source
+Plan: 20 minutes    [start]  [show evidence]  [not relevant]
+```
+
+The words "not affected" mean "no monitored source shows a change". The interface links to that explanation.

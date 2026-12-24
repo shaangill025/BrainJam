@@ -1,0 +1,109 @@
+# 09 — Data Model and Ownership
+
+DDL: [`schemas/state.sql`](schemas/state.sql) (authoritative) [`schemas/index.sql`](schemas/index.sql) (disposable) and [`schemas/index_vec.sql`](schemas/index_vec.sql) (only with a vector provider). They load on SQLite 3.53.4 (S5).
+
+## 1. Logical graphs and physical stores
+
+| Logical model | Where it lives |
+|---|---|
+| Evidence | `document`, `revision`, `claim_evidence`, `document_link` in SQLite; text in `raw/` |
+| Knowledge | Wikilinks and typed frontmatter in Markdown. The index derives `page_link`. |
+| Learning | `competency`, `competency_prereq`, `item` in SQLite; study text in `learning/` |
+| Competency | `attempt`, `mastery_event`, `misconception*`, `review_schedule`, `reassessment` |
+| Temporal | Columns on `revision`, `claim` and `change_event`. See [15](15-temporal-and-project-relationships.md). |
+| Project | `project`, `project_dependency`; page in `wiki/projects/` |
+
+```mermaid
+erDiagram
+  document ||--o{ revision : has
+  document ||--o{ document_alias : "former IDs, URLs"
+  revision ||--o{ claim_evidence : quoted_by
+  claim ||--o{ claim_evidence : supported_by
+  claim ||--o{ competency_claim : used_by
+  competency ||--o{ competency_claim : requires
+  competency ||--o{ item : tested_by
+  item ||--o{ attempt : answered_in
+  attempt ||--o{ grade_revision : corrected_by
+  competency ||--o{ mastery_event : history
+  misconception ||--o{ misconception_occurrence : seen_in
+  attempt ||--o{ misconception_occurrence : shows
+  revision ||--o{ change_event : "from / to"
+  change_event ||--o{ claim_impact : assessed_as
+  claim ||--o{ claim_impact : about
+  change_event ||--o{ reassessment : causes
+  competency ||--o{ reassessment : needs
+  project ||--o{ project_dependency : pins
+```
+
+`claim.page_id` and `competency.page_id` point to Markdown pages, so SQLite cannot enforce them. `brain doctor` checks them.
+
+## 2. Identity
+
+| Entity | ID | Stable when |
+|---|---|---|
+| Document | `x_<post id>`, `res_<sha256(canonical URL)[:12]>`, `file_<sha256(bytes)[:12]>` | Title, file name or host path changes. After a merge, the old row stays and points to the surviving document with `merged_into`. |
+| Revision | `<doc_id>.r<N>` | Always |
+| Page | `id: pg-<8>` in frontmatter | The file is renamed or moved |
+| Claim | `^clm-<8>` block ID | The page is renamed, or the claim moves to another page |
+| Learner records | Random ID or ULID | Always |
+
+A changed meaning creates a new claim. Its line in the page has `[supersedes:: clm-…]`, and the commit step derives `successor_id` from it. A wording correction keeps the ID.
+
+## 3. Ownership
+
+Readers are all modules unless the row says otherwise.
+
+| Information | Owner (only writable source) | Writers | Derived copies | Backup | Rebuild |
+|---|---|---|---|---|---|
+| Original bytes | `blobs/` | acquire | – | Required | Not possible if the site is gone |
+| Normalized evidence | `raw/` files. `private` and `licensed` bodies: `restricted/` in the data folder, with a stub in `raw/`. | acquire | Chunks | Vault push or file backup | Extract again from blobs, as a new revision |
+| Document and revision identity | SQLite | acquire, through `core` | Frontmatter of `raw/` | Required | Yes, from `raw/` frontmatter. Aliases, links and refresh dates are lost. |
+| Synthesis, explanations, links | `wiki/` Markdown | Agent in a run, user | Index | Git remote | No |
+| Human notes | `notes/`, and human lines in `wiki/` | User only | Index | Git remote | No |
+| Claim text and version range | Markdown | Agent in a run, user | `claim.text_sha256`, `claim.applies` | Git | Registry rebuilt from Markdown |
+| Claim review state, its history and verdicts | SQLite (`claim_state_event`, `claim_impact`) | currency, and wiki for revert | Dashboard | Required | No |
+| Operation history | SQLite `run`, Git trailers | core | `log.md` lines | Required | Mostly from Git |
+| Attempts, grades, misconceptions | SQLite (read only through `learner`) | learner | `personal/` notes | **Required, irreplaceable** | No |
+| Levels | SQLite `mastery_event` | learner policy | Dashboard | Yes | Recompute from attempts |
+| Session narrative | `personal/sessions/*.md` | Agent, user | – | File backup, Git if enabled | No |
+| Study material | `learning/` | Agent, user | – | Git | Generate again |
+| Search data | `index.sqlite` | retrieve | – | No | `brain rebuild` |
+| Dashboards | `dashboards/` | Application only | – | No | `brain dashboards` |
+
+Two cases need care:
+
+- **`claim.applies`** exists in both stores. Markdown wins. The commit step copies it. `doctor` repairs a difference.
+- **`log.md`** is for people and agents. `run` is the audit record. If they disagree, `run` and Git are correct.
+
+## 4. Fields that prevent wrong conclusions
+
+| Field | Prevents |
+|---|---|
+| `attempt.assistance`, `assistance_basis` | Assisted work that looks independent. Self-reports stay visible. |
+| `attempt.purpose` | Practice counted as a delayed check |
+| `item.validity` | An invalid question that lowers a level |
+| `item.applies` | A question for 0.27 that is used for 0.28, or lost for a project that stays on 0.27 |
+| `reassessment.release_key` | One release that opens many requests for one competency |
+| `grade_revision` | Silent grade changes |
+| `intervention.at` | Recall right after teaching counted as retention. If a teaching session has no intervention record, its answers count as just taught. |
+| `mastery_event.policy_version` | Old levels compared with new rules without notice |
+| `document.refresh_policy` and `last_checked_at` with `currency = not_monitored` | "No change found" when nobody looked. Each required claim needs a source that was checked on schedule. |
+| `claim_impact.basis`, `decided_by`, `model` | A model guess read as a confirmed fact. The proposal and the person's verdict are separate rows, so the rate of corrections can be measured. |
+
+## 5. Synchronization and conflict
+
+| Case | Detection | Resolution |
+|---|---|---|
+| Stop after the Git commit, before the SQLite step | `doctor` finds a `Brain-Run` trailer whose run is not committed | Replay from the commit |
+| Stop before the Git commit | Open run, reported by `doctor` | Continue the edit and commit, or `abort`. Human lines are already in the base commit. |
+| User edits in Obsidian during a run | The agent did not name the file in `commit` | Stop. The agent adds the file or leaves it to the user. |
+| User commits by hand | HEAD is not a recorded commit | `doctor` records a `human` run and reports check results as warnings |
+| User deletes a page that has claims | Claim ID is missing in the vault | Finding. The claim becomes `retired` after confirmation. Attempts stay. |
+| Vault is restored to an older state | HEAD is an ancestor of the last recorded commit | `doctor` reports it and asks which side is correct |
+| `raw/` file is changed by hand | Body hash differs from `revision` | Finding with severity error. Restore from Git or backup. |
+
+## 6. Delete rules
+
+Foreign keys have no cascade. A delete of evidence that something cites must fail.
+
+`brain forget <doc_id>` removes a document on purpose, for privacy or copyright. It lists dependent claims first. Then it removes blobs, raw files and index rows, and replaces the document fields with a tombstone. Git history still contains old files. The command says this and prints the steps to rewrite history. It does not run them.

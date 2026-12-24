@@ -1,0 +1,88 @@
+{
+ "python": "3.13.13",
+ "sqlite": "3.53.4",
+ "sqlite_vec": "v0.1.9",
+ "trafilatura": "2.4.0",
+ "pages": [
+  {
+   "url": "https://docs.python.org/3/library/sqlite3.html",
+   "code_lines": 397,
+   "headings": 26,
+   "table_cells": 40,
+   "trafilatura": {
+    "code_kept": 262,
+    "headings_kept": 26,
+    "cells_kept": 39
+   },
+   "markdownify": {
+    "code_kept": 397,
+    "headings_kept": 26,
+    "cells_kept": 39
+   }
+  },
+  {
+   "url": "https://www.python-httpx.org/advanced/timeouts/",
+   "code_lines": 17,
+   "headings": 4,
+   "table_cells": 0,
+   "trafilatura": {
+    "code_kept": 17,
+    "headings_kept": 4,
+    "cells_kept": 0
+   },
+   "markdownify": {
+    "code_kept": 17,
+    "headings_kept": 4,
+    "cells_kept": 0
+   }
+  },
+  {
+   "url": "https://sqlite.org/wal.html",
+   "code_lines": 2,
+   "headings": 19,
+   "table_cells": 0,
+   "trafilatura": {
+    "code_kept": 0,
+    "headings_kept": 0,
+    "cells_kept": 0
+   },
+   "markdownify": {
+    "code_kept": 2,
+    "headings_kept": 19,
+    "cells_kept": 0
+   }
+  },
+  {
+   "url": "https://git-scm.com/docs/git-worktree",
+   "code_lines": 57,
+   "headings": 29,
+   "table_cells": 0,
+   "trafilatura": {
+    "code_kept": 44,
+    "headings_kept": 26,
+    "cells_kept": 0
+   },
+   "markdownify": {
+    "code_kept": 57,
+    "headings_kept": 29,
+    "cells_kept": 0
+   }
+  },
+  {
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag",
+   "code_lines": 7,
+   "headings": 10,
+   "table_cells": 6,
+   "trafilatura": {
+    "code_kept": 7,
+    "headings_kept": 7,
+    "cells_kept": 5
+   },
+   "markdownify": {
+    "code_kept": 7,
+    "headings_kept": 10,
+    "cells_kept": 5
+   }
+  }
+ ]
+}

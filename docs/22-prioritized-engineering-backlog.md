@@ -1,0 +1,125 @@
+# 22 — Prioritized Engineering Backlog
+
+Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 day, M up to 1.5 days, L up to 3 days. The order inside a phase is the build order. Tests are defined in [24](24-requirements-traceability.md).
+
+**Status, 2026-12-23:** BL-00, 01, 02, 03, 04, 06, 07, 08, 09, 10 and 11 are complete. The replay and `revert` of BL-12 work, but without claims. Backup and restore of BL-15 are complete; `forget` is not. BL-35 and BL-36 (search and read) were built early, because the user asked for them. The `kb-query` skill of BL-13 is written but not tested with an agent. BL-05 lacks the arXiv and GitHub address rules and the notice for equal text at two addresses. The next task is BL-20 (claim registry). No CI service is set up, because the project has no Git repository. `uv run pytest` runs the tests.
+
+## Phase 0, remaining checks
+
+| ID | Task | P | Size | Done when |
+|---|---|---|---|---|
+| BL-00 | Install `uv` after approval. Load sqlite-vec in its Python. Test trafilatura on five real pages. | 1 | S | **Complete.** Results are in S10. OQ-1 and OQ-5 are closed. |
+
+## Phase 1, usable wiki
+
+| ID | Task | P | Size | Depends on | Tests |
+|---|---|---|---|---|---|
+| BL-01 | Package, `brain.toml`, `safe_path`, IDs, JSON errors, CI with the E2E runner | 1 | S | BL-00 | E2E-36 |
+| BL-02 | `state.sqlite` with schema 5, forward migrations, `doctor` base checks | 1 | S | 01 | E2E-36 |
+| BL-03 | `brain init`: vault layout, `SCHEMA.md`, `AGENTS.md`, `CLAUDE.md`, hook path | 1 | S | 01 | E2E-29 |
+| BL-08 | **First real use:** `kb-ingest` skill with plain Git and one source file that the user saved by hand | 1 | S | 03 | E2E-29 |
+| BL-04 | Safe fetcher: address checks at each redirect, robots, rate, size, status gate | 1 | M | 01 | E2E-31 |
+| BL-05 | Identity, aliases and canonical URL | 1 | M | 02 | E2E-32 |
+| BL-06 | HTML, Markdown and PDF extraction in a limited subprocess | 1 | M | 04 | E2E-31, 32 |
+| BL-07 | Blobs, revisions, `raw/` files with recovery fields, registration from `raw/` | 1 | S | 05, 06 | E2E-32 |
+| BL-09 | Quote verification with locators | 1 | S | 07 | E2E-33 |
+| BL-10 | `wiki begin, check, commit, abort`, one writer | 1 | L | 09 | E2E-25, 33, 37 |
+| BL-20 | Claim registry, claim classes, `supersedes`, state history | 1 | S | 10 | E2E-33, 34 |
+| BL-11 | Human-line protection | 1 | S | 10 | E2E-24 |
+| BL-12 | Crash replay from trailers in `doctor`; `revert` | 1 | M | 20 | E2E-25, 34 |
+| BL-13 | `kb-query` skill with promotion and abstention | 1 | M | 10 | E2E-05, 06, 07, 35 |
+| BL-14 | Deterministic lint and `dashboards/knowledge.md` | 1 | S | 10 | E2E-33 |
+| BL-15 | Backup, restore, `forget` | 1 | S | 02 | E2E-21 |
+| BL-16 | Host permission templates, FX-INJECT, FX-QA from 20 real sources | 1 | M | 13 | E2E-26 |
+
+## Phase 2, Architecture 4 experiment
+
+| ID | Task | P | Size | Depends on | Tests |
+|---|---|---|---|---|---|
+| BL-17 | FX-SYN library, documents, truth table | 1 | M | 07 | E2E-14 |
+| BL-18 | FX-HTTPX with 60 claims; frozen labels; FX-HOLDOUT selected last | 1 | M | 07 | E2E-14 |
+| BL-19 | Refresh and section tiers. Protect numbers and code. | 1 | M | 07 | E2E-14 |
+| BL-21 | Candidate rules and changelog parser | 1 | S | 19, 20 | E2E-15 |
+| BL-22 | Competency, item, attempt, intervention, policy `p1` | 1 | M | 02 | E2E-30, 38 |
+| BL-23 | Decisions, impact, reassessment | 1 | M | 21, 22 | E2E-15, 16, 17 |
+| BL-24 | Project applicability for the fixture | 1 | S | 23 | E2E-20 |
+| BL-25 | Baselines, runs, written result, go or no-go | 1 | M | 23 | – |
+
+## Phase 3, bulk acquisition
+
+| ID | Task | P | Size | Tests |
+|---|---|---|---|---|
+| BL-26 | Durable jobs, leases, retry, `brain work` (**done** 2026-12-24 for downloads) | 1 | M | E2E-01 |
+| BL-27 | `brain import`: xarchive reader, `SourceItem/1` lines, configured tools (**done** 2026-12-24) | 1 | S | E2E-01 |
+| BL-28 | `site` connector with dry run and limit report | 1 | M | E2E-03 |
+| BL-29 | `course` connector with order and sections | 1 | S | E2E-02 |
+| BL-30 | arXiv and GitHub resolvers | 1 | S | E2E-04, 39 |
+| BL-31 | YouTube captions with time windows | 2 | S | E2E-39 |
+| BL-32 | `clipper` connector | 2 | S | E2E-39 |
+| BL-33 | Triage rules and coverage dashboard | 1 | S | E2E-01 |
+| BL-34 | Optional Docling extractor | 3 | S | E2E-39 |
+
+## Phase 4, search, MCP, maintenance
+
+| ID | Task | P | Size | Tests |
+|---|---|---|---|---|
+| BL-35 | `index.sqlite`, chunks, FTS5, rebuild | 1 | M | E2E-22, 27 |
+| BL-36 | `search` and `read` with filters and separate layers | 1 | M | E2E-22 |
+| BL-37 | Baselines B1–B4 on FX-QA | 1 | S | – |
+| BL-38 | Vector provider and RRF, only if B4 shows a gain | 3 | M | E2E-23 |
+| BL-39 | MCP profile `read` | 1 | S | E2E-40 |
+| BL-40 | MCP profile `author` on a worktree | 2 | M | E2E-26, 40 |
+| BL-41 | Semantic `kb-lint`, finding lifecycle, review queue | 1 | M | E2E-08, 41 |
+| BL-42 | Unattended synthesis with limits, `wiki merge` | 2 | M | E2E-41 |
+| BL-43 | Domain indexes, sensitivity rules | 2 | S | E2E-40 |
+
+## Phase 5, learning
+
+| ID | Task | P | Size | Tests |
+|---|---|---|---|---|
+| BL-44 | `tutor` skill: diagnose, Socratic loop, modes | 1 | L | E2E-09, 18 |
+| BL-45 | Sessions, `SessionState`, resume | 1 | S | E2E-12 |
+| BL-46 | Assistance capture in all tutor modes | 1 | S | E2E-30 |
+| BL-47 | Misconceptions, occurrences, relapse, root hypothesis | 1 | M | E2E-13 |
+| BL-48 | FSRS for recall items, delayed checks for skills | 1 | M | E2E-49 |
+| BL-49 | Planner with reasons | 1 | M | E2E-18 |
+| BL-50 | Dispute, void, calibration on FX-GRADE | 1 | M | E2E-42 |
+| BL-51 | Export and import | 1 | S | E2E-42 |
+| BL-52 | MCP profile `learn`, privacy checks | 1 | S | E2E-43 |
+| BL-53 | `dashboards/competency.md` | 2 | S | E2E-43 |
+
+## Phases 6 to 9
+
+| ID | Phase | Task | P | Size | Tests |
+|---|---|---|---|---|---|
+| BL-54 | 6 | `study-material` skill, curriculum format | 2 | M | E2E-10 |
+| BL-55 | 6 | Codebase onboarding | 2 | M | E2E-11 |
+| BL-56 | 6 | Exercise set from items | 2 | S | E2E-10 |
+| BL-57 | 7 | Monitored subjects, coverage report | 1 | M | E2E-44 |
+| BL-58 | 7 | Weekly digest with urgency | 1 | M | E2E-44 |
+| BL-59 | 7 | Impact on pages, learning files, items | 1 | M | E2E-15 |
+| BL-60 | 7 | `relearn` skill | 1 | M | E2E-16, 17 |
+| BL-61 | 7 | Six states in reports | 1 | S | E2E-44 |
+| BL-62 | 7 | Second holdout and precision review | 1 | S | – |
+| BL-63 | 8 | Python and npm lock readers | 2 | M | E2E-20 |
+| BL-64 | 8 | Register and scan projects | 2 | S | E2E-19 |
+| BL-65 | 8 | Project page, decisions to reconsider | 2 | M | E2E-19 |
+| BL-66 | 8 | Urgency from several projects | 2 | S | E2E-20 |
+| BL-67 | 9 | Matched-pair assignment and blind grading | 2 | M | E2E-45 |
+| BL-68 | 9 | Report and comparison with Shikhu | 2 | M | E2E-45 |
+
+## First two to three weeks
+
+BL-00 → 01 → 03 → **08 (use it with a real saved source)** → 02 → 04 → 05 → 06 → 07 → 09 → 10. BL-08 is complete by day 4 at the latest. Then change the schema from what you learn, before BL-20. The sizes are upper limits, so their sum is higher than a typical result.
+
+## Deferred, with the signal that restarts them
+
+| Item | Signal |
+|---|---|
+| Notion publishing | Another person asks to read a page |
+| Playwright | More than 10% of wanted pages are script shells |
+| Whisper | More than 10 wanted videos have no captions |
+| Vision descriptions | Diagram questions fail in FX-QA |
+| Batch tagging | Filters by domain are needed for unsynthesized documents |
+| Fitted FSRS | 512 next-day reviews exist |
+| Method personalization | Phase 9 shows a stable difference |

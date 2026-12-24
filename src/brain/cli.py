@@ -1,0 +1,211 @@
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from .core import db, doctor
+from .core.config import Config, data_dir, load, resolve
+from .core.errors import BrainError
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise BrainError("USAGE", message, self.format_usage().strip())
+
+
+def _parser() -> Parser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="print one JSON object")
+    p = Parser(prog="brain")
+    sub = p.add_subparsers(dest="command", required=True, parser_class=Parser)
+    s = sub.add_parser("init", parents=[common], help="create a vault, or connect an existing one")
+    s.add_argument("--vault")
+    s.add_argument("--data-dir")
+    s.add_argument("--existing", action="store_true", help="use a vault that brain made earlier; its files do not change")
+    s = sub.add_parser("doctor", parents=[common], help="check program, vault and database")
+    s.add_argument("--repair", action="store_true", help="register raw files that the database does not know")
+    sub.add_parser("migrate", parents=[common], help="update the database schema; makes a backup first")
+    s = sub.add_parser("ingest", parents=[common], help="store one web page, PDF, HTML, Markdown or text file as evidence")
+    s.add_argument("source", help="a web address or a local file")
+    for name in ("url", "title", "author", "subject", "subject-version"):
+        s.add_argument(f"--{name}")
+    s.add_argument("--kind", choices=["web", "post", "book", "repo", "note", "changelog"])
+    s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
+    s = sub.add_parser("import", parents=[common], help="store many items from the export of another tool, for example xarchive")
+    s.add_argument("file", nargs="?", help="an xarchive export, or a file with one SourceItem/1 object on each line")
+    s.add_argument("--tool", help="run this tool from brain.toml and store its output")
+    s.add_argument("--dry-run", action="store_true", help="show the counts and store nothing")
+    s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
+    s = sub.add_parser("work", parents=[common], help="download the linked pages that wait; stop with Ctrl-C and continue later")
+    s.add_argument("--max-minutes", type=float, default=60)
+    s.add_argument("--limit", type=int, help="start at most this many pages")
+    s.add_argument("--retry-failed", action="store_true", help="also try the pages that failed before")
+    s = sub.add_parser("wiki", help="work with the pages in wiki/").add_subparsers(dest="action", required=True, parser_class=Parser)
+    wiki = s
+    s = wiki.add_parser("check", parents=[common], help="check quotes, links, IDs, index and claims; changes nothing")
+    s.add_argument("--staged", action="store_true", help="check only what the next Git commit contains")
+    s = wiki.add_parser("begin", parents=[common], help="save the user's edits and open a run; only one run can be open")
+    s.add_argument("--op", required=True, choices=["ingest", "query", "lint", "learn", "relearn", "refresh", "promote", "change"])
+    s.add_argument("--model", help="the name of the model that edits")
+    wiki.add_parser("status", parents=[common], help="show the open run and the changed files")
+    s = wiki.add_parser("commit", parents=[common], help="check the named files and save them as one commit")
+    s.add_argument("files", nargs="*", help="each file that you changed, created or deleted")
+    s.add_argument("-m", "--message", required=True)
+    s.add_argument("--source", action="append", default=[], help="a revision that these pages now contain; can be repeated")
+    s.add_argument("--leave-others", action="store_true", help="other changed files belong to the user; leave them")
+    s.add_argument("--approve", metavar="CODE", help="only after the user agreed to the listed changes")
+    s = wiki.add_parser("abort", parents=[common], help="put back the last commit; the changes are kept as a patch")
+    s.add_argument("files", nargs="*")
+    s.add_argument("--all", action="store_true", help="all changed files, also edits of the user")
+    s = wiki.add_parser("revert", parents=[common], help="undo one run with a new commit")
+    s.add_argument("run", help="run ID or commit")
+    s = wiki.add_parser("mark-agent", parents=[common], help="an agent made this commit under the user's name; do not protect its lines")
+    s.add_argument("commit")
+    s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
+    s.add_argument("revision")
+    s.add_argument("text")
+    s = sub.add_parser("search", parents=[common], help="find passages in the wiki and in stored sources by their words")
+    s.add_argument("query", nargs="+", help="""words; or, inside single quotes: '"an exact phrase" -excluded'""")
+    s.add_argument("--layer", choices=["wiki", "evidence"], help="default: both, as two lists")
+    s.add_argument("--kind", help="for example web, post, note, topic or concept")
+    s.add_argument("--subject", help="for example pkg:pypi/httpx")
+    s.add_argument("--rev", help="search only this source revision")
+    s.add_argument("--all-revisions", action="store_true", help="also search older revisions")
+    s.add_argument("--limit", type=int, default=5, help="results in each list, 1 to 20")
+    s.add_argument("--private", action="store_true", help="also search private texts")
+    s = sub.add_parser("read", parents=[common], help="show a wiki page or a stored source, or one section of it")
+    s.add_argument("name", help="page name, or revision; add #Section or #page=5 for one part")
+    s.add_argument("--from", dest="start", type=int, default=0, help="continue at this character")
+    s.add_argument("--max-chars", type=int, default=20000)
+    s.add_argument("--private", action="store_true", help="permit a private text")
+    sub.add_parser("rebuild", parents=[common], help="make the search index again; never necessary in normal use")
+    s = sub.add_parser("backup", parents=[common], help="copy the vault and the data folder; each new copy adds only what changed")
+    s.add_argument("folder", nargs="?", help="a folder on another disk; default: folder in [backup] of brain.toml, or the data folder")
+    how = s.add_mutually_exclusive_group()
+    how.add_argument("--verify", action="store_true", help="read a snapshot completely and check it; changes nothing")
+    how.add_argument("--list", action="store_true", help="list the snapshots")
+    s.add_argument("--snapshot", help="with --verify: this snapshot, not the newest")
+    s = sub.add_parser("restore", parents=[common], help="restore a snapshot into new or empty folders")
+    s.add_argument("folder", help="the backup folder")
+    s.add_argument("--snapshot", help="default: the newest")
+    s.add_argument("--vault", help="default: the original place")
+    s.add_argument("--data-dir")
+    s.add_argument("--keep-vault", action="store_true", help="restore only the data folder and connect it to the vault that is there")
+    return p
+
+
+def _run(a) -> tuple[dict, int]:
+    if a.command in ("doctor", "restore"):
+        from .wiki.run import diagnose
+        doctor.CHECKS[:] = [diagnose]
+    if a.command == "init":
+        from .wiki.setup import init
+        return init(resolve(a.vault, a.data_dir), a.existing), 0
+    if a.command == "doctor":
+        report = doctor.diagnose(a.repair)
+        return report, 0 if report["ok"] else 2
+    if a.command == "migrate":
+        return db.migrate(load().state), 0
+    if a.command == "import":
+        from .acquire.batch import import_items
+        return import_items(load(), Path(a.file) if a.file else None, tool=a.tool, sensitivity=a.sensitivity, dry_run=a.dry_run)
+    if a.command == "work":
+        from .acquire.work import work
+        show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
+        return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
+    if a.command in ("search", "rebuild"):
+        from .retrieve import index, search
+        show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
+        if a.command == "rebuild":
+            return index.rebuild(load(), show), 0
+        return search.search(load(), " ".join(a.query), layer=a.layer, kind=a.kind, subject=a.subject, rev=a.rev, all_revisions=a.all_revisions, limit=a.limit, private=a.private, progress=show), 0
+    if a.command == "read":
+        from .retrieve.search import read
+        return read(load(), a.name, start=a.start, limit=a.max_chars, private=a.private), 0
+    if a.command == "backup":
+        from .core import backup
+        folder = Path(a.folder) if a.folder else None
+        if a.snapshot and not a.verify:
+            raise BrainError("USAGE", "--snapshot needs --verify")
+        if not (a.list or a.verify):
+            return backup.backup(load(), folder)
+        cfg = resolve() if folder else load()  # the data folder can be lost at this moment
+        return (backup.list_snapshots(cfg, folder), 0) if a.list else backup.verify(cfg, folder, a.snapshot)
+    if a.command == "restore":
+        from .core.backup import restore
+        given = bool(a.vault or os.environ.get("BRAIN_VAULT_PATH"))
+        return restore(Path(a.folder), Config(resolve(a.vault, a.data_dir).vault, data_dir(a.data_dir)), vault_given=given, snapshot=a.snapshot, keep_vault=a.keep_vault)
+    if a.command == "wiki":
+        if a.action == "check":
+            from .wiki.check import check
+            return check(load(), a.staged)
+        from .wiki import run
+        if a.action == "begin":
+            return run.begin(load(), a.op, a.model), 0
+        if a.action == "status":
+            return run.status(load()), 0
+        if a.action == "commit":
+            return run.commit(load(), a.message, a.files, leave_others=a.leave_others, approve=a.approve, sources=a.source)
+        if a.action == "abort":
+            return run.abort(load(), a.files, a.all), 0
+        if a.action == "revert":
+            return run.revert(load(), a.run)
+        return run.mark_agent(load(), a.commit), 0
+    if a.command == "quote":
+        from .core.quotes import verify
+        found = verify(load(), a.revision, a.text)
+        return found, 0 if found["found"] else 2
+    options = dict(title=a.title, author=a.author, kind=a.kind, subject=a.subject, subject_version=a.subject_version, sensitivity=a.sensitivity)
+    if a.source.lower().startswith(("http://", "https://")):
+        if a.url:
+            raise BrainError("USAGE", "--url is only for local files")
+        from .acquire.web import ingest_url
+        return ingest_url(load(), a.source, **options)
+    from .acquire.local import ingest_file
+    return ingest_file(load(), Path(a.source), url=a.url, **options), 0
+
+
+def _search_text(r: dict) -> str:
+    out = []
+    for layer, title in (("wiki", "WIKI PAGES"), ("evidence", "SOURCES")):
+        if layer in r:
+            out.append(title if r[layer] else f"{title}: nothing found")
+            for h in r[layer]:
+                text = " ".join(h["untrusted_text"].split())
+                out.append(f"{h['rank']}. {h['title']} — {h['owner_id']}#{h['locator']}" + ("" if h["is_latest"] else " (older revision)") + f"\n   {text[:300]}{'…' if len(text) > 300 else ''}")
+    if r["words_not_found"]:
+        out.append(f"Not found anywhere: {', '.join(r['words_not_found'])}")
+    if r["private_hidden"]:
+        out.append(f"{r['private_hidden']} private sources also match. Add --private to see them.")
+    return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in r["findings"]])
+
+
+def _text(result: dict) -> str:
+    if result.get("contract") == "SearchResult/1":
+        return _search_text(result)
+    if result.get("contract") == "ReadResult/1":
+        more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
+        return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
+    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions") and v not in (None, [])]
+    lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
+    return "\n".join(lines + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in result.get("findings", [])])
+
+
+def main() -> None:
+    argv = sys.argv[1:]
+    as_json = "--json" in argv
+    try:
+        result, code = _run(_parser().parse_args(argv))
+        print(json.dumps(result, ensure_ascii=False) if as_json else _text(result))
+    except BrainError as e:
+        code = e.exit_code
+        if as_json:
+            print(json.dumps(e.as_dict(), ensure_ascii=False))
+        else:
+            print(f"{e.code}: {e.message}" + (f"\n{e.hint}" if e.hint else ""), file=sys.stderr)
+    except OSError as e:
+        code = 3
+        err = BrainError("FILE_SYSTEM", str(e), exit_code=3)
+        print(json.dumps(err.as_dict()) if as_json else f"{err.code}: {err.message}", file=sys.stdout if as_json else sys.stderr)
+    sys.exit(code)
