@@ -15,10 +15,11 @@ from pathlib import Path
 from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
-from ..core.git import IDENTITY, git, git_bytes
+from ..core.git import IDENTITY, git, git_bytes, separate_index
 from ..core.ids import new_id, now
 from ..core.paths import safe_path, write_atomic
 from ..core.revisions import sha
+from . import claims
 from .check import SECRET, check
 
 OPS = ("ingest", "query", "lint", "learn", "relearn", "refresh", "promote", "change")
@@ -28,7 +29,7 @@ PAGES, NEW_PAGES = 15, 3
 
 
 def begin(cfg: Config, op: str, model: str | None = None) -> dict:
-    with _writer(cfg) as c:
+    with writer(cfg) as c:
         if run := _open_run(c):
             raise BrainError("WIKI_LOCKED", f"{run['run_id']} ({run['op']}) is open since {run['started_at']}", "See its files with: brain wiki status. End it with commit or abort.", 4)
         _git_is_idle(cfg.vault)
@@ -51,7 +52,7 @@ def commit(cfg: Config, message: str, files: list[str], *, leave_others: bool = 
     message = " ".join(message.split())
     if not message:
         raise BrainError("USAGE", "The message is empty")
-    with _writer(cfg) as c:
+    with writer(cfg) as c:
         run = _need_run(c)
         _git_is_idle(cfg.vault)
         for rev in sources:
@@ -64,9 +65,10 @@ def commit(cfg: Config, message: str, files: list[str], *, leave_others: bool = 
             raise BrainError("WIKI_OTHER_CHANGES", f"Also changed, but not in your list: {', '.join(others[:20])}", "If you changed them, add them to the command. If the user did, use --leave-others.", 4)
         if moved := sorted(set(mine) & set(_between(cfg.vault, run["base_commit"], head))):
             raise BrainError("WIKI_CHANGED_OUTSIDE", f"Another commit changed the same files during this run: {', '.join(moved[:20])}", "Compare with: git log. Then abort, begin again and repeat the edit.", 4)
-        with _index(cfg.vault, head):
+        with separate_index(cfg.vault, head):
             git(cfg.vault, "--literal-pathspecs", "add", "-A", "--", *mine, index=True)
-            report, code = check(cfg, staged=True, vault=cfg.vault)
+            found = []
+            report, code = check(cfg, staged=True, vault=cfg.vault, claims=found)
             findings = report["findings"]
             for f in findings:
                 if f["code"] == "LOG_ENTRY":  # a warning for a person, a rule for an agent
@@ -80,12 +82,13 @@ def commit(cfg: Config, message: str, files: list[str], *, leave_others: bool = 
             made = _write_commit(cfg.vault, head, message, {"Run": run["run_id"], "Op": run["op"], "Actor": "agent", "Model": run["model"], "Source": " ".join(sources)}, approved=bool(questions))
         git(cfg.vault, "--literal-pathspecs", "reset", "--quiet", "--", *mine)
         _record(c, run["run_id"], made, list(sources))
-        return _report(cfg, c, run["run_id"], findings=findings, left=others), 0
+        changes = claims.sync(cfg, c, made, run["run_id"], found)
+        return _report(cfg, c, run["run_id"], findings=findings, left=others, claims=changes), 0
 
 
 def abort(cfg: Config, files: list[str], everything: bool = False) -> dict:
     """Save the changes as a patch, then put back the last commit."""
-    with _writer(cfg) as c:
+    with writer(cfg) as c:
         run = _need_run(c)
         head, changed = _head(cfg.vault), _changed(cfg.vault)
         if changed and not files and not everything:
@@ -93,7 +96,7 @@ def abort(cfg: Config, files: list[str], everything: bool = False) -> dict:
         mine = changed if everything else _names(cfg.vault, files, changed) if files else []
         patch = None
         if mine:
-            with _index(cfg.vault, head):
+            with separate_index(cfg.vault, head):
                 git(cfg.vault, "--literal-pathspecs", "add", "-A", "--", *mine, index=True)
                 data = git_bytes(cfg.vault, "diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "--no-renames", head)
             patch = write_atomic(cfg.data, f"aborted/{run['run_id']}.patch", data)
@@ -105,7 +108,7 @@ def abort(cfg: Config, files: list[str], everything: bool = False) -> dict:
 
 def revert(cfg: Config, target: str) -> tuple[dict, int]:
     """Undo one run with a new commit. Nothing changes if later work depends on it."""
-    with _writer(cfg) as c:
+    with writer(cfg) as c:
         if run := _open_run(c):
             raise BrainError("WIKI_LOCKED", f"{run['run_id']} is open", "End it with commit or abort first", 4)
         _git_is_idle(cfg.vault)
@@ -120,13 +123,14 @@ def revert(cfg: Config, target: str) -> tuple[dict, int]:
         if any(n.split("/")[0] not in EDITABLE for n in files):
             raise BrainError("RUN_NOT_REVERTIBLE", "This commit also changed files outside wiki/ and learning/. Stored sources are never deleted.")
         saved, head = _save_human(cfg.vault), _head(cfg.vault)
+        claims.sync(cfg, c, head)
         tree = _undo_tree(cfg.vault, old, head)
         run, title = new_id("run"), git(cfg.vault, "log", "-1", "--format=%s", old)
         changed = [n for n in git(cfg.vault, "diff", "--name-only", "--no-renames", "-z", head, tree).split("\0") if n]
         if not changed:
             raise BrainError("REVERT_NOTHING", "Nothing remains to undo")
         log = git_bytes(cfg.vault, "cat-file", "blob", f"{head}:wiki/log.md", check=False).decode()
-        with _index(cfg.vault, tree):
+        with separate_index(cfg.vault, tree):
             _stage(cfg.vault, "wiki/log.md", f"{log.rstrip()}\n\n## [{date.today()}] change | Undo: {title}\nRun {trailers['Run']}.\n")
             report, code = check(cfg, staged=True, vault=cfg.vault)
             if code:
@@ -136,14 +140,15 @@ def revert(cfg: Config, target: str) -> tuple[dict, int]:
         _put(cfg.vault, made, mine)
         c.execute("INSERT INTO run(run_id,op,actor,started_at,base_commit,status) VALUES(?,'change','agent',?,?,'committed')", (run, now(), head))
         _record(c, run, made, [])
+        changes = claims.sync(cfg, c, made, run)
         for rev in trailers.get("Source", "").split():
             c.execute("UPDATE document SET triage='queued' WHERE triage='synthesized' AND doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)", (rev,))
-        return _report(cfg, c, run, human_files_saved=saved, findings=report["findings"]), 0
+        return _report(cfg, c, run, human_files_saved=saved, findings=report["findings"], claims=changes), 0
 
 
 def mark_agent(cfg: Config, target: str) -> dict:
     """An agent made this commit under the user's name. Its lines are then not protected as human lines."""
-    with _writer(cfg) as c:
+    with writer(cfg) as c:
         found = git(cfg.vault, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{target}^{{commit}}", check=False)
         if not found:
             raise BrainError("RUN_UNKNOWN", f"No commit {target[:80]}")
@@ -162,7 +167,9 @@ def settle(cfg: Config, c, repair: bool) -> list[str]:
         if run["run_id"] in ids.split():
             if repair:
                 git(cfg.vault, "--literal-pathspecs", "reset", "--quiet", "--", *_between(cfg.vault, f"{made}^", made))
+                claims.sync(cfg, c, f"{made}^")  # what a person changed before the run is not a change of the run
                 _record(c, run["run_id"], made, _trailers(cfg.vault, made).get("Source", "").split())
+                claims.sync(cfg, c, made, run["run_id"])
             return [run["run_id"]]
     return []
 
@@ -170,12 +177,14 @@ def settle(cfg: Config, c, repair: bool) -> list[str]:
 def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
     if not (cfg.vault / ".git").exists():
         return []
-    found = settle(cfg, c, repair)
-    if found and repair:
-        return [f"recorded {found[0]}"]
-    if found:
+    if repair:
+        with db.transaction(c):
+            found = settle(cfg, c, True)
+        if found:
+            return [f"recorded {found[0]}"]
+    elif found := settle(cfg, c, False):
         add("error", "RUN_NOT_RECORDED", "The commit of this run exists, but the database does not know it. Run: brain doctor --repair", found[0])
-    elif run := _open_run(c):
+    if not found and (run := _open_run(c)):
         old = run["started_at"] < (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         add("warn" if old else "info", "RUN_OPEN", f"A wiki run is open since {run['started_at']}. See: brain wiki status. End it with commit or abort.", run["run_id"])
     return []
@@ -184,7 +193,7 @@ def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
 # ---- one writer
 
 @contextmanager
-def _writer(cfg: Config):
+def writer(cfg: Config):
     """The database lock also stops `ingest`, `work` and `backup` for this moment."""
     if not (cfg.vault / "SCHEMA.md").exists():
         raise BrainError("VAULT_MISSING", f"No SCHEMA.md in {cfg.vault}", exit_code=2)
@@ -194,6 +203,7 @@ def _writer(cfg: Config):
         try:
             with db.transaction(c):
                 settle(cfg, c, repair=True)
+                claims.sync(cfg, c, _head(cfg.vault))
                 yield c
         except sqlite3.OperationalError as e:
             if "locked" not in str(e):
@@ -269,19 +279,6 @@ def _inside(root: Path, path: Path) -> str | None:
     """The name in the vault. The last part is not followed, because it can be a link or a deleted file."""
     folder = Path(os.path.normpath(path)).parent.resolve()
     return (folder / path.name).relative_to(root).as_posix() if folder.is_relative_to(root) and path.name else None
-
-
-@contextmanager
-def _index(vault: Path, tree: str):
-    """A separate Git index. The user's own index stays as it is."""
-    with tempfile.TemporaryDirectory(prefix="brain-") as folder:
-        before = os.environ.get("GIT_INDEX_FILE")
-        os.environ["GIT_INDEX_FILE"] = str(Path(folder) / "index")
-        try:
-            git(vault, "read-tree", tree, index=True)
-            yield
-        finally:
-            os.environ.pop("GIT_INDEX_FILE") if before is None else os.environ.update(GIT_INDEX_FILE=before)
 
 
 def _stage(vault: Path, name: str, text: str) -> None:
@@ -400,7 +397,7 @@ def _undo_tree(vault: Path, old: str, head: str) -> str:
     """The tree of HEAD without the changes of one commit. The log only grows, so it is not part of this."""
     trees = []
     for commit in (old, head, f"{old}^"):
-        with _index(vault, commit):
+        with separate_index(vault, commit):
             git(vault, "update-index", "--force-remove", "wiki/log.md", index=True)
             trees.append(git(vault, "write-tree", index=True))
     base, ours, theirs = trees
@@ -412,7 +409,7 @@ def _undo_tree(vault: Path, old: str, head: str) -> str:
     index = _undo_index(*(git_bytes(vault, "cat-file", "blob", f"{t}:wiki/index.md", check=False).decode() for t in trees))
     fixed = []
     for t in trees:  # the index is solved by entries, the other files by Git
-        with _index(vault, t):
+        with separate_index(vault, t):
             _stage(vault, "wiki/index.md", index)
             fixed.append(git(vault, "write-tree", index=True))
     return _merge(vault, *fixed)

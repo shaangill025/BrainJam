@@ -98,7 +98,8 @@ Two cases need care:
 | Stop before the Git commit | Open run, reported by `doctor` | Continue the edit and commit, or `abort`. Human lines are already in the base commit. |
 | User edits in Obsidian during a run | The agent did not name the file in `commit` | Stop. The agent adds the file or leaves it to the user. |
 | User commits by hand | HEAD is not a recorded commit | `doctor` records a `human` run and reports check results as warnings |
-| User deletes a page that has claims | Claim ID is missing in the vault | Finding. The claim becomes `retired` after confirmation. Attempts stay. |
+| User deletes a page that has claims | `doctor` reports `CLAIM_MISSING` | The claim becomes `retired` after confirmation with `brain claim set`. Attempts stay. A claim that a run deletes is retired at once. |
+| The registry differs from the pages | `doctor` reports `CLAIMS_DIFFER` | `doctor --repair` computes it again. The history stays. |
 | Vault is restored to an older state | HEAD is an ancestor of the last recorded commit | `doctor` reports it and asks which side is correct |
 | `raw/` file is changed by hand | Body hash differs from `revision` | Finding with severity error. Restore from Git or backup. |
 
