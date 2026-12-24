@@ -9,6 +9,7 @@ from .fetch import Fetcher, Refused
 from .local import HTML, PDF, TEXT, split_properties
 from .store import find_document, refuse, store
 from .text import canonical_url
+from .useful import problem, video
 
 LOGIN = re.compile(r"/(log-?in|sign-?in|sso|auth)(/|$|\.)", re.I)
 
@@ -23,7 +24,12 @@ def ingest_url(cfg: Config, url: str, **options) -> tuple[dict, int]:
 
 def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None) -> dict:
     """Raises Refused if there is no page to store. `known` is the stored document that is fetched again."""
-    asked, page = canonical_url(url), fetcher.get(url.strip(), known)
+    asked = canonical_url(url)
+    if reason := video(asked):  # before the request
+        raise Refused("failed", reason)
+    page = fetcher.get(url.strip(), known)
+    if reason := video(page.url):  # a short address can lead there
+        raise Refused("failed", reason)
     if LOGIN.search(urlsplit(page.url).path) and not LOGIN.search(urlsplit(url).path):
         raise Refused("auth_gated", "The site sent a login page. Save the page yourself and ingest the file.")
     found, extractor, natural = _read(page, cfg)
@@ -50,7 +56,10 @@ def _read(page, cfg: Config) -> tuple[dict, str, str]:
     if start.startswith(b"%pdf") or page.content_type == "application/pdf":
         return convert_pdf(page.data, cfg.fetch["max_pdf_pages"]), PDF, "pdf"
     if page.content_type in ("text/html", "application/xhtml+xml") or start.startswith((b"<!doctype html", b"<html")):
-        return convert_html(page.data, page.url, page.charset), HTML, "web"
+        found = convert_html(page.data, page.url, page.charset)
+        if reason := problem(found["title"], found["body"]):
+            raise Refused("failed", reason)
+        return found, HTML, "web"
     if page.content_type in ("text/markdown", "text/plain", "text/x-markdown"):
         try:
             own, body = split_properties(page.data.decode(page.charset or "utf-8").replace("\r\n", "\n"))
