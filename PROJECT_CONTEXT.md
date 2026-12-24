@@ -104,4 +104,4 @@ All questions and defaults: [23](docs/23-open-questions-and-risks.md).
 ## Next steps
 
 1. Ingest one real source with the skill.
-2. The remaining parts of BL-05 and BL-15 (address rules, `forget`), then the fixtures of Phase 2 (BL-17, BL-18), so that the candidate rules get an independent test.
+2. The remaining parts of BL-05 and BL-15 (address rules, `forget`), then the baseline B-LLM on the frozen sets, because the candidate rules found only 17 of 24 affected claims on an independent library ([result](experiments/claim-rules/README.md)). After that: better rules with a new holdout, or no tracked claims.

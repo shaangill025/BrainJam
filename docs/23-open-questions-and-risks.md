@@ -19,7 +19,7 @@
 | OQ-11 | Do the host permission templates block what they should on current versions? | Test | Phase 1 | Say in the documentation that attended sessions are not isolated |
 | OQ-12 | What happens to an FSRS schedule when the rule changes? | Decision | Phase 5 | New rule, new item. The old item stops for active versions. |
 | OQ-13 | Are check intervals of 7, 30 and 90 days suitable? | Data | Phase 9 | Keep them |
-| OQ-14 | Which release pair becomes FX-HOLDOUT? | User or random choice | Phase 2, after rules are frozen | Random choice from three libraries the user knows |
+| OQ-14 | Which release pair becomes FX-HOLDOUT? | User or random choice | Phase 2, after rules are frozen | **Closed 2026-12-24:** Uvicorn 0.34.3 to 0.58.0, random choice from three |
 | OQ-16 | Does the host's command-line program report token use, so that a cost limit works? | Test | Phase 4 | Limits for sources and minutes only |
 | OQ-15 | Which backup tool copies data off the machine? | User | Phase 1 | `brain backup FOLDER` works for any connected disk. The user has not chosen the disk. `doctor` warns. |
 
@@ -52,7 +52,7 @@ Probability (P) and effect (E): L, M, H.
 
 | Statement | Status |
 |---|---|
-| Claim-level tracing gives fewer false alarms at equal recall | Hypothesis. S3 is weak evidence, and there a simple changelog rule did as well. |
+| Claim-level tracing gives fewer false alarms at equal recall | Not confirmed. On the Uvicorn holdout, the rules found 17 of 24 affected claims with 23 false alarms in 48. A flag on the section found 14 with 16. |
 | Targeted relearning is more efficient | Hypothesis. No direct study was found. |
 | Assistance labels improve prediction of later performance | Hypothesis (H4) |
 | No current product traces a source revision to a demonstrated personal competency | Our search found none. This is absence of evidence. |
