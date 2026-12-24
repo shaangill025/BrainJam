@@ -28,6 +28,7 @@ uv run brain init --vault ../knowledge/vault
 uv run brain ingest https://example.org/page
 uv run brain import xarchive_export.json --dry-run   # X bookmarks, exported with xarchive
 uv run brain work --max-minutes 30                    # download the pages they link to
+uv run brain refresh                                  # fetch the cited pages again and show what changed
 ```
 
 `init` refuses a folder that already has files. Then ask your agent to follow [skills/kb-ingest](skills/kb-ingest/SKILL.md) to add a source, or [skills/kb-query](skills/kb-query/SKILL.md) to answer a question. Run the end-to-end tests with `uv run pytest`. GitHub runs them for each pull request.
