@@ -26,6 +26,7 @@ jobs:
           - {os: macos-latest, python: "3.13"}
     env:
       UV_PYTHON: ${{ matrix.python }}
+      UV_PYTHON_PREFERENCE: only-managed  # the Python on the macOS machines cannot load SQLite extensions, and doctor reports it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
