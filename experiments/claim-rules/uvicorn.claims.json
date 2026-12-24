@@ -1,0 +1,434 @@
+[
+ {
+  "id": "V01",
+  "file": "docs/settings.md",
+  "text": "Command line options and `uvicorn.run()` arguments win over environment variables when both set the same thing.",
+  "quote": "CLI options and the arguments for `uvicorn.run()` take precedence over environment variables."
+ },
+ {
+  "id": "V02",
+  "file": "docs/settings.md",
+  "text": "The bind host can be set with the `UVICORN_HOST` environment variable.",
+  "quote": "export UVICORN_HOST=\"0.0.0.0\""
+ },
+ {
+  "id": "V03",
+  "file": "docs/settings.md",
+  "text": "Passing 0 to `--port` makes Uvicorn pick a free port.",
+  "quote": "`--port <int>` - Bind to a socket with this port. If set to 0, an available port will be picked."
+ },
+ {
+  "id": "V04",
+  "file": "docs/settings.md",
+  "text": "`--reload-exclude` skips `.*, .py[cod], .sw.*, ~*` by default.",
+  "quote": "By default the following patterns are excluded: `.*, .py[cod], .sw.*, ~*`. These defaults can be overwritten by including them in `--reload-include`."
+ },
+ {
+  "id": "V05",
+  "file": "docs/settings.md",
+  "text": "`--ws-max-queue` limits the queue of incoming WebSocket messages, is 32 by default, and works only with the `websockets` protocol.",
+  "quote": "`--ws-max-queue <int>` - Set the maximum length of the WebSocket incoming message queue. Only available with the `websockets` protocol. **Default:** *32*."
+ },
+ {
+  "id": "V06",
+  "file": "docs/settings.md",
+  "text": "The `--no-date-header` flag has no effect with the `websockets` implementation.",
+  "quote": "The `--no-date-header` flag doesn't have effect on the `websockets` implementation."
+ },
+ {
+  "id": "V07",
+  "file": "docs/settings.md",
+  "text": "The default value of `--ssl-ciphers` is `TLSv1`.",
+  "quote": "`--ssl-ciphers <str>` - The ciphers to use. **Default:** *\"TLSv1\"*."
+ },
+ {
+  "id": "V08",
+  "file": "docs/settings.md",
+  "text": "`--timeout-graceful-shutdown` sets how many seconds the server waits for a graceful shutdown before it starts terminating requests.",
+  "quote": "`--timeout-graceful-shutdown <int>` - Maximum number of seconds to wait for graceful shutdown. After this timeout, the server will start terminating requests."
+ },
+ {
+  "id": "V09",
+  "file": "docs/index.md",
+  "text": "Uvicorn supports the HTTP/1.1 and WebSocket protocols.",
+  "quote": "Uvicorn currently supports **HTTP/1.1** and **WebSockets**."
+ },
+ {
+  "id": "V10",
+  "file": "docs/index.md",
+  "text": "The `uvicorn[standard]` install does not bring in `wsproto`; it handles WebSockets with `websockets`, and `wsproto` has to be installed manually.",
+  "quote": "the websocket protocol will be handled by `websockets` (should you want to use `wsproto` you'd need to install it manually) if possible."
+ },
+ {
+  "id": "V11",
+  "file": "docs/index.md",
+  "text": "With the `uvicorn[standard]` extras, `--reload` relies on `watchfiles`.",
+  "quote": "the `--reload` flag in development mode will use `watchfiles`."
+ },
+ {
+  "id": "V12",
+  "file": "docs/index.md",
+  "text": "Inside an async environment that is already running, start Uvicorn with `uvicorn.Server.serve()`.",
+  "quote": "If you'd like to run Uvicorn from an already running async environment, use `uvicorn.Server.serve()` instead:"
+ },
+ {
+  "id": "V13",
+  "file": "docs/index.md",
+  "text": "An application factory is started from the command line with `--factory` and the `module:function` path.",
+  "quote": "uvicorn --factory main:create_app"
+ },
+ {
+  "id": "V14",
+  "file": "docs/index.md",
+  "text": "On PyPy, Gunicorn should be configured with the `uvicorn.workers.UvicornH11Worker` class.",
+  "quote": "For a [PyPy][pypy] compatible configuration use `uvicorn.workers.UvicornH11Worker`."
+ },
+ {
+  "id": "V15",
+  "file": "docs/index.md",
+  "text": "An ASGI application should raise an exception for scope types it does not handle.",
+  "quote": "It's good practice for applications to raise an exception on scope types\nthat they do not handle."
+ },
+ {
+  "id": "V16",
+  "file": "docs/index.md",
+  "text": "In the HTTP `scope`, `server` is a tuple of the host string and the port number.",
+  "quote": "    'server': ('127.0.0.1', 8000),"
+ },
+ {
+  "id": "V17",
+  "file": "docs/index.md",
+  "text": "When reading a request body, the `more_body` field of each message tells whether more chunks follow, and a missing field is treated as `False`.",
+  "quote": "more_body = message.get('more_body', False)"
+ },
+ {
+  "id": "V18",
+  "file": "docs/index.md",
+  "text": "To stream a response, send each `http.response.body` message that is not the last with `more_body` set to `True`.",
+  "quote": "            'type': 'http.response.body',\n            'body': chunk,\n            'more_body': True"
+ },
+ {
+  "id": "V19",
+  "file": "docs/server-behavior.md",
+  "text": "Uvicorn always sends response header names in lowercase.",
+  "quote": "Uvicorn will always send response headers strictly in lowercase."
+ },
+ {
+  "id": "V20",
+  "file": "docs/server-behavior.md",
+  "text": "Uvicorn sends a `100 Continue` confirmation only when the application calls `receive` to read the request body.",
+  "quote": "Uvicorn ensures that any required `100 Continue` confirmations are only sent if the ASGI application calls `receive` to read the request body."
+ },
+ {
+  "id": "V21",
+  "file": "docs/server-behavior.md",
+  "text": "Uvicorn removes the response body for `HEAD` requests.",
+  "quote": "Uvicorn will strip any response body from HTTP requests with the `HEAD` method."
+ },
+ {
+  "id": "V22",
+  "file": "docs/server-behavior.md",
+  "text": "If the application raises an exception before a response was sent, the client gets a `500 Server Error` response.",
+  "quote": "If an exception is raised by an ASGI application, and a response has not yet been sent on the connection, then a `500 Server Error` HTTP response will be sent."
+ },
+ {
+  "id": "V23",
+  "file": "docs/server-behavior.md",
+  "text": "Pipelined HTTP requests are queued and handled one at a time, each only after the previous response is done.",
+  "quote": "It will not start processing pipelined requests until each response has been dealt with in turn."
+ },
+ {
+  "id": "V24",
+  "file": "docs/deployment/index.md",
+  "text": "An application instance can be passed to `uvicorn.run()` only when neither multiple `workers` nor `reload` is used.",
+  "quote": "However, this style only works if you are not using multiprocessing (`workers=NUM`)\nor reloading (`reload=True`), so we recommend using the import string style."
+ },
+ {
+  "id": "V25",
+  "file": "docs/deployment/index.md",
+  "text": "Uvicorn starts its worker processes with `spawn` and not with pre-fork.",
+  "quote": "Unlike gunicorn, uvicorn does not use pre-fork, but uses [`spawn`](https://docs.python.org/3/library/multiprocessing.html#contexts-and-start-methods)"
+ },
+ {
+  "id": "V26",
+  "file": "docs/deployment/index.md",
+  "text": "Sending `SIGTTIN` to the main process adds one worker process.",
+  "quote": "`SIGTTIN`: Increase the number of worker processes by one."
+ },
+ {
+  "id": "V27",
+  "file": "docs/deployment/index.md",
+  "text": "The `--limit-concurrency` option is not supported when Uvicorn runs under Gunicorn.",
+  "quote": "some options such as `--limit-concurrency` are not yet supported when running with Gunicorn."
+ },
+ {
+  "id": "V28",
+  "file": "docs/deployment/index.md",
+  "text": "Uvicorn settings for Gunicorn workers are given in the `CONFIG_KWARGS` attribute of a `UvicornWorker` subclass.",
+  "quote": "class MyUvicornWorker(UvicornWorker):\n    CONFIG_KWARGS = {\"loop\": \"asyncio\", \"http\": \"h11\", \"lifespan\": \"off\"}"
+ },
+ {
+  "id": "V29",
+  "file": "docs/deployment/index.md",
+  "text": "In a supervisor configuration, Uvicorn takes over the socket with `--fd 0`.",
+  "quote": "command=venv/bin/uvicorn --fd 0 main:App"
+ },
+ {
+  "id": "V30",
+  "file": "docs/deployment/index.md",
+  "text": "To serve HTTPS, pass the private key with `--ssl-keyfile` and the certificate with `--ssl-certfile`.",
+  "quote": "$ uvicorn main:app --port 5000 --ssl-keyfile=./key.pem --ssl-certfile=./cert.pem"
+ },
+ {
+  "id": "V31",
+  "file": "docs/deployment/index.md",
+  "text": "When `ProxyHeadersMiddleware` finds a trusted client value, it sets the client's port to `0`.",
+  "quote": "Currently if the `ProxyHeadersMiddleware` is able to retrieve a trusted client value then the client's port will be set to `0`."
+ },
+ {
+  "id": "V32",
+  "file": "docs/deployment/index.md",
+  "text": "Behind a UNIX domain socket, the initial client that Uvicorn sees is `None`.",
+  "quote": "When Uvicorn is running behind a UDS the initial client will be `None`."
+ },
+ {
+  "id": "V33",
+  "file": "docs/deployment/docker.md",
+  "text": "In a container, Uvicorn is started through `uv run` and bound to `0.0.0.0` on port 8000.",
+  "quote": "CMD [\"uv\", \"run\", \"uvicorn\", \"main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]"
+ },
+ {
+  "id": "V34",
+  "file": "docs/deployment/docker.md",
+  "text": "The number of containers should be managed by the orchestration system, and not replaced by a process manager inside the container.",
+  "quote": "The recommended approach is to let your orchestration system manage the number of deployed containers rather than\nrelying on the process manager inside the container."
+ },
+ {
+  "id": "V35",
+  "file": "docs/deployment/docker.md",
+  "text": "In Docker Compose, auto-reload is turned on with the environment variable `UVICORN_RELOAD=true`.",
+  "quote": "      - UVICORN_RELOAD=true"
+ },
+ {
+  "id": "V36",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn 0.33.0 removed `WatchGod` support for `--reload`.",
+  "quote": "Remove `WatchGod` support for `--reload` (#2536)"
+ },
+ {
+  "id": "V37",
+  "file": "docs/release-notes.md",
+  "text": "Since 0.24.0 the application can be set with the `UVICORN_APP` environment variable.",
+  "quote": "Allow setting `app` via environment variable `UVICORN_APP` (#2106)"
+ },
+ {
+  "id": "V38",
+  "file": "docs/release-notes.md",
+  "text": "Since 0.21.0 Uvicorn sends WebSocket close code 1012 when it shuts down.",
+  "quote": "Send code 1012 on shutdown for WebSockets (#1816)"
+ },
+ {
+  "id": "V39",
+  "file": "docs/release-notes.md",
+  "text": "Since 0.18.3 `reload_delay` defaults to `0.25` in `uvicorn.run()` and `Config`, and `None` is no longer accepted.",
+  "quote": "`reload_delay` default changed from `None` to `0.25` on `uvicorn.run()` and `Config`. `None` is not an acceptable value anymore."
+ },
+ {
+  "id": "V40",
+  "file": "docs/release-notes.md",
+  "text": "Since 0.15.0 Uvicorn exits with status 3 when a worker fails to start.",
+  "quote": "Exit with status 3 when worker starts failed (#1077)"
+ },
+ {
+  "id": "T01",
+  "file": "docs/settings.md",
+  "text": "The `--loop` option accepts three values: `auto`, `asyncio` and `uvloop`.",
+  "quote": "**Options:** *'auto', 'asyncio', 'uvloop'.* **Default:** *'auto'*."
+ },
+ {
+  "id": "T02",
+  "file": "docs/settings.md",
+  "text": "The `--http` option accepts three values: `auto`, `h11` and `httptools`.",
+  "quote": "**Options:** *'auto', 'h11', 'httptools'.* **Default:** *'auto'*."
+ },
+ {
+  "id": "T03",
+  "file": "docs/settings.md",
+  "text": "The `--ws` option accepts four values: `auto`, `none`, `websockets` and `wsproto`.",
+  "quote": "**Options:** *'auto', 'none', 'websockets', 'wsproto'.* **Default:** *'auto'*."
+ },
+ {
+  "id": "T04",
+  "file": "docs/settings.md",
+  "text": "The `--ws-max-size` limit is applied only when the `websockets` protocol is used.",
+  "quote": "`--ws-max-size <int>` - Set the WebSockets max message size, in bytes. Only available with the `websockets` protocol."
+ },
+ {
+  "id": "T05",
+  "file": "docs/settings.md",
+  "text": "The `--ws-ping-interval` setting works only with the `websockets` protocol.",
+  "quote": "`--ws-ping-interval <float>` - Set the WebSockets ping interval, in seconds. Only available with the `websockets` protocol."
+ },
+ {
+  "id": "T06",
+  "file": "docs/settings.md",
+  "text": "The `--ws-ping-timeout` setting works only with the `websockets` protocol.",
+  "quote": "`--ws-ping-timeout <float>` - Set the WebSockets ping timeout, in seconds. Only available with the `websockets` protocol."
+ },
+ {
+  "id": "T07",
+  "file": "docs/settings.md",
+  "text": "When neither `--forwarded-allow-ips` nor `$FORWARDED_ALLOW_IPS` is set, `127.0.0.1` is the only address trusted with proxy headers.",
+  "quote": "Defaults to the `$FORWARDED_ALLOW_IPS` environment variable if available, or '127.0.0.1'."
+ },
+ {
+  "id": "T11",
+  "file": "docs/index.md",
+  "text": "On Windows, installing `uvicorn[standard]` also installs `colorama` for colored logs.",
+  "quote": "Windows users will have `colorama` installed for the colored logs."
+ },
+ {
+  "id": "T12",
+  "file": "docs/index.md",
+  "text": "With `uvicorn[standard]`, `uvloop` is the event loop that Uvicorn uses whenever it can be installed.",
+  "quote": "the event loop `uvloop` will be installed and used if possible."
+ },
+ {
+  "id": "T13",
+  "file": "docs/index.md",
+  "text": "Uvicorn handles HTTP with `httptools` whenever that package is available.",
+  "quote": "the http protocol will be handled by `httptools` if possible."
+ },
+ {
+  "id": "T15",
+  "file": "docs/deployment/index.md",
+  "text": "On `SIGHUP`, the main process gracefully restarts its worker processes one after another.",
+  "quote": "`SIGHUP`: Work processeses are graceful restarted one after another."
+ },
+ {
+  "id": "T16",
+  "file": "docs/deployment/index.md",
+  "text": "The built-in process manager automatically restarts any child process that dies unexpectedly.",
+  "quote": "The default process manager monitors the status of child processes and automatically restarts child processes that die unexpectedly."
+ },
+ {
+  "id": "T17",
+  "file": "docs/deployment/index.md",
+  "text": "The built-in process manager kills a child process that has become stuck.",
+  "quote": "When the child process is accidentally stuck, the corresponding child process will be killed through an unstoppable system signal or interface."
+ },
+ {
+  "id": "T18",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn logs a warning when a process goes over its maximum number of requests.",
+  "quote": "* Warn when `max_request_limit` is exceeded (#2430)"
+ },
+ {
+  "id": "T19",
+  "file": "docs/settings.md",
+  "text": "`--limit-max-requests` sets the number of requests a process services before it is terminated.",
+  "quote": "`--limit-max-requests <int>` - Maximum number of requests to service before terminating the process."
+ },
+ {
+  "id": "T20",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn can be run on Python 3.9.",
+  "quote": "- Added python 3.9 support (#804)"
+ },
+ {
+  "id": "T21",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn can be run on Python 3.10.",
+  "quote": "Add Python 3.10-rc.1 support. Now the server uses `asyncio.run` which will:"
+ },
+ {
+  "id": "T22",
+  "file": "docs/release-notes.md",
+  "text": "Python 3.13 is the most recent Python version that Uvicorn officially supports.",
+  "quote": "* Officially support Python 3.13 (#2482)"
+ },
+ {
+  "id": "T23",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn depends on `typing_extensions` when it is installed on Python 3.10 or lower.",
+  "quote": "- Add `typing_extensions` for Python 3.10 and lower (#2053)"
+ },
+ {
+  "id": "T24",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn works with version 10.4 of the `websockets` package.",
+  "quote": "- Maintain the same behavior of `websockets` from 10.4 on 11.0 (#2061)"
+ },
+ {
+  "id": "T26",
+  "file": "docs/release-notes.md",
+  "text": "When multiple workers are used on Windows, Uvicorn sets the event loop policy to `asyncio.WindowsSelectorEventLoopPolicy()`.",
+  "quote": "- Set `asyncio.WindowsSelectorEventLoopPolicy()` when using multiple workers to avoid \"WinError 87\" (#1454)"
+ },
+ {
+  "id": "T27",
+  "file": "docs/release-notes.md",
+  "text": "The `websockets` implementation encodes request headers with the `surrogateescape` error handler.",
+  "quote": "- Use `surrogateescape` to encode headers on `websockets` implementation (#1005)"
+ },
+ {
+  "id": "T28",
+  "file": "docs/settings.md",
+  "text": "The SSL context is configured through the `--ssl-*` options, such as the key file, certificate file and ciphers.",
+  "quote": "The [SSL context](https://docs.python.org/3/library/ssl.html#ssl.SSLContext) can be configured with the following options:"
+ },
+ {
+  "id": "T29",
+  "file": "docs/release-notes.md",
+  "text": "Besides a dictionary or a file name, `log_config` accepts a `ConfigParser` or an `IO` object.",
+  "quote": "- Allow `ConfigParser` or a `io.IO[Any]` on `log_config` (#1976)"
+ },
+ {
+  "id": "T30",
+  "file": "docs/settings.md",
+  "text": "The log level is given as one of six lowercase names, from `critical` to `trace`.",
+  "quote": "Set the log level. **Options:** *'critical', 'error', 'warning', 'info', 'debug', 'trace'.*"
+ },
+ {
+  "id": "T33",
+  "file": "docs/deployment/index.md",
+  "text": "The `UvicornWorker` class for Gunicorn runs on `uvloop` and `httptools`.",
+  "quote": "The `UvicornWorker` implementation uses the `uvloop` and `httptools` implementations."
+ },
+ {
+  "id": "T34",
+  "file": "docs/server-behavior.md",
+  "text": "Without a `Connection: Close` header, a connection stays open until the keep-alive timeout ends it.",
+  "quote": "Otherwise connections will stay open, pending the keep-alive timeout."
+ },
+ {
+  "id": "T35",
+  "file": "docs/server-behavior.md",
+  "text": "Uvicorn closes the connection after the response when a `Connection: Close` header is included.",
+  "quote": "If a `Connection: Close` header is included then Uvicorn will close the connection after the response."
+ },
+ {
+  "id": "T36",
+  "file": "docs/server-behavior.md",
+  "text": "During shutdown, Uvicorn requires running responses and tasks to finish within the configured timeout periods.",
+  "quote": "During a shutdown period Uvicorn will ensure that responses and tasks must still complete within the configured timeout periods."
+ },
+ {
+  "id": "T37",
+  "file": "docs/release-notes.md",
+  "text": "The server is started through `asyncio.run`, which creates a fresh asyncio event loop.",
+  "quote": "Now the server uses `asyncio.run` which will: start a fresh asyncio event loop"
+ },
+ {
+  "id": "T38",
+  "file": "docs/release-notes.md",
+  "text": "Uvicorn escapes the request path before it writes it to the console log.",
+  "quote": "* SECURITY FIX: Ensure path value is escaped before logging to the console. (#724)"
+ },
+ {
+  "id": "T40",
+  "file": "docs/settings.md",
+  "text": "The `--header` option adds a custom default response header, written as a Name:Value pair.",
+  "quote": "`--header <name:value>` - Specify custom default HTTP response headers as a Name:Value pair."
+ }
+]
