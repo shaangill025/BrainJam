@@ -1,0 +1,12 @@
+#!/bin/sh
+# Checks quotes, links and page rules before a commit. To save anyway: git commit --no-verify
+program=$(git config brain.program || echo brain)
+data=$(git config brain.data) && export BRAIN_DATA_DIR="$data"
+if ! "$program" wiki check --help >/dev/null 2>&1; then
+  echo "brain: no automatic check for this commit" >&2
+  exit 0
+fi
+result=$("$program" wiki check --staged 2>&1) && exit 0
+echo "$result" >&2
+echo "brain: the commit was stopped. Correct the errors, or use --no-verify to save anyway." >&2
+exit 1

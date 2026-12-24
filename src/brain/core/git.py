@@ -1,0 +1,48 @@
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from .errors import BrainError
+
+IDENTITY = ["-c", "user.name=brain", "-c", "user.email=brain@localhost", "-c", "commit.gpgsign=false"]
+
+
+def git_bytes(vault: Path, *args: str, data: bytes | None = None, check: bool = True) -> bytes:
+    """Exact output for file contents. Uses the index of the commit in progress, if there is one."""
+    r = subprocess.run(["git", "-C", str(vault), *args], input=data, capture_output=True, env=_env(True), start_new_session=True)
+    if check and r.returncode:
+        raise BrainError("GIT_FAILED", f"git {args[0]}: {r.stderr.decode(errors='replace').strip()}", exit_code=3)
+    return r.stdout if r.returncode == 0 else b""
+
+
+def _env(index: bool) -> dict:
+    """A hook's GIT_DIR must not redirect us. Its index is needed only to read what the commit will contain."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or index and k == "GIT_INDEX_FILE"}
+
+
+def git(vault: Path, *args: str, check: bool = True, index: bool = False) -> str:
+    if not shutil.which("git"):
+        raise BrainError("GIT_MISSING", "Git is not installed", exit_code=3)
+    r = subprocess.run(["git", "-C", str(vault), *args], capture_output=True, text=True, env=_env(index), start_new_session=True)  # Ctrl-C must not stop a commit in the middle
+    if check and r.returncode:
+        raise BrainError("GIT_FAILED", f"git {args[0]}: {(r.stderr or r.stdout).strip()}", exit_code=3)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def activate(vault: Path, data: Path) -> None:
+    """Git settings are not part of a clone. The hook must find this program and this data."""
+    git(vault, "config", "core.hooksPath", ".githooks")
+    git(vault, "config", "brain.program", str(Path(sys.argv[0]).absolute()))
+    git(vault, "config", "brain.data", str(data.absolute()))
+
+
+def commit_as_brain(vault: Path, paths: list[str], subject: str, run_id: str, op: str) -> str | None:
+    """Commit only these paths, with run trailers. Other staged or changed files stay as they are."""
+    git(vault, "add", "--", *paths)
+    if not git(vault, "status", "--porcelain", "--", *paths):
+        return None
+    message = f"{subject}\n\nBrain-Run: {run_id}\nBrain-Op: {op}\nBrain-Actor: brain"
+    git(vault, *IDENTITY, "commit", "--no-verify", "--quiet", "-m", message, "--", *paths)
+    return git(vault, "rev-parse", "HEAD")
