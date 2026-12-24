@@ -51,7 +51,7 @@ A punctuation change can matter, for example in a version number or an operator.
 
 On the httpx documentation 0.27.2 to 0.28.1, the program reports 6 `signal`, 6 `added` and 6 `removed` sections, and 8 cosmetic ones that it does not show. It counts 185 old sections; S3 counted 198, also empty parts. Two rules were corrected after this test, so it is not an independent result.
 
-**Not built:** the candidate rules for tiers and changelogs (BL-21), verdicts and reassessments. The program now names only claims whose exact quote is gone.
+The rules that name claims are in §3.
 
 ## 3. Pipeline
 
@@ -91,6 +91,22 @@ impact(change, claim = affected):
   prerequisites: list dependent competencies as "may be affected"; open nothing
 ```
 
+**Working now** (`src/brain/currency/candidates.py`, `changelog.py`): the three candidate rules and the verdicts. `impact` is not built, because there are no competencies yet.
+
+| Command | Effect |
+|---|---|
+| `brain claim list --recheck` | The claims that wait for a decision, each with its reasons |
+| `brain change decide CLAIM VERDICT --reason TEXT` | Records the verdict of the user for all changes that wait for this claim |
+| The same with `--model NAME` | Records a proposal. The claim stays in the list. |
+
+- A changelog is a source with the kind `changelog`, or with a name such as `CHANGELOG.md` or "Release notes". It must have the same `--subject` as the claims, or the claims must cite it.
+- An identifier of a claim is code in its text or quotes, for example `name=`, `some_name`, `--flag` or words in code marks. If the changelog entry marks code, only that code counts. If not, an ordinary word counts only as a name, for example "the verify argument".
+- An entry is skipped if the claim has an `applies` range that does not contain the version of the entry. Corrections of entries for old releases are skipped too.
+- A claim with evidence that is newer than the changelog entry is not a candidate for it.
+- A candidate closes when a person decides `affected` or `unaffected`, when all evidence of the claim from this source is newer, or when the lost words are in the text again. `uncertain` leaves it open.
+- `affected` sets the claim to `under_review`. After the correction of the page: `brain claim set CLAIM current`.
+- After `unaffected` for a lost quote, the claim has no place in the new text. Add a quote from the new revision, or the section rule cannot protect it.
+
 A verdict from a model is only a proposal. Only a person's verdict opens a reassessment in Phases 2 to 7. After an `unaffected` verdict, a later wiki run may add a quote from the new revision. The system never moves a quote by itself, because the text may be gone.
 
 **Prerequisites do not cascade automatically.** The Examen project removed its dependency-based drift check because it flagged every dependent question (R2-04). Dependents are shown as information.
@@ -108,8 +124,11 @@ Source: httpx documentation 0.27.2 to 0.28.1. There were 23 pages and 198 sectio
 | *Added after review:* section has a relevant tier | 3 | 4 | 2 | 0.43 | 0.60 |
 | *Added after review:* changelog names any identifier in the quote, no fixed term list | 5 | 1 | 0 | 0.83 | 1.00 |
 | *Added after review:* the full rule in §3 | 5 | 3 | 0 | 0.62 | 1.00 |
+| *2026-12-24:* the program `brain`, all three rules | 5 | 4 | 0 | 0.56 | 1.00 |
 
 The first changelog rule used a term list that was written for this release. The rule without a list was added later, with the labels already known. On this sample, the changelog alone did better than the full rule. Fifteen claims cannot decide this. Experiment E1 therefore scores each rule separately.
+
+The program has one more false alarm than the S3 rule: a strong word changed in the section of a claim that stayed correct. Its section rule alone found no affected claim here. The rules were written with the labels known, so this is not an independent result.
 
 Of 198 old sections, 178 were unchanged and 8 were cosmetic. Twelve needed interpretation. The new version also has 6 added sections, so the real number is higher.
 
