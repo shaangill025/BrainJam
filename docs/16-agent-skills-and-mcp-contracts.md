@@ -65,7 +65,9 @@ brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set C
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner context | competency add | item add | attempt add | intervention add | grade confirm|dispute
 brain learner status | plan --minutes N | export | import
-brain change list [--source S] [--all] | show REV | candidates | decide | waive REASSESSMENT --reason TEXT
+brain change list [--source S] [--all] | show REV
+brain change decide CLAIM VERDICT --reason TEXT [--model NAME]
+brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add | scan | list
 brain mcp --profile read|author|learn
 ```

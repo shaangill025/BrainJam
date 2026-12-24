@@ -54,6 +54,11 @@ def _parser() -> Parser:
     s = change.add_parser("show", parents=[common], help="show the old and the new text of the changed sections")
     s.add_argument("revision", help="the new revision")
     s.add_argument("--private", action="store_true", help="permit a private text")
+    s = change.add_parser("decide", parents=[common], help="say if the source changes that wait affect a claim")
+    s.add_argument("claim")
+    s.add_argument("verdict", choices=["unaffected", "affected", "uncertain"])
+    s.add_argument("--reason", required=True)
+    s.add_argument("--model", metavar="NAME", help="a proposal of this model; without it, the verdict is the user's")
     s = sub.add_parser("wiki", help="work with the pages in wiki/").add_subparsers(dest="action", required=True, parser_class=Parser)
     wiki = s
     s = wiki.add_parser("check", parents=[common], help="check quotes, links, IDs, index and claims; changes nothing")
@@ -79,7 +84,8 @@ def _parser() -> Parser:
     s = claim.add_parser("list", parents=[common], help="list the claims, their page and their evidence")
     s.add_argument("--state", choices=["current", "under_review", "superseded", "retired"])
     s.add_argument("--source", help="only claims that rest on this document or revision")
-    s.add_argument("--recheck", action="store_true", help="only claims under review, or whose words are not in the newest revision of the source")
+    s.add_argument("--recheck", action="store_true", help="only claims under review, or that a source change can affect")
+    s.add_argument("--private", action="store_true", help="also show reasons from private texts")
     s = claim.add_parser("show", parents=[common], help="show one claim with its history")
     s.add_argument("claim")
     s = claim.add_parser("set", parents=[common], help="put a claim under review, end the review, or confirm that it was removed")
@@ -144,7 +150,9 @@ def _run(a) -> tuple[dict, int]:
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return refresh(load(), a.source, everything=a.all, max_minutes=a.max_minutes, private=a.private, progress=show)
     if a.command == "change":
-        from .currency import changes
+        from .currency import candidates, changes
+        if a.action == "decide":
+            return candidates.decide(load(), a.claim, a.verdict, a.reason, a.model), 0
         return changes.list_changes(load(), a.source, a.all, a.private) if a.action == "list" else changes.show(load(), a.revision, a.private), 0
     if a.command in ("search", "rebuild"):
         from .retrieve import index, search
@@ -187,7 +195,7 @@ def _run(a) -> tuple[dict, int]:
     if a.command == "claim":
         from .wiki import claims
         if a.action == "list":
-            return claims.report(load(), state=a.state, source=a.source, recheck=a.recheck), 0
+            return claims.report(load(), state=a.state, source=a.source, recheck=a.recheck, private=a.private), 0
         return claims.report(load(), only=a.claim) if a.action == "show" else claims.set_state(load(), a.claim, a.state), 0
     if a.command == "quote":
         from .core.quotes import verify
@@ -230,6 +238,10 @@ def _claims_text(r: dict) -> str:
         for e in x["evidence"]:
             now = {True: "the same words are in", False: "THESE WORDS ARE NOT IN", None: "cannot be compared with"}
             out.append(f"   {e['rev_id']}: \"{e['quote']}\"" + (f"; {now[e['in_newest']]} {e['newest_rev']}" if "newest_rev" in e else ""))
+        for w in x["candidates"]:
+            out += [f"   MAY BE AFFECTED by {w['to_rev']}: {reason}" for reason in w["reasons"]]
+            if "opinion" in w:
+                out.append(f"   {w['opinion']['by']} says {w['opinion']['verdict']}: {w['opinion']['rationale']}")
         out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
     return "\n".join(out) or "No claims"
 

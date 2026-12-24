@@ -6,9 +6,18 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, now
 from ..core.revisions import read_revision
+from . import candidates
 from .compare import compare, differences
 
 SHOWN = 4000  # characters of each side of one section
+
+
+def update(cfg: Config, c) -> None:
+    """Bring the claims, the list of changes and the candidates up to date."""
+    from ..wiki import claims
+    claims.ensure(cfg)
+    fill(cfg, c)
+    candidates.evaluate(cfg, c)
 
 
 def fill(cfg: Config, c) -> None:
@@ -28,10 +37,11 @@ def fill(cfg: Config, c) -> None:
 
 def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | None = None, everything: bool = False, private: bool = False) -> list[dict]:
     """Changes, newest first. A change of only spacing, case or marks is left out unless `everything`."""
-    from ..wiki import claims
-    fill(cfg, c)
-    out, waiting = [], None
-    newest = {r[0] for r in c.execute("SELECT r.rev_id FROM revision r WHERE seq=(SELECT max(seq) FROM revision x WHERE x.doc_id=r.doc_id)")}
+    update(cfg, c)
+    out, affected = [], {}
+    for claim, rows in candidates.waiting(c).items():
+        for x in rows:
+            affected.setdefault(x["to_rev"], set()).add(claim)
     for r in c.execute("""SELECT e.to_rev, e.from_rev, e.doc_id, min(e.created_at) AS at, d.title, d.canonical_url, d.sensitivity FROM change_event e JOIN document d USING(doc_id)
                           GROUP BY e.to_rev ORDER BY max(e.rowid) DESC""").fetchall():
         if doc_id and r["doc_id"] != doc_id or revisions is not None and r["to_rev"] not in revisions:
@@ -42,11 +52,9 @@ def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | 
         if not (shown or page or everything):
             continue
         hidden = r["sensitivity"] == "private" and not private
-        if waiting is None:
-            waiting = claims.report(cfg, recheck=True)["claims"]
         out.append({"doc_id": r["doc_id"], "title": r["title"], "url": r["canonical_url"], "from_rev": r["from_rev"], "to_rev": r["to_rev"], "at": r["at"], "private": hidden,
                     "sections": [{"section": "(hidden)" if hidden else x["section"], "tier": x["tier"]} for x in shown], "cosmetic": sum(x["tier"] == "cosmetic" for x in rows), "review_page": page,
-                    "recheck": [x["claim_id"] for x in waiting if r["to_rev"] in newest and any(e["rev_id"].rpartition(".r")[0] == r["doc_id"] for e in x["evidence"])]})
+                    "recheck": sorted(affected.get(r["to_rev"], ()))})
     return out
 
 

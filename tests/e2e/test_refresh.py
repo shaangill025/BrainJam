@@ -188,7 +188,8 @@ def test_a_page_that_moved_or_was_replaced(cited, site):
     # an error page that looks like success
     put(site, "# Oops\n\nWe could not find what you wanted to see. Please go home.\n")
     x = run(cited, cited.doc)["changed"][0]
-    assert x["review_page"] and x["recheck"] == ["clm-aaaaaaaa", "clm-bbbbbbbb"]
+    assert x["review_page"] and x["recheck"] == ["clm-aaaaaaaa"]  # the other words were lost one change earlier
+    assert set(claims(cited.w, "list", "--recheck")) == {"clm-aaaaaaaa", "clm-bbbbbbbb"}
 
 
 def test_private_names_stay_hidden(web, site):
