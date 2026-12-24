@@ -64,7 +64,8 @@ class Staged:
         return self.cache[name]
 
 
-def check(cfg: Config, staged: bool = False, vault: Path | None = None) -> tuple[dict, int]:
+def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None) -> tuple[dict, int]:
+    """A list in `claims` receives the tracked claims of the pages."""
     known, vault = vault, vault or cfg.vault
     if staged and not known:  # the hook can run in a clone or another worktree
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
@@ -74,6 +75,8 @@ def check(cfg: Config, staged: bool = False, vault: Path | None = None) -> tuple
     files = Staged(vault) if staged else Disk(vault)
     c = _Check(cfg, files)
     c.run()
+    if claims is not None:
+        claims += c.claims
     findings = c.findings
     if staged:
         c.changes(files)
@@ -84,9 +87,23 @@ def check(cfg: Config, staged: bool = False, vault: Path | None = None) -> tuple
     return {"contract": "CheckResult/1", "ok": not bad, "pages": len(c.pages), "quotes_verified": c.verified, "findings": findings}, 2 if bad else 0
 
 
+def read_claims(cfg: Config, quotes: bool) -> list[dict]:
+    """The tracked claims of the pages in the current Git index. Without `quotes`, no source is read and no quote counts as proved."""
+    c = _Check(cfg, Staged(cfg.vault), quotes)
+    for name in c.pages:
+        if (text := c.text(name)) is not None:
+            c._page(name, text, [])
+    return c.claims
+
+
+def claim_text(line: str) -> str:
+    """The statement alone: no list mark, footnotes, properties or block ID."""
+    return " ".join(re.sub(r"\[\^[^\]\s]+\]|\[\w+::[^\]]*\]|\^clm-\S*\s*$|^\s*(?:[-*+]|\d+\.)\s+", " ", line).split())
+
+
 class _Check:
-    def __init__(self, cfg: Config, files):
-        self.cfg, self.files, self.findings, self.verified = cfg, files, [], 0
+    def __init__(self, cfg: Config, files, quotes: bool = True):
+        self.cfg, self.files, self.findings, self.verified, self.quotes, self.claims = cfg, files, [], 0, quotes, []
         self.names = {}
         for n in files.names:
             p = Path(n)
@@ -115,9 +132,16 @@ class _Check:
         superseded = []
         for name, text in texts.items():
             self._page(name, text, superseded)
-        for name, line, claim in superseded:
+        newer = {old: new for _, _, old, new in superseded}
+        for name, line, claim, by in superseded:
             if claim not in self.ids:
                 self.add("error", "CLAIM_UNKNOWN", name, f"{claim} does not exist", line)
+            seen = {claim}
+            while by in newer and by not in seen:
+                seen.add(by)
+                by = newer[by]
+            if by == claim:
+                self.add("error", "CLAIM_LOOP", name, f"{claim} replaces itself, directly or through other claims", line)
         self._index(texts)
         if not isinstance(self.files, Staged):
             for rev in self.raw:
@@ -131,6 +155,7 @@ class _Check:
     def _page(self, name: str, text: str, superseded: list) -> None:
         head = re.match(r"---\n(.*?)\n---\n", text, re.S)
         self._frontmatter(name, head.group(1) if head else None)
+        page_id = next(iter(re.findall(r"(?m)^id:[ \t]*[\"']?(pg-[a-z2-7]{8})\b", head.group(1) if head else "")), name)
         first = head.group(0).count("\n") + 1 if head else 1
         lines = [(i, "" if code else line) for i, (line, code) in enumerate(fences(text[head.end():] if head else text), first)]
         if len(lines) > 300:
@@ -154,7 +179,7 @@ class _Check:
             for key in marks:
                 if key not in notes:
                     self.add("error", "FOOTNOTE_MISSING", name, f"[^{key}] has no text", i)
-            claims += self._claim(name, i, bare, [good.get(k) for k in marks], superseded)
+            claims += self._claim(name, i, line, bare, [good[k] for k in marks if good.get(k)], superseded, page_id)
         for key in notes.keys() - used:
             self.add("warn", "FOOTNOTE_UNUSED", name, f"[^{key}] is not used", notes[key][0])
         if claims > 5:
@@ -234,8 +259,8 @@ class _Check:
         self.sources[rev].private = meta["sensitivity"] != "public"
         return self.sources[rev]
 
-    def _citation(self, name: str, line: int, note: str) -> str | None:
-        """Return the revision if the quote is proved."""
+    def _citation(self, name: str, line: int, note: str) -> tuple[str, str, bool] | None:
+        """Return the revision, the quote, and whether the quote is proved."""
         m = CITATION.fullmatch(note.strip())
         if not m:
             self.add("error", "CITATION_FORM", name, 'Write: [[<revision>|Title]] — "exact words"', line)
@@ -246,42 +271,50 @@ class _Check:
             self.add("error", "NOT_EVIDENCE" if known else "REVISION_UNKNOWN", name, f"{rev[:80]} is {'not a source in raw/' if known else 'not in raw/'}. Only a revision can be evidence.", line)
             return None
         self.linked[self.raw[rev]].add(name)
+        if not self.quotes:
+            return rev, quote, False
         source = self._source(rev)
         if source is None:
             if not (self.cfg.data / "restricted" / f"{rev}.md").exists():
                 self.add("warn", "QUOTE_NOT_CHECKED", name, f"The text of {rev} cannot be used", line)
-            return None
+            return rev, quote, False
         if source.find(quote) is None:
             near = source.closest(quote)
             self.add("error", "QUOTE_NOT_FOUND", name, f"These words are not in {rev}." + (f' Closest text: "{near}"' if near and not source.private else " The source has no similar text." if not near else ""), line)
-            return None
+            return rev, quote, False
         if not check_length(quote):
             self.add("error", "QUOTE_SHORT", name, "Use at least 25 characters and 5 words, or a piece of code in `marks`", line)
-            return None
+            return rev, quote, False
         self.verified += 1
         if source.private:
             self.add("warn", "QUOTE_PRIVATE", name, "This quote puts text of a private or licensed document into the vault", line)
         doc, _, seq = rev.rpartition(".r")
         if int(seq) < self.newest[doc]:
             self.add("info", "CITES_OLD_REVISION", name, f"{doc} has a newer revision, r{self.newest[doc]}", line)
-        return rev
+        return rev, quote, True
 
-    def _claim(self, name: str, i: int, line: str, evidence: list, superseded: list) -> int:
+    def _claim(self, name: str, i: int, full: str, line: str, evidence: list, superseded: list, page_id: str) -> int:
         block, kind = re.search(r"\^(clm-\S*)\s*$", line), re.search(r"\[class::\s*([^\]]*)\]", line)
         if not block and not kind:
             return 0
         if not block:
             self.add("error", "CLAIM_NO_ID", name, "A line with [class:: …] needs ^clm-… at its end", i)
             return 1
-        self._id(name, i, block.group(1), "clm")
-        value, revisions = kind.group(1).strip() if kind else "", {e for e in evidence if e}
+        key, fresh = block.group(1), block.group(1) not in self.ids
+        self._id(name, i, key, "clm")
+        value, revisions = kind.group(1).strip() if kind else "", {rev for rev, _, proved in evidence if proved}
         if value not in CLASSES:
             self.add("error", "CLAIM_CLASS", name, f"A claim needs [class:: …] with one of: {', '.join(sorted(CLASSES))}", i)
         elif value == "sourced" and not revisions:
             self.add("error", "CLAIM_NO_EVIDENCE", name, "A sourced claim needs a footnote with a proved quote on the same line", i)
         elif value == "synthesis" and len(revisions) < 2:
             self.add("error", "CLAIM_NO_EVIDENCE", name, "A synthesis needs proved quotes from two or more revisions on the same line", i)
-        superseded += [(name, i, c) for c in re.findall(r"\[supersedes::\s*(clm-[^\]\s]*)", line)]
+        old = re.findall(r"\[supersedes::\s*(clm-[^\]\s]*)", line)
+        superseded += [(name, i, c, key) for c in old]
+        if value in CLASSES and fresh and key in self.ids:
+            text, (subject, _, applies) = claim_text(full), (re.search(r"\[applies::\s*([^\]]*)\]", line) or ["", ""])[1].strip().partition(" ")
+            self.claims.append({"claim_id": key, "page_id": page_id, "page": name, "line": i, "text": text, "text_sha256": sha(text), "class": value, "subject": subject or None, "applies": applies.strip() or None,
+                                "supersedes": old, "evidence": sorted(set(evidence))})
         return 1
 
     # ---- index, log and staged changes

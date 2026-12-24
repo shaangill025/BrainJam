@@ -2,7 +2,7 @@
 
 A design for a personal knowledge system. It keeps a Markdown wiki, teaches from it, records what you can do without help, and finds which of your skills a source change affects.
 
-**Status:** design baseline v0.5, 2026-12-23. Phase 1 of the program has started. It can create a vault and store web pages, PDF files, saved HTML pages, Markdown files and text files as evidence. It checks each quote and link in the wiki before a Git commit. An agent edits the wiki in a run that can be aborted or undone, and it needs your approval to change a line that you wrote. `brain search` finds passages in the wiki and the sources. `brain backup` and `brain restore` copy everything and bring it back.
+**Status:** design baseline v0.5, 2026-12-23. Phase 1 of the program has started. It can create a vault and store web pages, PDF files, saved HTML pages, Markdown files and text files as evidence. It checks each quote and link in the wiki before a Git commit. An agent edits the wiki in a run that can be aborted or undone, and it needs your approval to change a line that you wrote. `brain claim list --recheck` shows the tracked statements whose words are no longer in the newest version of a source. `brain search` finds passages in the wiki and the sources. `brain backup` and `brain restore` copy everything and bring it back.
 
 ## Start here
 

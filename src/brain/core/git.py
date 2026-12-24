@@ -2,6 +2,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from .errors import BrainError
@@ -29,6 +31,19 @@ def git(vault: Path, *args: str, check: bool = True, index: bool = False) -> str
     if check and r.returncode:
         raise BrainError("GIT_FAILED", f"git {args[0]}: {(r.stderr or r.stdout).strip()}", exit_code=3)
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+@contextmanager
+def separate_index(vault: Path, tree: str):
+    """A separate Git index. The user's own index stays as it is."""
+    with tempfile.TemporaryDirectory(prefix="brain-") as folder:
+        before = os.environ.get("GIT_INDEX_FILE")
+        os.environ["GIT_INDEX_FILE"] = str(Path(folder) / "index")
+        try:
+            git(vault, "read-tree", tree, index=True)
+            yield
+        finally:
+            os.environ.pop("GIT_INDEX_FILE") if before is None else os.environ.update(GIT_INDEX_FILE=before)
 
 
 def activate(vault: Path, data: Path) -> None:

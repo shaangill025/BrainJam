@@ -19,7 +19,7 @@ Stores: a Git vault of Markdown, `blobs/`, `state.sqlite` (must have a backup) a
 
 ## Current phase
 
-Design baseline v0.5 is complete and was reviewed by a second model (2026-12-23, results in [23 §5](docs/23-open-questions-and-risks.md#5-independent-review)). Several corrections are design only and need Phase 1 to 4 tests. **Phase 1 has started.** Working now: `brain init`, `doctor`, `migrate`, `ingest` for one web page or local file (PDF, HTML, Markdown, text), `import` for xarchive exports and other tools, and `work` to download linked pages, `wiki check` and `quote` for quotes and page rules (also in the Git hook of the vault), `backup` and `restore`, `search` and `read` (words only, no vectors), plus the `kb-ingest` and `kb-query` skills. `wiki begin`, `commit`, `abort` and `revert` for safe edits. Not built yet: the claim registry, and everything after Phase 1.
+Design baseline v0.5 is complete and was reviewed by a second model (2026-12-23, results in [23 §5](docs/23-open-questions-and-risks.md#5-independent-review)). Several corrections are design only and need Phase 1 to 4 tests. **Phase 1 has started.** Working now: `brain init`, `doctor`, `migrate`, `ingest` for one web page or local file (PDF, HTML, Markdown, text), `import` for xarchive exports and other tools, and `work` to download linked pages, `wiki check` and `quote` for quotes and page rules (also in the Git hook of the vault), `backup` and `restore`, `search` and `read` (words only, no vectors), plus the `kb-ingest` and `kb-query` skills. `wiki begin`, `commit`, `abort` and `revert` for safe edits, and `claim list`, `show` and `set` for tracked claims. Not built yet: `forget`, `wiki merge`, the arXiv and GitHub address rules, and everything after Phase 1.
 
 ## Invariants that are easy to break
 
@@ -104,4 +104,4 @@ All questions and defaults: [23](docs/23-open-questions-and-risks.md).
 ## Next steps
 
 1. Ingest one real source with the skill.
-2. BL-20, the claim registry. Quote checks and safe wiki edits work.
+2. The remaining parts of BL-05 and BL-15 (address rules, `forget`), then Phase 2: BL-19 and BL-21 use the claim registry to find what a source change affects.

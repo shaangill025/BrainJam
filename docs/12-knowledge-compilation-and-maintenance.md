@@ -39,7 +39,29 @@ Limits per run: 15 pages and 3 new pages. The agent asks before it passes a limi
 
 The last two need the user's approval. The code for `--approve` belongs to exactly these changes: one more edit makes it invalid. `brain` cannot see who types it, so the agent must ask. The commit gets the trailer `Brain-Approved: yes`.
 
-**Limits.** If the agent and the user edit the same file during a run, the program cannot separate their lines. After `revert`, a restored line of the user counts as an agent's line. The claim registry (BL-20) and `wiki merge` are not built.
+**Limits.** If the agent and the user edit the same file during a run, the program cannot separate their lines. After `revert`, a restored line of the user counts as an agent's line. `wiki merge` is not built.
+
+### Working now: the claim registry (`src/brain/wiki/claims.py`)
+
+The text of a claim lives in its page. SQLite holds its state, its history and its evidence. `brain` always computes the registry from the pages of the last commit. So a commit, an undo, a hand edit and a replay after a stop all use the same step, and that step can run again without effect.
+
+| Command | Effect |
+|---|---|
+| `brain claim list` | Lists the claims with page, state and evidence. Filters: `--state`, `--source DOC or REV`. |
+| `brain claim list --recheck` | Only claims under review, and claims whose quote is not in the newest revision of its source |
+| `brain claim show CLAIM` | One claim with its history |
+| `brain claim set CLAIM STATE` | `under_review`, `current`, or `retired` for a claim that is no longer in the wiki |
+
+| Event | State |
+|---|---|
+| A new claim has `[supersedes:: clm-…]` | The old claim becomes `superseded` |
+| A run removes the claim | `retired` |
+| A person removes the claim by hand | No change. `doctor` reports `CLAIM_MISSING` until somebody puts it back or confirms with `brain claim set`. |
+| The claim or its former role returns, for example after `revert` | The last active state, `current` or `under_review` |
+
+`wiki commit` and `wiki revert` report the claims that they added, reworded, superseded, retired or restored.
+
+**Limits.** The program cannot see if a new wording changed the meaning; the report shows the reworded claims, so that the agent can look at them. `--recheck` compares exact words: a quote can stay while the text around it changes, and a quote can disappear while the statement stays true. It finds a change only after the source was ingested again. `brain` cannot see who types `claim set`, so the history shows `command`.
 
 ## 2. Create or update
 

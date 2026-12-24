@@ -61,6 +61,7 @@ brain crawl <seed> --scope … [--dry-run]
 brain refresh [--subject S]                    brain work [--max-minutes N] [--synthesize]
 brain status [--cost]                          brain dashboards
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
+brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner context | competency add | item add | attempt add | intervention add | grade confirm|dispute
 brain learner status | plan --minutes N | export | import
