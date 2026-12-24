@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:  # by hand, on any branch, with macOS
 
 permissions:
   contents: read
@@ -20,10 +21,10 @@ jobs:
     strategy:
       fail-fast: false  # a failure on one system must not hide the others
       matrix:
-        include:
-          - {os: ubuntu-latest, python: "3.12"}
-          - {os: ubuntu-latest, python: "3.13"}
-          - {os: macos-latest, python: "3.13"}
+        os: [ubuntu-latest]
+        python: ["3.12", "3.13"]
+        # A macOS machine can take 5 to 10 minutes to start, so a pull request does not wait for one. It runs after the merge.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[]' || '[{"os":"macos-latest","python":"3.13"}]') }}
     env:
       UV_PYTHON: ${{ matrix.python }}
       UV_PYTHON_PREFERENCE: only-managed  # the Python on the macOS machines cannot load SQLite extensions, and doctor reports it
