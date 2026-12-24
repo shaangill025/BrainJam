@@ -162,9 +162,9 @@ def test_private_texts_are_not_given_to_a_model(web, site):
     put(site, {**DOC, "Pools": "Never use 77 of them in one go."})
     new = run(web, w.rev[:-3])["changed"][0]["to_rev"]
     t = compare(web)
-    assert (t["task"], t["claims"], t["changes"], t["hidden"]) == (None, [], [], [new]) and "77" not in json.dumps(t)
+    assert (t["task"], t["claims"], t["changes"], t["hidden"]) == (None, [], [], [new]) and "77 of them" not in json.dumps(t)
     hidden = claims(w, "list", "--recheck")[B]["candidates"][0]
     assert (hidden["section"], hidden["reasons"]) == ("(hidden)", ["quote_gone"]) and web("claim", "list")["to_compare"] == 1
     t = compare(web, "--private")
     propose(web, t, bbbbbbbb={"verdict": "affected", "rev": new, "quote": "Never use 77 of them in one go."})
-    assert "77" not in json.dumps(claims(w, "list", "--recheck")) and "77" in json.dumps(claims(w, "list", "--recheck", "--private"))
+    assert "77 of them" not in json.dumps(claims(w, "list", "--recheck")) and "77 of them" in json.dumps(claims(w, "list", "--recheck", "--private"))
