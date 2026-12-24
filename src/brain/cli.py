@@ -62,6 +62,16 @@ def _parser() -> Parser:
     s.add_argument("run", help="run ID or commit")
     s = wiki.add_parser("mark-agent", parents=[common], help="an agent made this commit under the user's name; do not protect its lines")
     s.add_argument("commit")
+    claim = sub.add_parser("claim", help="tracked claims: state, evidence and history").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = claim.add_parser("list", parents=[common], help="list the claims, their page and their evidence")
+    s.add_argument("--state", choices=["current", "under_review", "superseded", "retired"])
+    s.add_argument("--source", help="only claims that rest on this document or revision")
+    s.add_argument("--recheck", action="store_true", help="only claims under review, or whose words are not in the newest revision of the source")
+    s = claim.add_parser("show", parents=[common], help="show one claim with its history")
+    s.add_argument("claim")
+    s = claim.add_parser("set", parents=[common], help="put a claim under review, end the review, or confirm that it was removed")
+    s.add_argument("claim")
+    s.add_argument("state", choices=["under_review", "current", "retired"])
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
@@ -97,8 +107,8 @@ def _parser() -> Parser:
 
 def _run(a) -> tuple[dict, int]:
     if a.command in ("doctor", "restore"):
-        from .wiki.run import diagnose
-        doctor.CHECKS[:] = [diagnose]
+        from .wiki import claims, run
+        doctor.CHECKS[:] = [run.diagnose, claims.diagnose]
     if a.command == "init":
         from .wiki.setup import init
         return init(resolve(a.vault, a.data_dir), a.existing), 0
@@ -152,6 +162,11 @@ def _run(a) -> tuple[dict, int]:
         if a.action == "revert":
             return run.revert(load(), a.run)
         return run.mark_agent(load(), a.commit), 0
+    if a.command == "claim":
+        from .wiki import claims
+        if a.action == "list":
+            return claims.report(load(), state=a.state, source=a.source, recheck=a.recheck), 0
+        return claims.report(load(), only=a.claim) if a.action == "show" else claims.set_state(load(), a.claim, a.state), 0
     if a.command == "quote":
         from .core.quotes import verify
         found = verify(load(), a.revision, a.text)
@@ -181,13 +196,32 @@ def _search_text(r: dict) -> str:
     return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in r["findings"]])
 
 
+def _claims_text(r: dict) -> str:
+    out = []
+    for x in r["claims"]:
+        out.append(f"{x['claim_id']} {x['state']}, {x['class']}{', RECHECK' if x['recheck'] else ''}{', REMOVED BY HAND' if x['missing'] else ''}: {x['text'] or '(text unknown)'}")
+        out.append(f"   {x['page']}:{x['line']}" if x["page"] else "   not in the wiki")
+        if x["subject"]:
+            out.append(f"   applies to {x['subject']} {x['applies'] or ''}".rstrip())
+        if x["successor_id"]:
+            out.append(f"   replaced by {x['successor_id']}")
+        for e in x["evidence"]:
+            now = {True: "the same words are in", False: "THESE WORDS ARE NOT IN", None: "cannot be compared with"}
+            out.append(f"   {e['rev_id']}: \"{e['quote']}\"" + (f"; {now[e['in_newest']]} {e['newest_rev']}" if "newest_rev" in e else ""))
+        out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
+    return "\n".join(out) or "No claims"
+
+
 def _text(result: dict) -> str:
+    if result.get("contract") == "ClaimList/1":
+        return _claims_text(result)
     if result.get("contract") == "SearchResult/1":
         return _search_text(result)
     if result.get("contract") == "ReadResult/1":
         more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
-    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions") and v not in (None, [])]
+    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims") and v not in (None, [])]
+    lines += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
     lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
     return "\n".join(lines + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in result.get("findings", [])])
 
