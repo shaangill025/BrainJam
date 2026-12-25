@@ -155,6 +155,11 @@ def _parser() -> Parser:
     s = group.add_parser("waive", parents=[common], help="the user ends a check without an answer, in a terminal")
     s.add_argument("recheck")
     s.add_argument("--reason", required=True)
+    s = learner.add_parser("export", parents=[common], help="write all learning records as JSON Lines, with a summary to read, into a new folder; the folder is private")
+    s.add_argument("folder", type=Path)
+    s = learner.add_parser("import", parents=[common], help="read an export into a system that has no learning records")
+    s.add_argument("folder", type=Path, help="the folder of the export")
+    s.add_argument("--drop-missing", action="store_true", help="leave out links to claims and source changes that this system does not have")
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
@@ -313,6 +318,18 @@ def _learner(cfg: Config, a) -> dict:
     if a.action == "recheck":
         from .currency import recheck
         return recheck.waiting(cfg, a.competency, a.private) if a.verb == "list" else recheck.waive(cfg, a.recheck, a.reason)
+    if a.action == "export":
+        from .currency import recheck
+        from .learner import exchange
+        recheck.settle(cfg)
+        return exchange.export(cfg, a.folder)
+    if a.action == "import":
+        from .learner import exchange
+        file = exchange.read(a.folder)
+        if file.claims:
+            from .wiki import claims
+            claims.ensure(cfg)
+        return exchange.load(cfg, file, a.drop_missing)
     if what == ("attempt", "add"):
         from .currency import recheck
         attempt, competency = records.answer(cfg, a.file)
@@ -395,6 +412,18 @@ def _recheck_text(r: dict) -> str:
             out.append(f"      {k['reason']} ({k['to_rev']}{', ' + k['section'] if k['section'] else ''})")
         out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
     return "\n".join(out) or "No skill needs a new check"
+
+
+def _exchange_text(r: dict) -> str:
+    n = r["counts"]
+    out = [f"{n['competency']} skills, {n['item']} questions, {n['attempt']} answers, {n['misconception']} wrong ideas" + (f" -> {r['folder']}" if "folder" in r else " imported")]
+    if "folder" in r:
+        out += ["The folder has your answers and errors as plain text. Keep it private.", *(f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in r["findings"])]
+    else:
+        out += [f"Left out, because they are not in this system: {title}: {', '.join(r[k])}" for k, title in (("dropped_claims", "links to claims"), ("dropped_changes", "links to source changes")) if r[k]]
+        out += [f"Not asked again, because the wiki had replaced their claims: {', '.join(r['ended_questions'])}"] if r["ended_questions"] else []
+        out += [f"{r['schedules_changed']} dates for the next question are new"] if r["schedules_changed"] else []
+    return "\n".join(out)
 
 
 def _learner_text(r: dict) -> str:
@@ -505,6 +534,8 @@ def _text(result: dict) -> str:
         return _plan_text(result)
     if result.get("contract") == "MisconceptionList/1":
         return _ideas_text(result)
+    if result.get("contract") in ("LearnerExportResult/1", "LearnerImportResult/1"):
+        return _exchange_text(result)
     if result.get("contract") == "RecheckList/1":
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
