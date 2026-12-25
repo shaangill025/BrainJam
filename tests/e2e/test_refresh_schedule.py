@@ -5,6 +5,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -124,23 +125,33 @@ def test_a_run_that_was_stopped_continues(x):
     r, asked = x.due(0, "--max-minutes", "0")
     assert (r["left"], r["stopped_by"], asked) == (6, "time", [])
     brain, seen = Path(sys.executable).parent / "brain", []
-    x.b.limits(interval_seconds=0.7)
-    for how, code in ((signal.SIGINT, 0), (signal.SIGKILL, -signal.SIGKILL)):
+    for how, code, slow in ((signal.SIGINT, 0, "/p1"), (signal.SIGKILL, -signal.SIGKILL, "/p3")):
+        body, asked, go = x.site.pages[slow][0], threading.Event(), threading.Event()
+
+        def held(h):
+            """The signal comes while this page is in progress, on a fast and on a slow computer."""
+            asked.set()
+            go.wait(20)
+            h.send_response(200)
+            for k, v in {"Content-Type": "text/markdown", "Content-Length": len(body)}.items():
+                h.send_header(k, str(v))
+            h.end_headers()
+            h.wfile.write(body)
+        x.site.pages[slow] = held
         x.site.requests.clear()
         run = subprocess.Popen([brain, "refresh", "--due", "--json"], env={**x.b.env, **clock(0)}, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        while len(x.site.paths()) < 3:  # robots.txt and two pages
-            assert run.poll() is None
-            time.sleep(0.02)
+        assert asked.wait(20)
         run.send_signal(how)
+        time.sleep(0.5)  # `brain` notices the signal
+        go.set()
         out = run.communicate(timeout=20)[0]
         assert run.returncode == code, out
-        seen.append([p[1:] for p in x.site.paths()[1:]])
         assert how == signal.SIGKILL or b'"stopped_by": "interrupted"' in out
-    x.b.limits()
-    left = [n for n, s in x.state().items() if s == "overdue"]
-    r, asked = x.due()
-    # the second run starts where the first one ended; a kill can lose only the page in progress
-    assert seen[0] == names[:2] and seen[1][0] == names[2] and asked == left == names[6 - len(left):] and len(left) in (2, 3)
+        seen.append([p[1:] for p in x.site.paths() if p != "/robots.txt"])
+        put(x.site, DOC, slow)
+    # Ctrl-C finishes the page in progress; a kill loses it, and only it
+    assert seen == [names[:2], names[2:4]] and [n for n, s in x.state().items() if s == "overdue"] == names[3:]
+    assert x.due()[1] == names[3:]
     assert set(x.state().values()) == {"waiting"} and codes(x.b("doctor")) <= {"BACKUP_OLD"}
 
 
