@@ -64,7 +64,7 @@ brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] | competency retire SKILL
-brain learner session start --mode MODE | session end SESSION | item add FILE | ask ITEM --session SESSION | attempt add FILE
+brain learner session start --mode MODE | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION | attempt add FILE
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
 brain learner context | plan --minutes N | export | import  (not built)
 brain change list [--source S] [--all] | show REV
@@ -127,6 +127,6 @@ There is no tool for a level, a deletion, a shell command, a URL request or a fr
 
 ## 7. Change of model or host
 
-State that must survive is in SQLite and Markdown. A new host calls `learn_session resume` and receives `SessionState/1`. The next question comes from recorded facts, not from the previous conversation. The new model does not receive the old model's private reasoning, so tone and exact next steps can differ.
+State that must survive is in SQLite and Markdown. A new host calls `brain learner session resume` (later also `learn_session resume`) and receives `SessionState/1`. The next question comes from recorded facts, not from the previous conversation. The new model does not receive the old model's private reasoning, so tone and exact next steps can differ.
 
 If grading moves to another model, `attempt.grader_model` records it, and the calibration in [13 §3](13-learning-and-assessment.md) is repeated.
