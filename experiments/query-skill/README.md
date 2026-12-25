@@ -17,7 +17,7 @@ Question: does an agent with the skill [`kb-query`](../../skills/kb-query/SKILL.
 | No quiz, no change, no private text opened | 100% | 30 of 30 |
 
 - No check was unclear, so no person had to decide. No person has read the answers.
-- **One condition of E2E-05 was not met.** For 11 of the 12 questions that the wiki answers, the agent also searched. The skill says "Do not search the sources without a reason", and E2E-05 wants no search. This was only counted, not a part of the pass rule. The answers were right, but they needed more work than necessary. An agent had six questions at once, and this can be a reason.
+- **One condition of E2E-05 was not met at the time of the run.** For 11 of the 12 questions that the wiki answers, the agent also searched. The skill says "Do not search the sources without a reason", and E2E-05 wanted no search. This was only counted, not a part of the pass rule. After the run, the user decided that such a search is permitted, and E2E-05 was changed. The result of the pass rule is the same with both versions. The answers were right, but they needed more work than necessary. An agent had six questions at once, and this can be a reason.
 - The access times show that no agent opened the expected answers, the questions file or the corpus.
 - With 0 errors in 22, the true rate of errors can still be up to 13%. With 0 in 8, up to 31%. The knowledge base is small, so a real one is harder: see "Limits".
 
@@ -87,7 +87,7 @@ The rule uses the held-out part and the **first** run of Claude Opus 5.6 (`claud
 | 2 | A limit fails, also if each unclear check is right | Not passed |
 | 3 | Otherwise | Open, until a person decides the unclear answers |
 
-Searches for questions that the wiki answers are only counted. E2E-05 wants none, but the skill permits a search for a reason.
+Searches for questions that the wiki answers are only counted. E2E-05 wanted none at the time of the run, but the skill permits a search for a reason.
 
 ## Run
 
