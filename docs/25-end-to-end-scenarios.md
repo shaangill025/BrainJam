@@ -131,7 +131,7 @@ Phase 1. Modules: wiki.
 | Evidence | Citations already in the wiki |
 | Failure handling | If the page is stale or partial, the answer says so and evidence search fills the gap |
 | User sees | A short answer with basis `wiki`. No quiz. |
-| **Pass condition** | The answer cites the correct page. No evidence search, attempt or file change was made. |
+| **Pass condition** | The answer cites the correct page. No attempt or file change was made. A search is permitted, for example to check the page against its source (user decision, 2026-12-25). |
 
 ## 6. Integrate several sources into one synthesis
 
