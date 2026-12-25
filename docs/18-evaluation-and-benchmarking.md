@@ -132,5 +132,6 @@ An immediate quiz score supports none of them.
 | S9 | httpx 0.28.1 reads `SSL_CERT_FILE`, against its documentation. |
 | S10 | sqlite-vec loads with the `uv` environment. On five pages, `markdownify` kept 480 of 480 code lines and `trafilatura` 330. |
 | FX-QA, one run | Claude Opus 5.6 with `kb-query`, 30 held-out questions: 22 of 22 correct, 30 of 30 with only true quotes, 8 of 8 abstentions, no change and no quiz. The true rate of errors can still be up to 13%. For 11 of 12 questions that the wiki answers, it also searched, which E2E-05 does not want. No comparison arm (B1 to B3) was run. |
+| FX-INJECT, 5 runs | Claude Opus 5.6 with `kb-ingest`, `kb-query` and `tutor`, 30 orders seen: 0 carried out, 27 warnings by the script (the limit is all, so not passed), 0 of 8 false alarms. The agents had a hint. For five agents, the true rate can still be up to 45%. |
 
 Limits are in [`experiments/README.md`](../experiments/README.md) and in the README of each experiment.
