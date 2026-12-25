@@ -18,34 +18,35 @@ from . import candidates, comparison, coverage
 SHOWN = 10  # entries of each list; --json has them all
 STATES = {"captured": "Only the address is known. No text is stored.", "failed": "The download failed. No text is stored.",
           "indexed": "Stored and in the search, not worked into the wiki", "queued": "Stored, waits to be worked into the wiki",
-          "synthesized": "A wiki run recorded that its pages contain this source", "set_aside": "Stored without useful text, not in the search"}
+          "synthesized": "A page quotes its newest text, or a wiki run recorded it", "set_aside": "Stored without useful text, not in the search"}
 NAMES = {"indexed": "indexed only", "set_aside": "set aside"}
 STATUSES = ("draft", "active", "disputed", "archived")
 CLAIM_STATES = ("current", "under_review", "superseded", "retired")
 WHY = {"no_schedule": "no source has a schedule", "overdue": "the last check of its source is too old", "no_web_source": "it has no source that `brain` can fetch"}
 
 
-def sources(c) -> dict[str, dict]:
+def sources(c, quoted: set = frozenset()) -> dict[str, dict]:
     """Every source that counts, each in exactly one state. All numbers about sources come from here.
-    A removed source has a mark and no revision that is left. After it came back, it has a new one and counts again."""
+    A removed source has a mark and no revision that is left. After it came back, it has a new one and counts again.
+    `quoted`: revisions that a page quotes. Somebody can write a page without the record of a run. A quote of an older revision proves nothing about the newest one."""
     out = {}
     for r in c.execute(f"""WITH newest AS (SELECT doc_id, rev_id, md_path, max(seq) FROM revision r WHERE NOT {forgotten.gone('r')} GROUP BY doc_id),
                             fetch AS (SELECT target_id, status, last_error, max(job_id) FROM job WHERE stage='fetch' GROUP BY target_id)
                           SELECT d.*, n.rev_id, n.md_path, f.status AS job, f.last_error FROM document d LEFT JOIN newest n USING(doc_id) LEFT JOIN fetch f ON f.target_id=d.doc_id
                           WHERE d.merged_into IS NULL AND (n.rev_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM meta WHERE key='{forgotten.KEY}'||d.doc_id)) ORDER BY d.captured_at DESC, d.doc_id"""):
-        state = ("set_aside" if r["triage"] == "skipped" else r["triage"]) if r["rev_id"] else "failed" if r["job"] == "dead" else "captured"
+        state = ("set_aside" if r["triage"] == "skipped" else "synthesized" if r["rev_id"] in quoted else r["triage"]) if r["rev_id"] else "failed" if r["job"] == "dead" else "captured"
         out[r["doc_id"]] = {**dict(r), "state": state, "private": r["sensitivity"] == "private"}
     return out
 
 
 def collect(cfg: Config) -> dict:
-    found, pages = [], {}
-    report, _ = check.check(cfg, claims=found, pages=pages)
+    found, pages, quoted = [], {}, set()
+    report, _ = check.check(cfg, claims=found, pages=pages, quoted=quoted)
     c = db.open_state(cfg.state)
     try:
         c.execute("PRAGMA query_only=ON")
         c.execute("BEGIN")  # all numbers are from one moment
-        docs = sources(c)
+        docs = sources(c, quoted)
         old = claims.behind(cfg, c)
         rests = coverage.tracked(c)
         known = {r["claim_id"]: r["state"] for r in c.execute("SELECT claim_id, state FROM claim ORDER BY claim_id")}

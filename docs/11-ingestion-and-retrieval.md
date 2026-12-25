@@ -165,7 +165,7 @@ Rules come first. The model cost is zero until a document is `queued`.
 | failed | The download failed and is not tried again by itself |
 | indexed only | Stored and in the search, not worked into the wiki |
 | queued | Stored, waits to be worked into the wiki |
-| synthesized | A wiki run named this source with `--source`. This is a record of the run, not a proof that the page covers the source. |
+| synthesized | A page has a proved quote from the newest revision, or a wiki run named this source with `--source`. This is not a proof that the wiki covers the whole source. |
 | set aside | Stored, but without useful text. Not in the search. |
 
 An address that leads to another stored source is not counted. The other parts of the page are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).

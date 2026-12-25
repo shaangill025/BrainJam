@@ -65,8 +65,8 @@ class Staged:
         return self.cache[name]
 
 
-def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None, pages: dict | None = None) -> tuple[dict, int]:
-    """A list in `claims` receives the tracked claims of the pages, and a dictionary in `pages` their properties."""
+def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None, pages: dict | None = None, quoted: set | None = None) -> tuple[dict, int]:
+    """A list in `claims` receives the tracked claims of the pages, a dictionary in `pages` their properties, and a set in `quoted` the revisions with a proved quote."""
     known, vault = vault, vault or cfg.vault
     if staged and not known:  # the hook can run in a clone or another worktree
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
@@ -80,6 +80,8 @@ def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: 
         claims += c.claims
     if pages is not None:
         pages |= {name: c.properties.get(name, {}) for name in c.pages}
+    if quoted is not None:
+        quoted |= c.quoted
     findings = c.findings
     if staged:
         c.changes(files)
@@ -107,6 +109,7 @@ def claim_text(line: str) -> str:
 class _Check:
     def __init__(self, cfg: Config, files, quotes: bool = True):
         self.cfg, self.files, self.findings, self.verified, self.quotes, self.claims = cfg, files, [], 0, quotes, []
+        self.quoted = set()
         self.names = {}
         for n in files.names:
             p = Path(n)
@@ -301,6 +304,7 @@ class _Check:
             self.add("error", "QUOTE_SHORT", name, "Use at least 25 characters and 5 words, or a piece of code in `marks`", line)
             return rev, quote, False
         self.verified += 1
+        self.quoted.add(rev)
         if source.private:
             self.add("warn", "QUOTE_PRIVATE", name, "This quote puts text of a private or licensed document into the vault", line)
         doc, _, seq = rev.rpartition(".r")
