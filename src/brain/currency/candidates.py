@@ -1,12 +1,14 @@
 """Which claims wait for a decision of the user because a source changed? One rule: the exact words of a quote are gone. All other changes
 need a reader: see comparison.py. Two more rules were removed after a test, because they gave many false alarms."""
 import json
+import re
 from collections import defaultdict
 from datetime import UTC, datetime
 
 from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
+from ..core.ids import precise
 from ..core.quotes import Source
 from ..core.revisions import read_revision
 from .compare import compare
@@ -106,13 +108,16 @@ def judged(c, claim_id: str, doc_id: str, seq: int) -> bool:
     return any(r["seen"] for r in rows) or all(r["tier"] == "cosmetic" for r in rows)
 
 
-def decide(cfg: Config, key: str, verdict: str, reason: str) -> dict:
+def decide(cfg: Config, key: str, verdict: str, reason: str, version: str | None = None) -> dict:
     """The verdict of the user for all open candidates of a claim."""
     from ..wiki import claims
+    from . import recheck
     from .changes import update
-    reason = " ".join(reason.split())
+    impact, reason = None, " ".join(reason.split())
     if not reason:
         raise BrainError("USAGE", "--reason is empty")
+    if version and (verdict != "affected" or not re.fullmatch(r"v?\d+(\.\d+)*\S*", version)):
+        raise BrainError("USAGE", "--since needs the verdict `affected` and a version, for example 0.28.0")
     c = db.open_state(cfg.state)
     try:
         update(cfg, c)
@@ -122,13 +127,17 @@ def decide(cfg: Config, key: str, verdict: str, reason: str) -> dict:
             rows = waiting(c, private=True).get(key, [])
             if not rows:
                 raise BrainError("NO_CANDIDATE", f"No source change waits for a verdict on {key}", "List them with: brain claim list --recheck", 4)
+            at = precise()
             for r in rows:
-                c.execute("INSERT INTO claim_impact(change_id,claim_id,verdict,basis,rationale,decided_by,decided_at) VALUES(?,?,?,'human',?,'user',?)", (r["change_id"], key, verdict, reason, stamp()))
+                c.execute("INSERT INTO claim_impact(change_id,claim_id,verdict,basis,rationale,decided_by,decided_at) VALUES(?,?,?,'human',?,'user',?)", (r["change_id"], key, verdict, reason, at))
             if verdict == "affected":
                 claims.review(c, key, rows[-1]["change_id"])
+                if version:
+                    c.execute("UPDATE change_event SET effective_version=? WHERE change_id=?", (version, rows[-1]["change_id"]))
+                impact = recheck.opened_by(c, key, rows[-1]["change_id"], at)
     finally:
         c.close()
-    return claims.report(cfg, only=key)
+    return claims.report(cfg, only=key) | ({"impact": impact} if impact else {})
 
 
 def stamp() -> str:

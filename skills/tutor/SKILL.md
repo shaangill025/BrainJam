@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", or wants to continue a study session. Not for a quick factual question.
+description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, or asks what they must learn again after a source changed. Not for a quick factual question.
 ---
 
 # Teach one topic
@@ -11,6 +11,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 
 - A quick question ("what is X?") gets a direct answer and no quiz. If you are not sure, ask once: "A short explanation, or a study session with recorded answers?"
 - Run `brain learner status --json`. If `brain` is missing or not set up, say that nothing will be recorded, and teach without it. Do not ask the user to set up a wiki.
+- If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the short recheck below. The user decides.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
 
@@ -46,7 +47,7 @@ Then show the map from `status` and propose where to start. The user can choose 
 
    `brain learner ask --new <file> --session <session> --json`
 
-   Show only `prompt`, in your own message. The forms are `recall`, `explain`, `derive`, `apply`, `debug`, `design`, `teach`, `transfer` and `mcq`. Use `"key": ["…"]` instead of `criteria` when there is one exact answer. Criteria are points that a reader can judge with yes or no, one to four of them. Mark a point that is only nice to have with `"required": false`.
+   Show only `prompt`, in your own message. The forms are `recall`, `explain`, `derive`, `apply`, `debug`, `design`, `teach`, `transfer` and `mcq`. Add `"claims": ["clm-…"]` if the question tests a claim that the skill requires: `brain` can then find it when the claim changes. Use `"key": ["…"]` instead of `criteria` only when the learner types nothing but a value, a command or a letter: `brain` compares the whole answer, so a correct sentence would be wrong. Say in the prompt to answer with only that. Criteria are points that a reader can judge with yes or no, one to four of them. Mark a point that is only nice to have with `"required": false`.
 2. Wait for the answer.
 3. Judge each criterion from the words of the learner, not from what they probably meant. Record it **before** you react:
 
@@ -83,6 +84,19 @@ Precise words are the encouragement. Do not praise an answer that is not correct
 2. `brain learner session end <session> --json`, then `brain learner status --json`.
 3. Report for each skill: the level, what it rests on, what help was given, and what `missing` says. Do not call time or the number of questions progress. A level needs answers on another day, so say when to come back: tomorrow or later.
 4. If the session found something that belongs in the wiki, offer it. Change the wiki only after a yes, in a run with `--op learn`, by the rules in `SCHEMA.md`, with quotes from the sources. **Errors of the learner never go into `wiki/`.**
+
+## Recheck after a source change
+
+The world changed, not the learner. So the level stays, and you teach only the difference.
+
+1. `brain learner recheck list --json` gives the open checks. `claims` says which rule changed (`text`), what replaced it (`now`), and why. Read the change: `brain change show <to_rev> --json`. Start with `--mode relearn`.
+2. **Probe.** Do not say that a rule changed. Ask a new question for which the old rule gives a wrong answer. Do not use an old question. The question needs the claim in `"claims"`: use the ID in `now`, or `claim_id` if `now` is null. The answer needs `"purpose": "reassessment"`, and `"subject_version"` if the check has a `target_version`: the version that your question names.
+3. If the answer is right without help, `brain` closes the check. Do not teach. If a check has more than one claim, ask about each claim with `"answered": false`.
+4. If it is wrong, say it in this order: the old rule, why it is wrong now, the new rule, from which version, and where it is in the source. Record it: `brain learner taught … --method contrast`.
+5. Practise with cases of the old and the new version in turn. The learner first says which rule applies. Use the purpose `reassessment` here too, so an error does not lower the level, but leave `"claims"` out of these questions, so they cannot close the check.
+6. Ask a **new** question as in step 2, without help. Then run `status` and say what `last_recheck` says. If `delayed_check_pending` is true, propose another day.
+
+Name the skills in `may_be_affected`, but do not test them for this reason. If the user does not want a check, give them `brain learner recheck waive <id> --reason "…"`. They run it in a terminal, you cannot.
 
 ## The map
 
