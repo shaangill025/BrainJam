@@ -174,6 +174,7 @@ def test_e2e_30_own_work_and_work_with_an_ai(learner):
     s = x.session()
     q = x.item()
     r = x.answer(q, s, assistance="ai_produced")
+    assert r["competencies"][0]["because"] == ["only work of an AI"]
     assert r["competencies"][0]["demonstrated_level"] == 1 and r["competencies"][0]["independent_evidence_n"] == 0
     r = x.answer(q, s, assistance="independent", at=1)
     assert r["attempt"] == {**r["attempt"], "outcome": "correct", "grader": "key", "assistance_basis": "observed"} and r["competencies"][0]["demonstrated_level"] == 3
@@ -248,8 +249,36 @@ def test_text_for_a_person(learner):
     x.judged(q, s, at=2)
     text = say("show", x.k)
     assert "level 3 of 5, goal 4" in text and "next level needs: " in text and SAID in text and "taught: contrast (a mix-up)" in text
+    assert "socratic" not in say("session", "resume") and "Next: " in say("session", "resume")
     x("competency", "retire", x.k)
     assert "retired" in say("show", x.k) and say("status") == "No skills yet\n"
+
+
+def test_e2e_12_another_agent_continues(learner):
+    x = learner
+    assert x("session", "resume", code=1) == "SESSION_UNKNOWN"
+    s = x.session("socratic")
+    r = x("session", "resume")
+    assert (r["session_id"], r["competencies"], r["waiting_item_id"], r["next_focus"]) == (s, [], None, "Choose the first skill")
+    other = x("competency", "add", "Not in this session")["competency_id"]
+    done, new = x.item(), x.file("Item/1", competency_id=x.k, form="explain", prompt="What does it limit?", criteria=RUBRIC)
+    x.answer(done, s, "timeout=0", error_kind="gap", at=1)
+    x("taught", x.k, "--session", s, "--method", "contrast", "--reason", "a mix-up", at=1.1)
+    q = x("ask", "--new", new, "--session", s, at=1.2)
+    assert q["prompt"] == "What does it limit?" and q["criteria"] == [{**RUBRIC[0], "required": True}]
+    r = x("session", "resume", s)  # the first agent stopped here
+    assert r["waiting_item_id"] == q["item_id"] and q["item_id"] in r["next_focus"] and r["asked_item_ids"] == sorted([done, q["item_id"]])
+    assert [(a["item_id"], a["outcome"], a["error_kind"]) for a in r["last_attempts"]] == [(done, "incorrect", "gap")] and [t["reason"] for t in r["taught"]] == ["a mix-up"]
+    assert [c["competency_id"] for c in r["competencies"]] == [x.k] and other not in json.dumps(r)
+    assert x("ask", q["item_id"], "--session", s, at=2)["criteria"] == q["criteria"]
+    assert x.judged(q["item_id"], s, at=2.1, ask=False)["attempt"]["assistance_basis"] == "observed"
+    r = x("session", "resume")
+    assert r["waiting_item_id"] is None and r["next_focus"].startswith(x.k) and len(r["last_attempts"]) == 2
+    n = x.b.sql("SELECT count(*) FROM item")
+    x("session", "end", s)
+    assert x("ask", "--new", new, "--session", s, code=4) == x("session", "resume", s, code=4) == "SESSION_ENDED"
+    assert x("ask", "--session", s, code=1) == x("ask", done, "--new", new, "--session", s, code=1) == "USAGE"
+    assert x.b.sql("SELECT count(*) FROM item") == n  # a refused question is not stored
 
 
 def test_records_cannot_change(learner):

@@ -105,7 +105,8 @@ def _parser() -> Parser:
     s = learner.add_parser("grade", parents=[common], help="the user judges an answer, in a terminal")
     s.add_argument("attempt")
     s = learner.add_parser("ask", parents=[common], help="give out a question in an open session")
-    s.add_argument("item")
+    s.add_argument("item", nargs="?")
+    s.add_argument("--new", type=Path, metavar="FILE", help="add the question from this file with one Item/1 object, and give it out")
     s.add_argument("--session", required=True)
     s = learner.add_parser("taught", parents=[common], help="record that a skill was explained or practised with help")
     s.add_argument("competency")
@@ -129,6 +130,8 @@ def _parser() -> Parser:
     s.add_argument("--mode", required=True, choices=["study", "socratic", "drill", "practice", "exam", "onboard", "relearn"])
     s.add_argument("--goal")
     s.add_argument("--minutes", type=int)
+    s = group.add_parser("resume", parents=[common], help="show the facts that are necessary to continue; default: the newest open session")
+    s.add_argument("session", nargs="?")
     s = group.add_parser("end", parents=[common])
     s.add_argument("session")
     group = learner.add_parser("attempt", help="answers").add_subparsers(dest="verb", required=True, parser_class=Parser)
@@ -282,11 +285,15 @@ def _learner(cfg: Config, a) -> dict:
         return done(session_id=records.start(cfg, a.mode, a.goal, a.minutes))
     if what == ("session", "end"):
         return done(session_id=records.end(cfg, a.session))
+    if what == ("session", "resume"):
+        return report.resume(cfg, a.session)
     if what == ("attempt", "add"):
         attempt, competency = records.answer(cfg, a.file)
         return report.status(cfg, competency, attempt=attempt)
     if a.action == "ask":
-        return records.ask(cfg, a.item, a.session)
+        if bool(a.item) == bool(a.new):
+            raise BrainError("USAGE", "Name a question, or use --new with a file")
+        return records.add_item(cfg, a.new, a.session) if a.new else records.ask(cfg, a.item, a.session)
     if a.action == "taught":
         return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
     if a.action == "grade":
@@ -307,6 +314,8 @@ def _level_text(x: dict) -> list[str]:
 def _learner_text(r: dict) -> str:
     if r["contract"] == "Question/1":
         return r["prompt"]
+    if r["contract"] == "SessionState/1":
+        return "\n".join([f"{r['session_id']}: {r['mode']}, {r['goal'] or 'no goal'}, started {r['started_at'][:10]}, {len(r['asked_item_ids'])} questions", *(line for x in r["competencies"] for line in _level_text(x)), f"Next: {r['next_focus']}"])
     if r["contract"] == "LearnerStatus/1":
         a = r.get("attempt")
         out = [f"{a['attempt_id']}: {a['outcome']}, {a['assistance'].replace('_', ' ')}{'' if a['assistance_basis'] == 'observed' else ' (not observed by brain)'}"] if a else []
@@ -400,7 +409,7 @@ def _task_text(r: dict) -> str:
 def _text(result: dict) -> str:
     if result.get("contract") == "ComparisonTask/1":
         return _task_text(result)
-    if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1"):
+    if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1", "SessionState/1"):
         return _learner_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
