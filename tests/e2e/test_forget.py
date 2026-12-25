@@ -38,7 +38,7 @@ def forget(brain, name, *args, code=0):
 
 
 def person(brain, *args, typed="forget", meanwhile=None, env=None, stop=None):
-    """Type one line at the question. `meanwhile` runs while the person reads. `stop`: kill the program so many seconds after the answer."""
+    """Type one line at the question. `meanwhile` runs while the person reads. `stop` runs after the answer; then the program is killed."""
     main, side = pty.openpty()
     p = subprocess.Popen([BRAIN, *map(str, args)], stdin=side, stdout=side, stderr=side, env={**brain.env, **(env or {})}, start_new_session=True)
     os.close(side)
@@ -58,13 +58,20 @@ def person(brain, *args, typed="forget", meanwhile=None, env=None, stop=None):
                     meanwhile()
                 os.write(main, typed.encode() + b"\n")
                 if stop is not None:
-                    time.sleep(stop)
+                    stop()
                     p.kill()
     except OSError:  # the program closed the terminal
         pass
     os.close(main)
     limit.cancel()
-    return p.wait(timeout=60), out.decode().replace("\r\n", "\n")
+    code, end = p.wait(timeout=60), time.time() + 30
+    while stop is not None and time.time() < end:  # a Git command that was started continues alone, in the group of the killed program
+        try:
+            os.killpg(p.pid, 0)
+        except (ProcessLookupError, PermissionError):  # macOS: no permission for a group that has only ended processes
+            break
+        time.sleep(0.02)
+    return code, out.decode().replace("\r\n", "\n")
 
 
 def gone(brain, name, **more):
@@ -341,7 +348,8 @@ def test_an_older_backup_with_the_newer_vault(kb):
 
 @pytest.mark.parametrize("part", range(4))
 def test_a_stop_is_completed(kb, part):
-    """SIGKILL at 16 moments after the confirmation, four in each part. Each one starts from a copy of the same vault."""
+    """SIGKILL at 20 moments after the confirmation, five in each part. Each one starts from a copy of the same vault.
+    The first stop of each part is certainly in the middle; the others are shares of a measured time and can also be before or after it."""
     kb("search", "quokkas")
     clean = kb.tmp / "clean"
     shutil.copytree(kb.vault, clean / "vault")
@@ -349,34 +357,45 @@ def test_a_stop_is_completed(kb, part):
     answered = []
     gone(kb, kb.doc, meanwhile=lambda: answered.append(time.time()))
     whole, seen = time.time() - answered[0], []
-    for n, i in enumerate([*range(part, 16, 4)] * 3):
-        if n >= 4 and "open" in {s[0] for s in seen}:  # a busy computer can need another round
-            break
+    state = "SELECT json_extract(value, '$.state') FROM meta WHERE key GLOB 'forgotten:*'"
+
+    def in_the_middle():
+        """Wait for the mark, then a little more. The open read keeps the program from its last step, so it cannot end before the kill."""
+        end = time.time() + 40
+        while kb.sql(state) != [("open",)]:
+            assert time.time() < end, "the confirmation was not recorded"
+            time.sleep(0.002)
+        time.sleep(whole * part / 4)
+
+    for i in (None, *range(part, 16, 4)):
         shutil.rmtree(kb.vault)
         shutil.rmtree(kb.data)
         shutil.copytree(clean / "vault", kb.vault)
         shutil.copytree(clean / "data", kb.data)
-        person(kb, "forget", kb.doc, stop=whole * i / 16)
-        end = time.time() + 10
-        while (kb.vault / ".git/index.lock").exists() and time.time() < end:  # a Git command that was started continues alone
-            time.sleep(0.05)
-        time.sleep(0.3)
-        mark = kb.sql("SELECT json_extract(value, '$.state') FROM meta WHERE key GLOB 'forgotten:*'")
+        if i is None:
+            reader = sqlite3.connect(f"file:{kb.data / 'state.sqlite'}?mode=ro", uri=True, isolation_level=None)
+            reader.execute("BEGIN")
+            assert reader.execute(state).fetchall() == []
+            person(kb, "forget", kb.doc, stop=in_the_middle)
+            reader.close()
+        else:
+            person(kb, "forget", kb.doc, stop=lambda: time.sleep(whole * i / 16))
+        mark = kb.sql(state)
         seen.append((mark[0][0] if mark else None, kb.git("log", "-1", "--format=%s").startswith("forget"), bool(where(kb.vault, ONLY)), bool(where(kb.data / "blobs", ONLY))))
+        assert i is not None or mark == [("open",)], (whole, seen)
         if not mark:  # before the confirmation was recorded: nothing happened
             assert codes(kb("doctor")) == set() and ONLY in kb("read", kb.w.rev)["untrusted_text"]
             continue
         if mark == [("open",)]:
             assert "FORGET_UNFINISHED" in codes(kb("doctor", code=2)) and fails(kb, "ingest", kb.tmp / "s.md", "--url", "https://e.org/guide") == "FORGET_UNFINISHED"
             assert fails(kb, "forget", kb.doc, "--allow") == "FORGET_UNFINISHED"
-            if i % 8 < 4:
+            if part % 2 if i is None else i % 8 < 4:
                 assert codes(kb("doctor", "--repair")) == set()
             else:
                 gone(kb, kb.doc)
         assert codes(kb("doctor")) == set(), i
         assert where(kb.data, ONLY, WAIT, "Secret guide") == set() and where(kb.vault, ONLY) == set() and kb.git("status", "--porcelain") == "", i
         assert forget(kb, kb.doc)["status"] == "already_forgotten" and kb("quote", kb.other, POOL)["found"]
-    assert "open" in {s[0] for s in seen}, (whole, seen)  # some stops were really in the middle
     print(whole, *seen, sep="\n")  # state, commit made, raw file there, original there
 
 
@@ -411,6 +430,7 @@ def test_nothing_happens_during_a_merge(kb):
     kb.w.human("notes/a.md", "one")
     kb.git("checkout", "-q", "main")
     kb.w.human("notes/a.md", "two")
-    subprocess.run(["git", "-C", kb.vault, "merge", "side"], capture_output=True, env=kb.env)
+    subprocess.run(["git", "-C", kb.vault, "-c", "user.name=Test", "-c", "user.email=test@example.org", "merge", "side"], capture_output=True, env=kb.env)
+    assert (kb.vault / ".git/MERGE_HEAD").exists()  # the conflict waits for the user
     code, out = person(kb, "forget", kb.doc)
     assert code == 4 and "GIT_BUSY" in out and kb.sql("SELECT count(*) FROM meta WHERE key GLOB 'forgotten:*'") == [(0,)] and ONLY in kb("read", kb.w.rev)["untrusted_text"]
