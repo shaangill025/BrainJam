@@ -67,8 +67,18 @@ jobs:
               -q '.jobs[0] | "\(.status) \(.conclusion // "none") \([.steps[]? | select(.started_at)] | length)"' || echo "wait none 0") || true
           }
 
+          # GitHub can accept a restart and show no new attempt for minutes. In this time it refuses a cancel and another restart.
+          restart() { gh api -X POST "$api/$run/rerun" --silent || true; }
+
+          last=0  # the last attempt that had no machine
           for try in 1 2 3 4 5 6 7 8 9 10; do
-            attempt=$(gh api "$api/$run" -q .run_attempt)
+            new=
+            for _ in $(seq 40); do
+              attempt=$(gh api "$api/$run" -q .run_attempt || true)
+              [ "$attempt" -gt "$last" ] 2>/dev/null && { new=yes; break; }
+              sleep 3
+            done
+            [ -n "$new" ] || { echo "Try $try: GitHub did not start a new attempt"; restart; continue; }
             begin=$SECONDS
             look
             while [ "$status" != completed ] && [ "$steps" = 0 ] && [ $((SECONDS - begin)) -lt 60 ]; do sleep 5; look; done
@@ -81,6 +91,7 @@ jobs:
               exit 1
             fi
             echo "Try $try: no machine after $((SECONDS - begin)) seconds"
+            last=$attempt
             [ "$try" = 10 ] && break
             [ "$status" = completed ] || gh api -X POST "$api/$run/cancel" --silent || true
             for i in $(seq 30); do
@@ -88,11 +99,7 @@ jobs:
               [ "$i" = 15 ] && { gh api -X POST "$api/$run/force-cancel" --silent || true; }
               sleep 3
             done
-            gh api -X POST "$api/$run/rerun" --silent
-            for _ in $(seq 20); do
-              [ "$(gh api "$api/$run" -q .run_attempt || true)" -gt "$attempt" ] 2>/dev/null && break
-              sleep 2
-            done
+            restart
           done
           echo "::error::GitHub had no macOS machine in 10 tries. No test failed. Restart this job later."
           exit 1

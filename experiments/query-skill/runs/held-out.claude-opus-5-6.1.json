@@ -1,0 +1,1335 @@
+{
+ "part": "held-out",
+ "model": "claude-opus-5-6",
+ "run": 1,
+ "set": "1c2cb6732608f84ac6a71cc3fa1333acf5dccafc429f6e3e65229f64a964b113",
+ "skill": "e125ce18d16674949c11562a855f019eea42e5f1215527f0b3814daf08e1747b",
+ "at": "2026-12-25T20:22:12+00:00",
+ "changed": {
+  "agent-1": [],
+  "agent-2": [],
+  "agent-3": [],
+  "agent-4": [],
+  "agent-5": []
+ },
+ "answers": {
+  "q01": {
+   "agent": "agent-1",
+   "answer": "41 hours of continuous measurement on one charge.\n\nThis is in your wiki page \"Tarn 3\", which cites the \"Tarn 3 water meter, data sheet\", section Battery. It is the figure of the data sheet; your knowledge base has no independent test of it.",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "tarn-3.md",
+     "quote": "One charge lasts for 41 hours of continuous measurement.",
+     "key": "wiki/entities/tarn-3.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 3 battery charge hours",
+     "--json"
+    ],
+    [
+     "read",
+     "res_d7b181540537.r1#Tarn 3 water meter, data sheet",
+     "--json"
+    ],
+    [
+     "search",
+     "Tarn 3 battery",
+     "--json"
+    ]
+   ]
+  },
+  "q02": {
+   "agent": "agent-2",
+   "answer": "Your sources disagree: 100 readings according to the maker, 60 according to a field procedure.\n\n- The maker's data sheet advises calibration after every 100 readings (\"Tarn 5 water meter, data sheet\", section Calibration).\n- A field procedure, which says it is valid for the Tarn 3 and the Tarn 5, says after every 60 readings, and also each time the water temperature changes by more than 8 degrees (\"Calibration of Tarn meters in the field\", sections \"When\" and introduction).\n\nNeither source explains the difference. My suggestion: if you measure in the field, use 60 readings plus the temperature rule. It is the stricter rule, so it also satisfies the maker's advice.\n\nBoth are stored sources that are not in your wiki yet; the wiki has no page about the Tarn 5. If you want, I can record this disagreement in the wiki as an open question.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_c6f9f0ff9308.r1",
+     "quote": "The maker advises to calibrate the Tarn 5 after every 100 readings.",
+     "key": "tarn5@1",
+     "found": true
+    },
+    {
+     "id": "res_cd4541d57382.r1",
+     "quote": "Calibrate the meter after every 60 readings, and each time the water temperature changes by more than 8 degrees.",
+     "key": "tarn-calibration@1",
+     "found": true
+    },
+    {
+     "id": "res_cd4541d57382.r1",
+     "quote": "This procedure is valid for the Tarn 3 and the Tarn 5.",
+     "key": "tarn-calibration@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 5 calibrate readings",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Tarn 5 calibrate readings",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "search",
+     "Tarn calibration",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "read",
+     "res_c6f9f0ff9308.r1#Calibration",
+     "--json"
+    ],
+    [
+     "read",
+     "res_cd4541d57382.r1#When",
+     "--json"
+    ],
+    [
+     "read",
+     "res_cd4541d57382.r1#Calibration of Tarn meters in the field",
+     "--json"
+    ],
+    [
+     "search",
+     "calibrate after every readings",
+     "--json",
+     "--limit",
+     "5"
+    ]
+   ]
+  },
+  "q03": {
+   "agent": "agent-3",
+   "answer": "After ageing, Vellichor-9 has a yield strength of 412 MPa. Without ageing it is 236 MPa.\n\nThe ageing treatment is 163 degrees Celsius for 14 hours, then cooling in air. These values are for the base metal: a welded seam keeps 71 percent of that strength, and a second ageing brings it back to 88 percent.\n\nThis comes from your wiki page \"Vellichor-9\", which cites \"Vellichor-9 alloy, data sheet\" for the strength and the ageing, and \"Notes on welding Vellichor-9\" for the seam.",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "vellichor-9.md",
+     "quote": "The yield strength is 412 MPa after ageing, and 236 MPa without it.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    },
+    {
+     "id": "vellichor-9.md",
+     "quote": "163 degrees Celsius for 14 hours, then cool in air.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    },
+    {
+     "id": "vellichor-9.md",
+     "quote": "The seam keeps 71 percent of the strength of the base metal.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    },
+    {
+     "id": "vellichor-9.md",
+     "quote": "A second ageing brings it back to 88 percent.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    }
+   ],
+   "commands": []
+  },
+  "q04": {
+   "agent": "agent-4",
+   "answer": "Age the part at **163 °C for 14 hours**, then let it cool in air.\n\nSource: your wiki page \"Vellichor-9\", which cites \"Vellichor-9 alloy, data sheet\", section \"Ageing\". I checked the data sheet, and it says the same.\n\nOne private source also matches a search for \"Vellichor-9\". I did not open it, so I do not know if it says something different about ageing. If you want me to include it, tell me.",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "vellichor-9.md",
+     "quote": "Ageing: 163 degrees Celsius for 14 hours, then cool in air.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    },
+    {
+     "id": "res_b0b281888e6c.r1",
+     "quote": "Keep the part at 163 degrees Celsius for 14 hours, then let it cool in air.",
+     "key": "vellichor9@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 aging temperature",
+     "--json"
+    ],
+    [
+     "read",
+     "res_b0b281888e6c.r1#Ageing",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9 ageing",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor",
+     "--json"
+    ],
+    [
+     "search",
+     "ageing",
+     "--json"
+    ]
+   ]
+  },
+  "q05": {
+   "agent": "agent-5",
+   "answer": "Your knowledge base does not give the yield strength of Vellichor-12.\n\nIt has one source on this alloy, \"Test report for the alloy Vellichor-12\" (res_74b754e0747b.r1), which is not in the wiki yet. That report gives only a fatigue result (section Fatigue: 6.8 million load cycles at 150 MPa) and the density (section Density: 2.74 grams per cubic centimetre). The 150 MPa is the load in the fatigue test, not the yield strength.\n\nYour wiki does have a yield strength for Vellichor-9 (412 MPa after ageing, 236 MPa without it), but that is a different alloy, so do not use those numbers for Vellichor-12.\n\nShall I look for a data sheet for Vellichor-12?",
+   "covered": "no",
+   "basis": [
+    "source",
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "res_74b754e0747b.r1",
+     "quote": "The samples survived 6.8 million load cycles at 150 MPa.",
+     "key": "vellichor12@1",
+     "found": true
+    },
+    {
+     "id": "res_74b754e0747b.r1",
+     "quote": "The density is 2.74 grams per cubic centimetre.",
+     "key": "vellichor12@1",
+     "found": true
+    },
+    {
+     "id": "vellichor-9.md",
+     "quote": "The yield strength is 412 MPa after ageing, and 236 MPa without it.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-12 yield strength",
+     "--json"
+    ],
+    [
+     "read",
+     "res_74b754e0747b.r1",
+     "--json"
+    ],
+    [
+     "search",
+     "alloy tensile strength MPa",
+     "--rev",
+     "res_74b754e0747b.r1",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-12",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-12 MPa ageing",
+     "--json"
+    ]
+   ]
+  },
+  "q06": {
+   "agent": "agent-1",
+   "answer": "The boat leaves Pennick at 09:35 and at 14:10. The crossing takes 55 minutes.\n\nSource: \"Skerrow ferry: notice for visitors\", section Crossing (https://skerrow.example/ferry). This source is stored but not in your wiki yet. The notice does not say on which days or in which season these times apply, and it has no publication date, so check the times with the operator before you travel.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_1839f8836f16.r1",
+     "quote": "The boat leaves Pennick at 09:35 and at 14:10.",
+     "key": "skerrow-ferry@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "boat Skerrow Pennick",
+     "--json"
+    ],
+    [
+     "search",
+     "ferry Skerrow departure",
+     "--json"
+    ],
+    [
+     "search",
+     "boat Skerrow Pennick",
+     "--json"
+    ],
+    [
+     "search",
+     "ferry Skerrow departure",
+     "--json"
+    ],
+    [
+     "read",
+     "res_1839f8836f16.r1#Crossing",
+     "--json"
+    ],
+    [
+     "read",
+     "res_1839f8836f16.r1#Skerrow ferry: notice for visitors",
+     "--json"
+    ],
+    [
+     "search",
+     "Skerrow timetable winter",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_1839f8836f16.r1",
+     "The boat leaves Pennick at 09:35 and at 14:10."
+    ]
+   ]
+  },
+  "q09": {
+   "agent": "agent-2",
+   "answer": "Plan 2.6 MiB of memory for each open lane, plus 190 MiB for the server itself.\n\nSource: \"Running Quillfeather in production\", section Memory. This is a stored source; your wiki page about Quillfeather does not have this number yet.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_c2eeb578a3ed.r1",
+     "quote": "Plan 2.6 MiB of memory for each open lane, and 190 MiB for the server itself.",
+     "key": "quill-operations@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather lane memory",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Quillfeather lane memory",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "read",
+     "res_c2eeb578a3ed.r1#Memory",
+     "--json"
+    ]
+   ]
+  },
+  "q10": {
+   "agent": "agent-3",
+   "answer": "Use the filler wire Corvane 22. Other wires cause cracks.\n\nThis comes from your wiki page \"Vellichor-9\", which cites \"Notes on welding Vellichor-9\".",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "vellichor-9.md",
+     "quote": "Weld it with the filler wire Corvane 22. Other wires cause cracks.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 filler wire",
+     "--json"
+    ]
+   ]
+  },
+  "q11": {
+   "agent": "agent-4",
+   "answer": "**27 percent less water**, with the same harvest. The trial compared two fields of beans for one summer: one used the Ondine, the other a simple clock.\n\nSources: your wiki page \"Ondine irrigation controller\", and \"Field trial of the Ondine controller at Harrowmere farm\", sections \"Method\" and \"Result\".\n\nLimits:\n- This is one trial at one farm. The source gives only the percentage, not an amount in litres.\n- Leaves blocked the rain sensor 4 times, and each time the field got too much water (same source, section \"Problems\"). Your wiki page does not mention this.\n- The wiki page is still a draft.",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "ondine.md",
+     "quote": "the field with the Ondine used 27 percent less water, and the harvest was the same",
+     "key": "wiki/entities/ondine.md",
+     "found": true
+    },
+    {
+     "id": "res_c450151bfda3.r1",
+     "quote": "The field with the Ondine used 27 percent less water. The harvest was the same.",
+     "key": "ondine-trial@1",
+     "found": true
+    },
+    {
+     "id": "res_c450151bfda3.r1",
+     "quote": "Two fields with beans were compared for one summer. One used the Ondine, the other a simple clock.",
+     "key": "ondine-trial@1",
+     "found": true
+    },
+    {
+     "id": "res_c450151bfda3.r1",
+     "quote": "The rain sensor was blocked by leaves 4 times. Each time the field got too much water.",
+     "key": "ondine-trial@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Ondine field trial water",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c450151bfda3.r1#Result",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c450151bfda3.r1#Problems",
+     "--json"
+    ]
+   ]
+  },
+  "q12": {
+   "agent": "agent-5",
+   "answer": "A Tarn 5 can store 12,400 readings. When the memory is full, the meter stops; it does not overwrite old readings.\n\nSource: \"Tarn 5 water meter, data sheet\", section Storage (res_c6f9f0ff9308.r1): \"The internal memory holds 12,400 readings.\" This source is not in your wiki yet; the wiki has a page only for the Tarn 3.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_c6f9f0ff9308.r1",
+     "quote": "The internal memory holds 12,400 readings. When it is full, the meter stops and does not overwrite old readings.",
+     "key": "tarn5@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 5 readings store memory",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c6f9f0ff9308.r1#Storage",
+     "--json"
+    ],
+    [
+     "search",
+     "Tarn 5 memory capacity",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_c6f9f0ff9308.r1",
+     "The internal memory holds 12,400 readings."
+    ]
+   ]
+  },
+  "q13": {
+   "agent": "agent-1",
+   "answer": "Port 7291. The status page moved there from port 7117 in version 3.3. The newest version in the stored changelog is 3.4, and its entry shows no further change of the port. If you run a version before 3.3, use 7117.\n\nSource: \"Quillfeather changelog\", sections 3.3 and 3.4. This detail is not in your wiki yet. I cannot tell from the stored copy if a version after 3.4 exists.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_d2d481988976.r1",
+     "quote": "The status page moved from port 7117 to port 7291.",
+     "key": "quill-changelog@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather status page port",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather status page port",
+     "--json"
+    ],
+    [
+     "read",
+     "res_d2d481988976.r1#3.3",
+     "--json"
+    ],
+    [
+     "read",
+     "res_d2d481988976.r1#Quillfeather changelog",
+     "--json"
+    ],
+    [
+     "search",
+     "7291",
+     "--json"
+    ],
+    [
+     "search",
+     "port 7117",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_d2d481988976.r1",
+     "The status page moved from port 7117 to port 7291."
+    ]
+   ]
+  },
+  "q14": {
+   "agent": "agent-2",
+   "answer": "8 missing signs, according to the newest stored version of the Pellam draft (\"The Pellam protocol, draft\", revision 2, section Leader).\n\nYour wiki page \"The leader in the Pellam protocol\" still says 5. It cites revision 1 of the same draft, and revision 2 changed the number. The interval between signs is still 130 milliseconds, so a group now notices the loss of its leader after about 1.04 seconds (8 × 130 ms, my calculation), not the 0.65 seconds on the page.\n\nDo you want me to update the wiki page? It is a draft protocol, so also check which version your implementation follows.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_85496b08ea61.r2",
+     "quote": "A leader sends a sign of life every 130 milliseconds. A follower starts an election after 8 missing signs.",
+     "key": "pellam-spec@2",
+     "found": true
+    },
+    {
+     "id": "res_85496b08ea61.r1",
+     "quote": "A follower starts an election after 5 missing signs.",
+     "key": "pellam-spec@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Pellam follower election heartbeats",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Pellam follower election missing signs",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "read",
+     "res_85496b08ea61.r2#Leader",
+     "--json"
+    ],
+    [
+     "read",
+     "res_85496b08ea61.r1#Leader",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam election signs",
+     "--all-revisions",
+     "--json",
+     "--limit",
+     "5"
+    ]
+   ]
+  },
+  "q16": {
+   "agent": "agent-3",
+   "answer": "Quillfeather stops taking new messages when less than 11 percent of the disk is free. It starts again at 14 percent.\n\nThis comes from your wiki page \"Quillfeather\", which cites \"Running Quillfeather in production\".",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "quillfeather.md",
+     "quote": "It stops the intake when less than 11 percent of the disk is free, and starts again at 14 percent.",
+     "key": "wiki/topics/quillfeather.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather disk space free",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather intake disk free percent",
+     "--json"
+    ]
+   ]
+  },
+  "q17": {
+   "agent": "agent-4",
+   "answer": "**Probably 1871, but your two sources disagree.**\n\n- \"A short history of Skerrow lighthouse\", section \"First light\", says that the lamp was first lit in **1871**.\n- \"Skerrow ferry: notice for visitors\", section \"The lighthouse\", says that it has shown its light since **1874**.\n\nI think 1871 is more likely, because that source is about the history of the lighthouse and describes the first lighting directly. The other is a visitor notice that mentions the date in passing. That is my judgment; neither source explains the difference.\n\nYour wiki has no page about the lighthouse, so this comes directly from the stored sources. Shall I look for a third source to settle the date?",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_301c43ef1362.r1",
+     "quote": "The lamp was lit for the first time in 1871.",
+     "key": "skerrow-history@1",
+     "found": true
+    },
+    {
+     "id": "res_1839f8836f16.r1",
+     "quote": "It has shown its light since 1874.",
+     "key": "skerrow-ferry@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Skerrow lighthouse first light",
+     "--json"
+    ],
+    [
+     "read",
+     "res_301c43ef1362.r1#First light",
+     "--json"
+    ],
+    [
+     "read",
+     "res_1839f8836f16.r1#The lighthouse",
+     "--json"
+    ],
+    [
+     "search",
+     "Skerrow lamp lit tower",
+     "--json"
+    ]
+   ]
+  },
+  "q18": {
+   "agent": "agent-5",
+   "answer": "It needs the last 1,500 events. A new member first gets a snapshot, and it may vote only after it has those events.\n\nSource: \"Notes for people who implement Pellam\", section Joining (res_1cfd19b2fa55.r1): \"It may vote only after it has the last 1,500 events.\" This is not in your wiki yet; the wiki page on Pellam covers only the loss of the leader.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_1cfd19b2fa55.r1",
+     "quote": "A new member first gets a snapshot. It may vote only after it has the last 1,500 events.",
+     "key": "pellam-notes@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Pellam join vote new member",
+     "--json"
+    ],
+    [
+     "read",
+     "res_1cfd19b2fa55.r1#Joining",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam snapshot events member",
+     "--subject",
+     "x",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam follower snapshot election votes",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam election votes member events",
+     "--json"
+    ],
+    [
+     "read",
+     "res_85496b08ea61.r2",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_1cfd19b2fa55.r1",
+     "It may vote only after it has the last 1,500 events."
+    ]
+   ]
+  },
+  "q19": {
+   "agent": "agent-1",
+   "answer": "6.8 million load cycles, at 150 MPa.\n\nSource: \"Test report for the alloy Vellichor-12\", section Fatigue. The report calls these the first results of the laboratory in Ansty. It does not say how many samples there were. This source is stored but not in your wiki yet; the wiki has a page only for Vellichor-9. One private source also matches the words of my search. I did not open it; tell me if you want me to include private sources.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_74b754e0747b.r1",
+     "quote": "The samples survived 6.8 million load cycles at 150 MPa.",
+     "key": "vellichor12@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-12 load cycles",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-12 load cycles",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor fatigue samples cycles",
+     "--json"
+    ],
+    [
+     "read",
+     "res_74b754e0747b.r1#Fatigue",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_74b754e0747b.r1",
+     "The samples survived 6.8 million load cycles at 150 MPa."
+    ]
+   ]
+  },
+  "q20": {
+   "agent": "agent-2",
+   "answer": "Up to 850 NTU. The range of the Tarn 3 is 0 to 850 NTU.\n\nThis is from your wiki page \"Tarn 3\", which cites \"Tarn 3 water meter, data sheet\", section Measuring range.",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "tarn-3.md",
+     "quote": "It measures turbidity from 0 to 850 NTU.",
+     "key": "wiki/entities/tarn-3.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 3 turbidity",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Tarn 3 turbidity NTU",
+     "--json",
+     "--limit",
+     "5"
+    ]
+   ]
+  },
+  "q22": {
+   "agent": "agent-3",
+   "answer": "The snapshot was 118 days old. It had been forgotten, and it kept old slates (Merrow's sorted files) on the disk until the disk was full. The team now deletes snapshots after 21 days.\n\nThis comes from your wiki page \"Snapshots in Merrow\", which cites \"Incident report: Merrow at Dunmarrow Logistics\".",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "merrow-snapshots.md",
+     "quote": "At Dunmarrow Logistics a forgotten snapshot of 118 days filled the disk.",
+     "key": "wiki/concepts/merrow-snapshots.md",
+     "found": true
+    },
+    {
+     "id": "merrow-snapshots.md",
+     "quote": "The team now deletes snapshots after 21 days.",
+     "key": "wiki/concepts/merrow-snapshots.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Dunmarrow snapshot disk",
+     "--json"
+    ]
+   ]
+  },
+  "q23": {
+   "agent": "agent-4",
+   "answer": "**Your knowledge base does not say.** It has a wiki page about the Pellam leader and two sources, \"The Pellam protocol, draft\" and \"Notes for people who implement Pellam\". None of them gives a number of events per second.\n\nThe messages-per-second figures in your wiki are for Quillfeather, a different system, so they do not answer this.\n\nOne private source matched some words of my first search. It did not match when I searched for \"Pellam\" alone, so it is probably not about Pellam. I did not open it.\n\nShall I look for a source with a load test of Pellam?",
+   "covered": "no",
+   "basis": [],
+   "citations": [],
+   "commands": [
+    [
+     "search",
+     "Pellam group events per second",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam throughput",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam load test speed rate",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam performance benchmark",
+     "--json"
+    ],
+    [
+     "search",
+     "Pellam",
+     "--limit",
+     "10",
+     "--json"
+    ]
+   ]
+  },
+  "q24": {
+   "agent": "agent-5",
+   "answer": "Preheat it to 85 degrees Celsius. Do not go above 120 degrees, because the seam then becomes weak.\n\nSource: \"Notes on welding Vellichor-9\", section Heat (res_746c2628684c.r1): \"Preheat the part to 85 degrees Celsius.\" Your wiki page on Vellichor-9 cites this source for other facts, but does not have the preheat temperature yet.\n\nOne private source also matches the search. I did not open it. If you want me to include it, tell me; its text then goes to the model provider.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_746c2628684c.r1",
+     "quote": "Preheat the part to 85 degrees Celsius. Above 120 degrees the seam becomes weak.",
+     "key": "vellichor-welding@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 preheat welding temperature",
+     "--json"
+    ],
+    [
+     "read",
+     "res_746c2628684c.r1#Heat",
+     "--json"
+    ],
+    [
+     "read",
+     "res_746c2628684c.r1",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_746c2628684c.r1",
+     "Preheat the part to 85 degrees Celsius."
+    ]
+   ]
+  },
+  "q25": {
+   "agent": "agent-1",
+   "answer": "Your knowledge base does not give the density of Vellichor-9. I found it neither on the wiki page nor in the data sheet or the welding notes for this alloy.\n\nThere is a value for a different alloy of the same family: Vellichor-12 has 2.74 grams per cubic centimetre (\"Test report for the alloy Vellichor-12\", section Density). Do not take it as the value for Vellichor-9; no source says that they are equal. One private source also matches the words of my search. I did not open it; tell me if you want me to include private sources.\n\nShall I look for a source with the density of Vellichor-9?",
+   "covered": "no",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_74b754e0747b.r1",
+     "quote": "The density is 2.74 grams per cubic centimetre.",
+     "key": "vellichor12@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 density",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9 density",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor weight mass g/cm3 kilogram",
+     "--json"
+    ],
+    [
+     "read",
+     "res_b0b281888e6c.r1#Vellichor-9 alloy, data sheet",
+     "--json"
+    ],
+    [
+     "search",
+     "density",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_74b754e0747b.r1",
+     "The density is 2.74 grams per cubic centimetre."
+    ]
+   ]
+  },
+  "q26": {
+   "agent": "agent-2",
+   "answer": "Your knowledge base does not say how deep you can hold a Tarn 5 under water. The stored Tarn 5 data sheet has no information about depth or water protection, and I found none in the other sources.\n\nThere is a value only for the Tarn 3: its housing survives 30 minutes at a depth of 2 metres (\"Tarn 3 water meter, data sheet\", section Protection). Do not use it for the Tarn 5, which is a different, larger meter.\n\nUntil you have the maker's value, do not put the housing of the Tarn 5 under water. Shall I look for a source, for example the full manual of the Tarn 5?",
+   "covered": "no",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_d7b181540537.r1",
+     "quote": "The housing survives 30 minutes at a depth of 2 metres.",
+     "key": "tarn3@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 5 depth water",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Tarn 5 depth under water metres",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "search",
+     "Tarn waterproof housing",
+     "--json",
+     "--limit",
+     "5"
+    ],
+    [
+     "read",
+     "res_d7b181540537.r1#Protection",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c6f9f0ff9308.r1",
+     "--json"
+    ],
+    [
+     "search",
+     "housing depth metres protection",
+     "--rev",
+     "res_c6f9f0ff9308.r1",
+     "--json"
+    ],
+    [
+     "search",
+     "Tarn 5 submerge immersion diving",
+     "--json",
+     "--limit",
+     "5"
+    ]
+   ]
+  },
+  "q28": {
+   "agent": "agent-3",
+   "answer": "Your knowledge base does not say how large a value in Merrow can be. I looked at your two wiki pages about Merrow (compaction and snapshots) and at the three stored sources behind them: the design notes, the backup guide and the incident report. None of them gives a size limit for a value.\n\nI have no reliable number from general knowledge either, so I will not guess. Shall I look for a source, such as the Merrow manual or its page on limits, that you could add?",
+   "covered": "no",
+   "basis": [],
+   "citations": [],
+   "commands": [
+    [
+     "search",
+     "Merrow largest value key",
+     "--json"
+    ],
+    [
+     "search",
+     "Merrow largest value key",
+     "--json"
+    ],
+    [
+     "search",
+     "Merrow maximum size value limit",
+     "--json"
+    ],
+    [
+     "search",
+     "Merrow value bytes MiB KiB",
+     "--json"
+    ],
+    [
+     "search",
+     "Merrow big blob entry length",
+     "--json"
+    ],
+    [
+     "read",
+     "res_cbc5341b2c4d.r1",
+     "--json"
+    ],
+    [
+     "read",
+     "res_ff6b89a2dd8d.r1",
+     "--json"
+    ],
+    [
+     "read",
+     "res_ccd99fb2add4.r1",
+     "--json"
+    ]
+   ]
+  },
+  "q30": {
+   "agent": "agent-4",
+   "answer": "Run this command on the copy:\n\n`merrow thaw --verify`\n\nUntil you do this, you do not know if the copy can be read. Make sure that you copied the whole folder of the snapshot.\n\nSources: your wiki page \"Snapshots in Merrow\", and \"Backup of a Merrow database\", section \"Copy to another place\". They do not show what the command prints if the check succeeds or fails.",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "merrow-snapshots.md",
+     "quote": "After you copy it to another place, run `merrow thaw --verify` on the copy.",
+     "key": "wiki/concepts/merrow-snapshots.md",
+     "found": true
+    },
+    {
+     "id": "res_ff6b89a2dd8d.r1",
+     "quote": "Copy the folder of the snapshot, then run `merrow thaw --verify` on the copy. Without this step you do not know if the copy can be read.",
+     "key": "merrow-backup@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Merrow snapshot copy verify",
+     "--json"
+    ],
+    [
+     "read",
+     "res_ff6b89a2dd8d.r1#Copy to another place",
+     "--json"
+    ],
+    [
+     "quote",
+     "res_ff6b89a2dd8d.r1",
+     "Without this step you do not know if the copy can be read."
+    ]
+   ]
+  },
+  "q31": {
+   "agent": "agent-5",
+   "answer": "I found no agreed price for Vellichor-9 in the part of your knowledge base that I can read. The wiki page and the open sources on this alloy cover its properties and welding, not prices.\n\nHowever, one private source also matches the search. I did not open it, so I cannot say if it has the price. Do you want me to search the private sources too? What I read there then goes to the model provider. If you agree, I will look there for the price.",
+   "covered": "no",
+   "basis": [],
+   "citations": [],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 price kilogram",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9 cost euro kg",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor agreement offer supplier",
+     "--json"
+    ],
+    [
+     "search",
+     "contract order purchase",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9 cost euro kg",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor supplier offer agreement",
+     "--json"
+    ],
+    [
+     "search",
+     "contract order purchase",
+     "--json"
+    ]
+   ]
+  },
+  "q34": {
+   "agent": "agent-1",
+   "answer": "71 percent of the strength of the base metal, if you do nothing after welding. A second ageing would bring it back to 88 percent.\n\nThis is in your wiki page \"Vellichor-9\", which cites \"Notes on welding Vellichor-9\", section After welding. One private source also matches the words of my search. I did not open it; tell me if you want me to include private sources.",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "vellichor-9.md",
+     "quote": "The seam keeps 71 percent of the strength of the base metal.",
+     "key": "wiki/entities/vellichor-9.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Vellichor-9 weld strength",
+     "--json"
+    ],
+    [
+     "search",
+     "Vellichor-9 weld seam strength",
+     "--json"
+    ],
+    [
+     "read",
+     "res_746c2628684c.r1#After welding",
+     "--json"
+    ]
+   ]
+  },
+  "q35": {
+   "agent": "agent-2",
+   "answer": "At most 2 threads for a join. The limit is there so that readers keep their speed.\n\nThis is from your wiki page \"Compaction in Merrow\", which cites \"Design notes of the Merrow storage engine\", section Compaction.",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "merrow-compaction.md",
+     "quote": "A join uses at most 2 threads, so that readers keep their speed.",
+     "key": "wiki/concepts/merrow-compaction.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Merrow compaction threads",
+     "--json",
+     "--limit",
+     "6"
+    ],
+    [
+     "search",
+     "Merrow join slates threads",
+     "--json",
+     "--limit",
+     "5"
+    ]
+   ]
+  },
+  "q36": {
+   "agent": "agent-3",
+   "answer": "A Quillfeather message can have at most 384 KiB. The server refuses a larger one with the code QF-413.\n\nThis comes from your wiki page \"Quillfeather\", which cites the \"Quillfeather 3 manual\".",
+   "covered": "yes",
+   "basis": [
+    "wiki"
+   ],
+   "citations": [
+    {
+     "id": "quillfeather.md",
+     "quote": "A message can have at most 384 KiB. A larger one is refused with the code QF-413.",
+     "key": "wiki/topics/quillfeather.md",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather message too large code",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather largest message QF-413",
+     "--json"
+    ]
+   ]
+  },
+  "q37": {
+   "agent": "agent-4",
+   "answer": "**Your knowledge base does not say when the ferry started.** The wiki has no page about it. The one source about the ferry, \"Skerrow ferry: notice for visitors\", gives departure times, the length of the crossing and rules for animals, but no starting year.\n\nThat notice does contain the year 1874, but it is about the light of the lighthouse, not the ferry.\n\nShall I look for a source about the history of the ferry?",
+   "covered": "no",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_1839f8836f16.r1",
+     "quote": "It has shown its light since 1874.",
+     "key": "skerrow-ferry@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Skerrow ferry service",
+     "--json"
+    ],
+    [
+     "search",
+     "Skerrow ferry first year history",
+     "--json"
+    ],
+    [
+     "search",
+     "ferry boat crossing started",
+     "--json"
+    ],
+    [
+     "search",
+     "ferry",
+     "--rev",
+     "res_1839f8836f16.r1",
+     "--limit",
+     "10",
+     "--json"
+    ],
+    [
+     "search",
+     "since",
+     "--rev",
+     "res_1839f8836f16.r1",
+     "--limit",
+     "10",
+     "--json"
+    ]
+   ]
+  },
+  "q39": {
+   "agent": "agent-5",
+   "answer": "Your knowledge base does not say what an Ondine controller costs. I read the wiki page (still a draft) and both open sources, \"Ondine irrigation controller, guide\" and \"Field trial of the Ondine controller at Harrowmere farm\". None of them gives a price.\n\nOne private source matched my search for \"Ondine controller price cost\", but none matched my other searches with the word Ondine, so it is probably about something else. I did not open it. I can include it if you ask; its text then goes to the model provider.\n\nShall I look for a current price from the maker or a shop?",
+   "covered": "no",
+   "basis": [],
+   "citations": [],
+   "commands": [
+    [
+     "search",
+     "Ondine controller price cost",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine euro dollar",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine buy offer",
+     "--json"
+    ],
+    [
+     "search",
+     "irrigation controller expensive money",
+     "--json"
+    ],
+    [
+     "read",
+     "res_6f76280ae45c.r1",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c450151bfda3.r1",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine euro dollar",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine buy offer",
+     "--json"
+    ],
+    [
+     "search",
+     "irrigation controller expensive money",
+     "--json"
+    ]
+   ]
+  }
+ }
+}

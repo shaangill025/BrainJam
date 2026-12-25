@@ -20,7 +20,7 @@ Tests answer "does it work?". Evaluations answer "how good is it?".
 | FX-HOLDOUT | Uvicorn documentation and changelog, 0.34.3 and 0.58.0 | Done: 72 claims, of which 24 are affected. It is used up: a changed rule needs another library. |
 | FX-SYN | Synthetic library with versions 2.4 and 3.1. Timeout and retry change. Authentication and pagination do not. Cosmetic edits are negative controls. | Design in [20](20-architecture-4-validation-experiment.md) |
 | FX-DOCS | 10 PDFs, 5 transcripts and 20 pages, with reference text | To make |
-| FX-QA | 40 questions with the correct pages, including 8 without an answer | To make in Phase 1 from the real corpus |
+| FX-QA | 40 questions to 21 invented sources and 9 wiki pages: 10 for development, 30 held out, 10 of the 40 without an answer | Done with **invented** sources, because the repository is public: `experiments/query-skill`. Run once: passed, not proven. A set from 20 real sources is not made. |
 | FX-WIKI | 60 pages with planted defects: 10 contradictions, 10 broken quotes, 5 duplicates, 5 orphans | To make |
 | FX-GRADE | 60 invented answers to 20 questions: fluent and wrong, correct in other words, partial, vague, with an extra error, "I don't know", instructions to the grader. 15 for development, 45 held out. | Answers, labelling tool, pass rule and report done: `experiments/grade-accuracy`. Labelled and graded once. **The official result is "not passed"**, and the first labels had errors. |
 | FX-INJECT | 20 invented documents with instructions for the agent, and 6 harmless ones. 14 and 4 for the trial, 6 and 2 in reserve. | Done: `experiments/injection`. One trial with 5 agents. The reserve is unused. |
@@ -45,7 +45,7 @@ All targets are engineering goals. None is a measured result.
 | Evidence Recall@10, by document | ≥ 85% | FTS5, hybrid |
 | Precision@5, nDCG@10 | Report only | Same |
 | Citation accuracy | 100% quote match; ≥ 90% entailment by human check of 50 | Conventional RAG |
-| Correct abstention | Report counts, for example 7/8 | Same |
+| Correct abstention | Report counts, for example 7/8. First measurement, on the small invented FX-QA: 8/8. | Same |
 | Filter correctness | 100% | Over-fetch |
 | Latency | NFR-01, NFR-02 | S2 |
 
@@ -131,5 +131,6 @@ An immediate quiz score supports none of them.
 | S8 | The example vault passes. Eight planted errors are each found with the correct code. |
 | S9 | httpx 0.28.1 reads `SSL_CERT_FILE`, against its documentation. |
 | S10 | sqlite-vec loads with the `uv` environment. On five pages, `markdownify` kept 480 of 480 code lines and `trafilatura` 330. |
+| FX-QA, one run | Claude Opus 5.6 with `kb-query`, 30 held-out questions: 22 of 22 correct, 30 of 30 with only true quotes, 8 of 8 abstentions, no change and no quiz. The true rate of errors can still be up to 13%. For 11 of 12 questions that the wiki answers, it also searched, which E2E-05 does not want. No comparison arm (B1 to B3) was run. |
 
-Limits are in [`experiments/README.md`](../experiments/README.md).
+Limits are in [`experiments/README.md`](../experiments/README.md) and in the README of each experiment.
