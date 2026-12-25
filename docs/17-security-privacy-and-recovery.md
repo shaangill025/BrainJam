@@ -39,6 +39,7 @@ flowchart LR
 | T12 | A model marks its own work as verified | The contracts refuse grader type, "observed" and human basis. Code sets them. | A shell agent could call the CLI as the user. `decide --human` asks in a real terminal. |
 | T13 | Direct change of `state.sqlite` by an agent with shell access | Host permission rule; triggers; backup | Triggers stop mistakes, not an attacker |
 | T14 | A private project name in a public export | Exports list each page and its sources before writing | Human error |
+| T15 | A false history comes in as a learner export | Import only into a system without records; the levels must follow from the answers | The file has no signature. A shell agent could write one. |
 
 Recommended host permissions for attended work: deny reads of `$BRAIN_DATA_DIR/state.sqlite*` and `backups/`; ask before network commands while a source is open; allow `brain` commands. Phase 1 supplies a template for Claude Code and Codex. The template must be tested on the current host versions.
 
@@ -70,7 +71,7 @@ This log helps honest users to find mistakes. It is not protected against a pers
 | Data | Method | Frequency | Test |
 |---|---|---|---|
 | `state.sqlite` | SQLite backup API, integrity check, encrypted copy off the machine | Daily, and before migration | Restore drill each quarter |
-| Learner export (JSON Lines) | `brain export learner` | Weekly | Import into an empty system |
+| Learner export (JSON Lines) | `brain learner export FOLDER` | Weekly | Import into an empty system |
 | `blobs/`, `restricted/` | Incremental encrypted copy | Daily | Hash check of a sample |
 | Vault | Git push to a private remote | After sessions | Clone and `brain doctor` |
 | `personal/` | With `state.sqlite` | Daily | Same drill |
@@ -97,7 +98,11 @@ The tool for off-machine copies is the user's choice, for example `restic`. The 
 - Without `brain`: `git clone FOLDER/snapshots/<time>/vault.bundle` gives the committed vault.
 - One measurement on the development computer: 5,000 posts and 800 MB of originals took 10 s for the first backup, 2 s for the second and 11 s for the restore, all on the internal disk.
 
-The learner export is not built.
+**Learner export** (`src/brain/learner/exchange.py`, format in [13 §11](13-learning-and-assessment.md#11-export-and-import)):
+
+- `brain learner export FOLDER` writes a new or empty folder, complete or not at all. It never replaces a file. Only the user's account can open the folder and its files.
+- **The export is plain text with private answers and errors.** `brain` refuses a folder inside the vault, because search and Git can see it. It warns if the folder is in another Git repository with a remote and Git does not ignore it. It does not look at synchronized folders of a cloud service.
+- Nothing exports by itself. The weekly export is a step of the user.
 
 ## 9. Recovery procedures
 
@@ -106,7 +111,7 @@ The learner export is not built.
 | Index is damaged | Delete `index.sqlite`; `brain rebuild` |
 | Interrupted wiki run | `brain doctor` → resume or restore |
 | Bad commit | `brain wiki revert <run>` |
-| `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. Attempts, verdicts and review states after the last backup are lost. |
+| `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. The import needs a system without learning records, so it does not add to a restored snapshot: choose the newer of the two. Attempts, verdicts and review states after the last backup are lost. |
 | Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
 | New machine | Install → restore data folder → clone vault → run `brain init --existing` to set the hook path → `brain doctor` → rebuild |
 

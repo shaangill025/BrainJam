@@ -48,7 +48,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 
-**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). The planner is built (§7). Misconceptions and the export are not. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). The planner is built (§7). The export and the import are built (§11). Misconceptions are not. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
 
 ## 4. Mastery policy `p1`
 
@@ -178,3 +178,39 @@ Automatic personalization of methods is out of scope until enough trials exist.
 | Does it again after 30 days | Retention |
 
 The application observes only its own session. Other work is `self_report` and is shown as such. The application cannot detect that a learner secretly used help. It is a tool for a person who wants honest feedback, not an anti-cheating system.
+
+## 11. Export and import
+
+**Working now** (`src/brain/learner/exchange.py`): `brain learner export FOLDER` and `brain learner import FOLDER`. The export is the exit path from this program, and a second copy beside the backup ([17 §8](17-security-privacy-and-recovery.md#8-backup)).
+
+| File | Content |
+|---|---|
+| `learner.jsonl` | The first line has the format, the counts, a checksum and the state of each named claim. Each further line is one row, exactly as it is stored. `record` names the table. |
+| `summary.md` | For a person: skills, levels with reasons, questions, answers, grades, teaching and checks. The import does not read it. |
+
+The rows are all tables that `learner` owns, and `reassessment`. The columns are in [`state.sql`](schemas/state.sql).
+
+**Import**
+
+1. It works only into a system without learning records. Two histories are never merged.
+2. The fields, types and references of the file are checked before the database is opened for writing. An unknown field, an absent field, or a record that names an absent record stops the import. The error names the line.
+3. All rows are stored in one transaction. Inside it, the database applies its own rules, and `brain` computes levels and schedules again. If a level does not follow from the answers, nothing is stored.
+4. IDs, times, answers and grade revisions stay the same.
+
+**Claims and source changes.** The wiki owns the claims, and `currency` owns the changes. The file has only their IDs, so the target system can be without them.
+
+| Case | Result |
+|---|---|
+| The vault is connected first (`brain init --existing`) | The claims come from its pages, and the links stay |
+| A claim or a change is absent | The import refuses, and says how many |
+| The same, with `--drop-missing` | The links are left out, and the result lists them. No claim is invented. The file keeps the links. |
+| A recall question about an absent claim that was replaced or retired | It becomes `obsolete`. If not, `brain` would ask it again. |
+
+A second system makes its own list of changes with other IDs, so a history with source changes usually needs `--drop-missing`. A check keeps its status, release and version without the link.
+
+**Limits**
+
+- An open check for a source change that lost its link cannot be closed by an answer, because `brain` does not know the claims of the change. Only the user can end it, with `brain learner recheck waive`.
+- `currency` can change from `no_known_change` to `not_monitored`, because the refresh dates of the sources are not learning records.
+- The checksum finds damage. It is not a signature. A person or an agent that edits the file and the checksum can bring a false history into an empty system.
+- A later change of the learner tables needs a new format number, and an import that still reads the old one.
