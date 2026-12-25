@@ -18,7 +18,7 @@ $BRAIN_VAULT_PATH/                 Git repository
   notes/                           Written by the user only
   learning/                        Study guides, curricula, exercises
   personal/                        goals.md, sessions/
-  dashboards/                      Generated: knowledge, competency, changes, review-queue
+  dashboards/                      Generated: knowledge. Planned: competency, changes, review-queue
   assets/<doc_id>/                 Images that pages use
 
 $BRAIN_DATA_DIR/                   Outside the vault
@@ -134,3 +134,39 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 - `dashboards/` is ignored by Git, because the application makes it again.
 - `personal/` is tracked only if `personal_in_git = true`. The default is false. Local backup covers it.
 - Commit messages look like `ingest: HTTPX timeouts`, with trailers `Brain-Run`, `Brain-Op`, `Brain-Actor`, `Brain-Model` and `Brain-Source`.
+
+## 10. Dashboards
+
+`brain dashboards` writes the generated pages. Today there is one: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)). `competency.md` (BL-53), `changes.md` and `review-queue.md` are not built.
+
+**The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
+
+| Part | Content | Comes from |
+|---|---|---|
+| Needs attention | What asks for work, each with the command that shows the details | All parts below |
+| Sources by state | Each source in exactly one state ([11 §5](11-ingestion-and-retrieval.md#5-triage)) | `state.sqlite` |
+| Checks for new versions | Overdue, due, not due yet, and not checked at all | Schedules |
+| Wiki pages | Pages by type and status, and the result of `brain wiki check` on the files as they are now | `wiki/`, `raw/` |
+| Tracked claims | Claims by state, decisions that wait, and which claims are not monitored and why | `state.sqlite` |
+| Open findings | Pages that could not be read, and sources with the same text | `state.sqlite` |
+| Backup | The age of the last backup. The copy itself is not checked. | `state.sqlite` |
+
+There is no total score and no percentage. A list shows 10 entries. `brain dashboards --json` has the complete lists of sources and findings.
+
+**What it changes.** Only files in `dashboards/`. It requests nothing, starts nothing and does not write to the database. Other commands bring the claims and the changes up to date when they run. This one does not, so it says where they are older than the pages or not checked, and names the command that does it.
+
+**Changes by hand.** The last line of the page has a hash of the text before it. If the page is not exactly as the program wrote it, the next run does this:
+
+1. It renames the page to `dashboards/knowledge.edited-<time>.md`. Nothing is deleted.
+2. It writes a new page, which links to the copy until the user deletes it.
+3. The command reports `DASHBOARD_EDITED`.
+
+The copy is in `dashboards/`, so it is not in Git and not in the backup. Move text that you want to keep to `notes/`. A program that changes line ends, for example a sync tool, also counts as a change by hand. If the page or its folder is a symbolic link, the command stops with `DASHBOARD_LINK` or `PATH_OUTSIDE_ROOT` and changes nothing.
+
+**Text from sources.** Titles, addresses and reasons are shown as words only. Characters that Markdown, Obsidian or a common plugin can act on, such as `[`, `<`, `#` and `` ` ``, become their wide forms (`［`, `＜`, `＃`, `｀`). They look similar and have no effect. The program tests this on the text of the page, not in Obsidian itself. A page whose file name has one of `# ^ | [ ]` is shown without a link, because Obsidian cannot link to it.
+
+**Private sources.** Their titles, addresses and texts never appear, also not with `--json`. They are counted, and a list shows "(private source)". The page also does not say which public source has the same text as a private one. If a page was refused before it was stored, nothing records that it is public, so its address is not shown. Titles of `licensed` sources appear, as they do in `raw/`. Titles of wiki pages appear: a private title that someone wrote into `wiki/` is not detected.
+
+**Speed.** With a generated vault of 10,000 sources (78 MB on disk), 200 pages and 400 tracked claims, three runs took 5.2 to 5.6 seconds on one Mac (2026-12-24). More than half is the page check, which reads each stored source and compares its hash. `brain wiki check` alone took 3.4 seconds.
+
+**A new dashboard** needs one module that collects the data and makes the lines, and one entry in `_dashboards` in `src/brain/cli.py`. `src/brain/core/dashboards.py` has the safe text, the links and the protected write.
