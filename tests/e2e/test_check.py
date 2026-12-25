@@ -222,3 +222,80 @@ def test_nfr_03_fifteen_pages_in_a_large_vault(wiki):
 
 def test_e2e_33_init_connects_an_older_vault(wiki):
     assert re.search(r"brain$", wiki.git("config", "brain.program")) and wiki.git("config", "brain.data") == str(wiki.data)
+
+
+def test_a_new_statement_without_a_source_gives_a_warning(wiki):
+    """One warning for each page with the lines, before and after `git add`. It never stops a commit, and old statements are only information."""
+    def found(*args, severity="warn"):
+        return [f for f in wiki("wiki", "check", *args)["findings"] if f["code"] == "NO_SOURCE" and f["severity"] == severity]
+
+    def lines(f):
+        return [int(n) for n in re.findall(r"\d+", f["detail"].split("at line")[1].split(". ")[0])]
+
+    good, note = page(wiki.rev), f'[^1]: [[{wiki.rev}|Docs]] — "waits five seconds for network activity and then stops."\n'
+    assert not found() and not found(severity="info")
+    body = """A wait ends after five seconds.[^1]
+
+The pool has at most ten connections.
+
+These limits come from the page:[^1]
+
+- the first limit is five seconds
+  - and this is its smaller part, also covered
+- the second limit is five seconds as well
+
+Another list:
+
+- A list item that nobody can prove
+- An item with a source of its own.[^1]
+  - its child explains the item above in more words
+
+  A second paragraph of the same item, also covered.
+
+There are three kinds of waiting that you can see:
+
+What happens if the network is slow for an hour?
+
+See also [[index]].
+
+Short text.
+
+| Kind | Time |
+|---|---|
+| connect | five whole seconds |
+
+A paragraph on two lines that starts without a source
+and has its source at the end.[^1]
+
+```
+This is code and not a statement of the page.
+```
+
+## A heading that is long enough to be a sentence
+
+- My own opinion is that five seconds are enough. [class:: judgment] ^clm-aaaaaaab
+
+""" + note
+    wiki.page.write_text(page(wiki.rev, body=body))
+    text = wiki.page.read_text().split("\n")
+    wanted = [n for n, line in enumerate(text, 1) if line.startswith(("The pool has", "- A list item that", "| Kind"))]
+    (one,) = found()
+    assert lines(one) == wanted and one["target"] == f"wiki/concepts/timeouts.md:{wanted[0]}" and "3 new or changed statements" in one["detail"]
+    log(wiki, "change | Timeouts")
+    wiki.git("add", "-A")
+    assert [lines(f) for f in found("--staged")] == [wanted]
+    assert commit(wiki).returncode == 0  # the hook lets it pass
+    # Now they are old: information only. A moved line stays old, a changed line is new, and so is a line that lost its footnote.
+    assert not found() and [lines(f) for f in found(severity="info")] == [wanted]
+    moved = body.replace("The pool has at most ten connections.\n\n", "").replace("\n[^1]: ", "\nThe pool has at most ten connections.\n\n[^1]: ")
+    wiki.page.write_text(page(wiki.rev, body=moved))
+    assert not found() and len(lines(found(severity="info")[0])) == 3
+    wiki.page.write_text(page(wiki.rev, body=moved.replace("most ten connections", "most nine connections").replace("- An item with a source of its own.[^1]", "- An item with a source of its own.")))
+    assert "4 new or changed statements" in found()[0]["detail"]  # the changed one, the item, and its two parts, which had the source of the item
+
+
+def test_many_statements_without_a_source_stay_one_warning(wiki):
+    many = "".join(f"\nStatement number {n} has no source at all.\n" for n in range(30))
+    wiki.page.write_text(page(wiki.rev).replace("\n[^1]: ", many + "\n[^1]: "))
+    (one,) = [f for f in wiki("wiki", "check")["findings"] if f["code"] == "NO_SOURCE"]
+    assert one["detail"].startswith("30 new or changed statements") and "and 18 more" in one["detail"] and len(one["detail"]) < 300

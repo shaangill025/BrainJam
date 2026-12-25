@@ -274,11 +274,11 @@ def test_e2e_07_an_answer_is_kept_only_with_sources_and_in_a_run(kept):
 
 
 def test_e2e_07_what_the_code_does_not_see(kept):
-    """Limits. A statement without a mark and without a footnote passes, and nothing asks if the user said yes. Only the skill has these rules."""
+    """Limits. A statement without a mark and without a footnote gives only a warning, and nothing asks if the user said yes. Only the skill has these rules."""
     kept("wiki", "begin", "--op", "promote")
     page = "wiki/entities/tarn-3.md"
     (kept.vault / page).write_text((kept.vault / page).read_text() + "\nThe Tarn 3 is loved by all rivers.\n")
     with (kept.vault / "wiki/log.md").open("a") as f:
         f.write("\n## [2026-12-20] promote | Tarn 3\n")
     r = kept("wiki", "commit", "-m", "promote: Tarn 3", page, "wiki/log.md")
-    assert r["status"] == "committed" and not [f for f in r["findings"] if f["severity"] != "info"]
+    assert r["status"] == "committed" and [f["code"] for f in r["findings"] if f["severity"] != "info"] == ["NO_SOURCE"]

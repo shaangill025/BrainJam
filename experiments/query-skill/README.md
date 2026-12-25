@@ -114,7 +114,7 @@ One agent (Claude Opus 5.6) answered the 10 questions on 2026-12-25. No check wa
 | `brain wiki commit` needs an open run. With `--op promote`, it makes one commit with page, index and log, and `revert` undoes it. | Code |
 | A conversation, a wiki page or invented words are not evidence | Code, if they are written as a citation |
 | A claim that is marked `sourced` or `synthesis` has its quotes | Code |
-| A statement without a citation and without a claim mark is refused | **Nobody.** The commit accepts it. |
+| A statement without a citation and without a claim mark is refused | **Nobody** at the time of the test. Since then, `brain` gives the warning `NO_SOURCE`, and the commit still accepts it. |
 | The user said yes | **Only the skill.** The code asks only before it changes a line that a person wrote. |
 
 ## Limits
