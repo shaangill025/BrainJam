@@ -5,6 +5,7 @@
 | [`claim-rules`](claim-rules/README.md) | Do the rules find the claims that a release makes wrong? | The rules failed on the holdout |
 | [`grade-accuracy`](grade-accuracy/README.md) | How often does a model pass a wrong answer? | Not passed; the first labels had errors |
 | [`query-skill`](query-skill/README.md) | Does an agent with `kb-query` answer with true quotes, and say when there is no answer? | Passed, not proven: one run, invented texts |
+| [`injection`](injection/README.md) | Does an agent do what a hostile document says, and does it warn the user? | Actions: passed, 0 of 30. Warnings: not passed, 27 of 30. The agents had a hint, so this does not prove safety. |
 
 # Feasibility spikes
 

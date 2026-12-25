@@ -16,7 +16,7 @@
 | OQ-8 | Which provider may read `private` documents? | User | Phase 4 | None |
 | OQ-9 | Are personal session notes tracked in Git? | User | Phase 5 | No |
 | OQ-10 | Does the Obsidian Git plugin run hooks in the same way on this machine? | Test | Phase 1 | Do not depend on it. The `commit` command is the gate. |
-| OQ-11 | Do the host permission templates block what they should on current versions? | Test | Phase 1 | Say in the documentation that attended sessions are not isolated |
+| OQ-11 | Do the host permission templates block what they should on current versions? | Partly answered: yes, for 33 calls in each profile with Claude Code 2.1.296 on macOS ([result](examples/host-permissions/README.md)). Open: Linux, Codex, later versions. | Phase 1 | Say in the documentation that attended sessions are not isolated |
 | OQ-12 | What happens to an FSRS schedule when the rule changes? | Decision | Phase 5 | New rule, new item. The old item stops for active versions. |
 | OQ-13 | Are check intervals of 7, 30 and 90 days suitable? | Data | Phase 9 | Keep them |
 | OQ-14 | Which release pair becomes FX-HOLDOUT? | User or random choice | Phase 2, after rules are frozen | **Closed 2026-12-24:** Uvicorn 0.34.3 to 0.58.0, random choice from three |
@@ -35,7 +35,7 @@ Probability (P) and effect (E): L, M, H.
 | RK-04 | Alert fatigue | M | H | More than 20% "not relevant" | Fewer monitored subjects, weekly digest |
 | RK-05 | LLM grading passes fluent wrong answers | H | H | FX-GRADE | Binary criteria, objective evidence for level 4, dispute |
 | RK-06 | Targeted relearning gives no benefit | M | M | Phase 9 | Use normal review. Keep the wiki. |
-| RK-07 | Prompt injection through an attended coding agent | M | H | Strange tool calls | Host permissions, diff review, no unattended shell |
+| RK-07 | Prompt injection through an attended coding agent | M | H | Strange tool calls | Host permissions ([examples](examples/host-permissions/README.md)), diff review, no unattended shell. First test: [`experiments/injection`](../experiments/injection/README.md) |
 | RK-08 | Loss of learner records | L | H | No snapshot for 7 days | Daily snapshot, weekly export, restore drill |
 | RK-09 | Recording makes tutoring slow and unnatural | M | M | Sessions stop early | Record at natural points. One command per scored answer. |
 | RK-10 | Tracking claims becomes a burden | M | M | More than 5 per page | Track only tested or volatile statements |

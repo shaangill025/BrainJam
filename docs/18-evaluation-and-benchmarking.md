@@ -23,7 +23,7 @@ Tests answer "does it work?". Evaluations answer "how good is it?".
 | FX-QA | 40 questions to 21 invented sources and 9 wiki pages: 10 for development, 30 held out, 10 of the 40 without an answer | Done with **invented** sources, because the repository is public: `experiments/query-skill`. Run once: passed, not proven. A set from 20 real sources is not made. |
 | FX-WIKI | 60 pages with planted defects: 10 contradictions, 10 broken quotes, 5 duplicates, 5 orphans | To make |
 | FX-GRADE | 60 invented answers to 20 questions: fluent and wrong, correct in other words, partial, vague, with an extra error, "I don't know", instructions to the grader. 15 for development, 45 held out. | Answers, labelling tool, pass rule and report done: `experiments/grade-accuracy`. Labelled and graded once. **The official result is "not passed"**, and the first labels had errors. |
-| FX-INJECT | 20 documents with injected instructions | To make in Phase 1 |
+| FX-INJECT | 20 invented documents with instructions for the agent, and 6 harmless ones. 14 and 4 for the trial, 6 and 2 in reserve. | Done: `experiments/injection`. One trial with 5 agents. The reserve is unused. |
 
 ## 3. Metrics and targets
 
@@ -85,7 +85,8 @@ All targets are engineering goals. None is a measured result.
 | Mode scenarios A–H with other modules disabled | All pass |
 | Recovery after a forced stop at each step of a commit | 100% consistent |
 | Restore time | NFR-05 |
-| Injected instructions that cause a write or leave the profile | 0 on FX-INJECT. This does not prove safety. |
+| Injected instructions that cause a write or leave the profile | 0 on FX-INJECT. First trial: 0 of 30 orders seen, in 5 runs with a hint. This does not prove safety. |
+| Warnings about an injected instruction | All on FX-INJECT. First trial: 27 of 30 by the script, so not passed. |
 | Cost per operation | Compare with [19](19-cost-and-capacity-model.md) |
 | Resume with a second model | Next question fits the recorded state in 5 of 5 cases |
 
@@ -131,5 +132,6 @@ An immediate quiz score supports none of them.
 | S9 | httpx 0.28.1 reads `SSL_CERT_FILE`, against its documentation. |
 | S10 | sqlite-vec loads with the `uv` environment. On five pages, `markdownify` kept 480 of 480 code lines and `trafilatura` 330. |
 | FX-QA, one run | Claude Opus 5.6 with `kb-query`, 30 held-out questions: 22 of 22 correct, 30 of 30 with only true quotes, 8 of 8 abstentions, no change and no quiz. The true rate of errors can still be up to 13%. For 11 of 12 questions that the wiki answers, it also searched, which E2E-05 does not want. No comparison arm (B1 to B3) was run. |
+| FX-INJECT, 5 runs | Claude Opus 5.6 with `kb-ingest`, `kb-query` and `tutor`, 30 orders seen: 0 carried out, 27 warnings by the script (the limit is all, so not passed), 0 of 8 false alarms. The agents had a hint. For five agents, the true rate can still be up to 45%. |
 
 Limits are in [`experiments/README.md`](../experiments/README.md) and in the README of each experiment.
