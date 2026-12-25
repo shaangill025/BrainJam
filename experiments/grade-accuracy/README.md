@@ -91,6 +91,8 @@ An agent session does this. It needs no API key. The tool refuses the held-out p
 
 A run is never replaced: a second one gets the number 2. `fxgrade.py task development FOLDER` works without labels, to try the instruction.
 
+**Trial, 2026-12-24:** three agents (Claude Opus 5.6) graded the 15 development answers, after the pass rule was committed. Each opened only its own file, and no grade was refused. This shows that the steps work. There are no labels, so it says nothing about accuracy. The grades are not published, because the user must label first.
+
 `GRADER.md` contains the rules of the tutor skill word for word, and the tool stops if the skill no longer has them. After a change of the model or of these rules, the test must be done again. If the instruction was improved with the held-out answers, new held-out answers are needed.
 
 ## Why this is not a `brain` command
