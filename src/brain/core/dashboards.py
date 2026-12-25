@@ -50,7 +50,7 @@ def write(cfg: Config, name: str, build) -> tuple[str, str | None]:
     if safe_path(cfg.vault, rel) != path:  # a link could lead to a page in wiki/, which must not be replaced
         raise BrainError("DASHBOARD_LINK", f"{rel} is a symbolic link, or its folder is one", "Remove the link. Nothing was changed.", 4)
     copy = None
-    if path.exists() and not _ours(path.read_bytes()):
+    if path.exists() and not ours(path.read_bytes()):
         copy = _free(path, name)
         os.rename(path, copy)
     text = "\n".join(build()).encode() + b"\n\n"
@@ -58,7 +58,8 @@ def write(cfg: Config, name: str, build) -> tuple[str, str | None]:
     return rel, f"{FOLDER}/{copy.name}" if copy else None
 
 
-def _ours(data: bytes) -> bool:
+def ours(data: bytes) -> bool:
+    """Is this exactly what the program wrote? Everything else can have the user's text."""
     m = MARK.fullmatch(data)
     return bool(m) and sha(m.group(1)) == m.group(2).decode()
 

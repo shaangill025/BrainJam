@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import datetime
 
 from ..acquire import schedule
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.dashboards import link, plain, table
 from ..core.doctor import backup_age
@@ -26,12 +26,13 @@ WHY = {"no_schedule": "no source has a schedule", "overdue": "the last check of 
 
 
 def sources(c) -> dict[str, dict]:
-    """Every source that counts, each in exactly one state. All numbers about sources come from here."""
+    """Every source that counts, each in exactly one state. All numbers about sources come from here.
+    A removed source has a mark and no revision that is left. After it came back, it has a new one and counts again."""
     out = {}
-    for r in c.execute("""WITH newest AS (SELECT doc_id, rev_id, md_path, max(seq) FROM revision GROUP BY doc_id),
+    for r in c.execute(f"""WITH newest AS (SELECT doc_id, rev_id, md_path, max(seq) FROM revision r WHERE NOT {forgotten.gone('r')} GROUP BY doc_id),
                             fetch AS (SELECT target_id, status, last_error, max(job_id) FROM job WHERE stage='fetch' GROUP BY target_id)
                           SELECT d.*, n.rev_id, n.md_path, f.status AS job, f.last_error FROM document d LEFT JOIN newest n USING(doc_id) LEFT JOIN fetch f ON f.target_id=d.doc_id
-                          WHERE d.merged_into IS NULL ORDER BY d.captured_at DESC, d.doc_id"""):
+                          WHERE d.merged_into IS NULL AND (n.rev_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM meta WHERE key='{forgotten.KEY}'||d.doc_id)) ORDER BY d.captured_at DESC, d.doc_id"""):
         state = ("set_aside" if r["triage"] == "skipped" else r["triage"]) if r["rev_id"] else "failed" if r["job"] == "dead" else "captured"
         out[r["doc_id"]] = {**dict(r), "state": state, "private": r["sensitivity"] == "private"}
     return out
@@ -79,12 +80,12 @@ def _unread(c) -> int:
     """New versions of sources that can matter for a claim, and that no command compared with the claims since the last change of the wiki."""
     row = c.execute("SELECT value FROM meta WHERE key=?", (candidates.KEY,)).fetchone()
     done, commit = json.loads(row[0]) if row else {}, claims.synced(c)
-    return sum((r["cited"] or r["about"]) if not r["listed"] else r["cited"] and done.get(r["rev_id"]) != commit for r in c.execute("""
+    return sum((r["cited"] or r["about"]) if not r["listed"] else r["cited"] and done.get(r["rev_id"]) != commit for r in c.execute(f"""
         WITH active AS (SELECT * FROM claim WHERE state IN ('current','under_review')),
              used AS (SELECT v.doc_id, min(v.seq) AS seq FROM active JOIN claim_evidence USING(claim_id) JOIN revision v USING(rev_id) GROUP BY v.doc_id)
         SELECT n.rev_id, EXISTS (SELECT 1 FROM change_event e WHERE e.to_rev=n.rev_id) AS listed, EXISTS (SELECT 1 FROM used u WHERE u.doc_id=n.doc_id AND u.seq<n.seq) AS cited,
                EXISTS (SELECT 1 FROM active a WHERE a.subject=d.subject) AS about
-        FROM revision n JOIN document d USING(doc_id) WHERE n.cause='source_changed' AND d.merged_into IS NULL"""))
+        FROM revision n JOIN document d USING(doc_id) WHERE n.cause='source_changed' AND d.merged_into IS NULL AND NOT {forgotten.gone('n')}"""))
 
 
 def _findings(c, docs: dict) -> dict:

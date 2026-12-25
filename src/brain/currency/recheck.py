@@ -19,7 +19,7 @@ AFTER = "WITH RECURSIVE f(id) AS (SELECT ? UNION SELECT successor_id FROM claim 
 
 def opened_by(c, claim: str, change_id: str, at: str) -> dict:
     """The effect of one `affected` verdict, inside its transaction."""
-    release, version = _release(c, change_id)
+    release, version = release_of(c, change_id)
     out = {"opened": [], "too_low": [], "questions": [], "may_be_affected": []}
     for r in c.execute(f"{BEFORE} SELECT DISTINCT s.competency_id, s.highest_level FROM f JOIN competency_claim k ON k.claim_id=f.id AND k.role='required' JOIN competency_status s USING(competency_id) ORDER BY 1", (claim,)).fetchall():
         key = r["competency_id"]
@@ -46,7 +46,7 @@ def opened_by(c, claim: str, change_id: str, at: str) -> dict:
     return out
 
 
-def _release(c, change_id: str) -> tuple[str, str | None]:
+def release_of(c, change_id: str) -> tuple[str, str | None]:
     """(what groups the changes of one release, the first version with the new rule). The user, the source or the heading of a changelog names the version."""
     r = c.execute("""SELECT e.*, d.subject, d.kind, d.title, d.canonical_url, n.subject_version AS new, o.subject_version AS old FROM change_event e JOIN document d USING(doc_id)
                      JOIN revision n ON n.rev_id=e.to_rev LEFT JOIN revision o ON o.rev_id=e.from_rev WHERE change_id=?""", (change_id,)).fetchone()
@@ -92,7 +92,7 @@ def _claims(c, r) -> list:
     """The claims that this check is about: the user called them affected by this release, and the skill requires them."""
     out = {}
     for x in c.execute("SELECT i.*, e.from_rev, e.to_rev, e.section, d.sensitivity FROM claim_impact i JOIN change_event e USING(change_id) JOIN document d USING(doc_id) WHERE i.basis='human' AND i.verdict='affected' AND i.decided_at BETWEEN ? AND ? ORDER BY i.decided_at", (r["created_at"], r["decided_at"] or "9999")).fetchall():
-        if _release(c, x["change_id"])[0] == r["release_key"] and c.execute(f"{BEFORE} SELECT 1 FROM f JOIN competency_claim k ON k.claim_id=f.id WHERE k.role='required' AND k.competency_id=?", (x["claim_id"], r["competency_id"])).fetchone():
+        if release_of(c, x["change_id"])[0] == r["release_key"] and c.execute(f"{BEFORE} SELECT 1 FROM f JOIN competency_claim k ON k.claim_id=f.id WHERE k.role='required' AND k.competency_id=?", (x["claim_id"], r["competency_id"])).fetchone():
             out[x["claim_id"]] = x
     return list(out.values())
 

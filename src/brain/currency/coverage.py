@@ -1,6 +1,6 @@
 """Which sources are checked on a schedule, and which tracked claims rest on one of them."""
 from ..acquire import schedule
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from . import changes
 
@@ -22,7 +22,7 @@ def report(cfg: Config, sources: list[str] = (), *, due: bool = False, private: 
     c = db.open_state(cfg.state)
     try:
         named = {changes.find(c, s) for s in sources}
-        docs = {d["doc_id"]: d for d in c.execute("SELECT * FROM document d WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id)")}
+        docs = {d["doc_id"]: d for d in c.execute(f"SELECT * FROM document d WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id AND NOT {forgotten.gone('r')})")}
         rests = tracked(c)
         rows, next_due = [], []
         for d in docs.values():
