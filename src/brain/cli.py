@@ -45,8 +45,17 @@ def _parser() -> Parser:
     s = sub.add_parser("refresh", parents=[common], help="fetch stored web pages again and show what changed; default: the pages that the wiki cites")
     s.add_argument("source", nargs="*", help="only these: document ID, revision ID or web address")
     s.add_argument("--all", action="store_true", help="every stored web page, also pages that the wiki does not cite")
+    s.add_argument("--due", action="store_true", help="only the pages that are due by their schedule, the longest overdue first")
     s.add_argument("--max-minutes", type=float, default=30)
     s.add_argument("--private", action="store_true", help="also show section names of private texts")
+    schedule = sub.add_parser("schedule", help="how often a stored web page is checked; brain never starts a check itself").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = schedule.add_parser("list", parents=[common], help="show what is due or overdue, when the next check is due, and which claims are not monitored")
+    s.add_argument("source", nargs="*", help="only these, also without a schedule: document ID, revision ID or web address")
+    s.add_argument("--due", action="store_true", help="only what is due or overdue")
+    s.add_argument("--private", action="store_true", help="also show titles and addresses of private sources")
+    s = schedule.add_parser("set", parents=[common], help="choose how often these sources are checked")
+    s.add_argument("policy", choices=["never", "on_demand", "weekly", "monthly"])
+    s.add_argument("source", nargs="+", help="document ID, revision ID or web address")
     change = sub.add_parser("change", help="changes between the revisions of a source").add_subparsers(dest="action", required=True, parser_class=Parser)
     s = change.add_parser("list", parents=[common], help="list the changed sections, newest first")
     s.add_argument("--source", help="document ID, revision ID or web address")
@@ -208,10 +217,13 @@ def _run(a) -> tuple[dict, int]:
         return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
     if a.command == "refresh":
         from .acquire.refresh import refresh
-        if a.source and a.all:
-            raise BrainError("USAGE", "Use --all or name the sources, not both")
+        if bool(a.source) + a.all + a.due > 1:
+            raise BrainError("USAGE", "Use only one: --all, --due, or the names of sources")
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
-        return refresh(load(), a.source, everything=a.all, max_minutes=a.max_minutes, private=a.private, progress=show)
+        return refresh(load(), a.source, everything=a.all, due=a.due, max_minutes=a.max_minutes, private=a.private, progress=show)
+    if a.command == "schedule":
+        from .currency import coverage
+        return coverage.set_policy(load(), a.policy, a.source) if a.action == "set" else coverage.report(load(), a.source, due=a.due, private=a.private), 0
     if a.command == "change":
         from .currency import candidates, changes, comparison
         if a.action == "decide":
@@ -450,12 +462,29 @@ def _changes_text(changes: list[dict]) -> list[str]:
 def _refresh_text(r: dict) -> str:
     out = _changes_text(r["changed"]) + [f"NOT CHECKED: {x['url']} — {x['status']}: {x['reason']}" for x in r["not_checked"]]
     out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
-    names = {"checked_recently": "checked in the last hours", "not_from_the_web": "not fetched from the web", "not_cited": "not cited in the wiki (add --all)"}
+    names = {"checked_recently": "checked in the last hours", "not_from_the_web": "not fetched from the web", "not_cited": "not cited in the wiki (add --all)",
+             "not_due": "not due yet", "no_schedule": "without a schedule"}
     if any(r["skipped"].values()):
         out.append("Skipped: " + ", ".join(f"{n} {names[k]}" for k, n in r["skipped"].items() if n))
     if r["changed"]:
         out.append("See the text with: brain change show <new revision>")
     return "\n".join(out)
+
+
+def _schedule_text(r: dict) -> str:
+    names, out = {"overdue": "OVERDUE", "due": "due", "waiting": "next check", "no_schedule": "no schedule"}, []
+    for x in r["sources"]:
+        when = f" since {x['due_at'][:10]}" if x["status"] in ("due", "overdue") and x["due_at"] else f" {x['due_at'][:10]}" if x["due_at"] else ""
+        out.append(f"{names[x['status']]}{when}: {x['title'] or '(private)'} — {x['policy']}, last checked {(x['last_checked_at'] or 'never')[:10]}, {len(x['claims'])} claims, {x['doc_id']}")
+    waiting = sum(x["status"] in ("due", "overdue") for x in r["sources"])
+    out = out or ["No such source. Choose one with: brain schedule set weekly <source>"]
+    if waiting:
+        out.append(f"{waiting} to check now. Start it with: brain refresh --due")
+    if r["next_due_at"]:
+        out.append(f"After that: {r['next_due_at'][:10]}")
+    k, why = r["claims"], {"no_schedule": "no source has a schedule", "overdue": "the check of its source is too old", "no_web_source": "no source that brain can fetch"}
+    out.append(f"{k['monitored']} of {k['tracked']} tracked claims are monitored")
+    return "\n".join(out + [f"   NOT MONITORED {x['claim_id']}: {why[x['why']]}{' (' + ', '.join(x['sources']) + ')' if x['sources'] else ''}" for x in k["not_monitored"]])
 
 
 def _change_text(r: dict) -> str:
@@ -485,6 +514,8 @@ def _text(result: dict) -> str:
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
+    if result.get("contract") == "ScheduleList/1":
+        return _schedule_text(result)
     if result.get("contract") == "ChangeList/1":
         return _change_text(result)
     if result.get("contract") == "ClaimList/1":
