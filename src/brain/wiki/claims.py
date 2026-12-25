@@ -156,7 +156,7 @@ def report(cfg: Config, *, state: str | None = None, source: str | None = None, 
             f = here.get(r["claim_id"])
             # a lost quote is a candidate; this finds the cases that the rules could not compare
             changed = [e for e in evidence if e.get("in_newest", True) is None or e.get("in_newest") is False and not candidates.judged(c, r["claim_id"], *_place(e["rev_id"]))]
-            one = {"claim_id": r["claim_id"], "state": r["state"], "class": r["class"], "text": f["text"] if f else _last_text(cfg, r["claim_id"]), "page": f["page"] if f else None, "line": f["line"] if f else None,
+            one = {"claim_id": r["claim_id"], "state": r["state"], "class": r["class"], "text": f["text"] if f else last_text(cfg, r["claim_id"]), "page": f["page"] if f else None, "line": f["line"] if f else None,
                    "subject": r["subject"], "applies": r["applies"], "successor_id": r["successor_id"], "evidence": evidence, "missing": active and not f, "candidates": waiting.get(r["claim_id"], []),
                    "recheck": active and (r["state"] == "under_review" or bool(changed) or r["claim_id"] in waiting)}
             if only:
@@ -226,7 +226,7 @@ def _still_there(cfg: Config, rev: str, quote: str, texts: dict) -> bool | None:
     return None if texts[rev] is None else texts[rev].find(quote) is not None
 
 
-def _last_text(cfg: Config, key: str) -> str | None:
+def last_text(cfg: Config, key: str) -> str | None:
     """The line as it was before it was removed."""
     from .check import claim_text
     last = git(cfg.vault, "log", "-1", "--format=%H", f"-S^{key}", "--", "wiki", check=False)

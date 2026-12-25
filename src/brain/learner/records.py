@@ -60,10 +60,11 @@ def retire(cfg: Config, key: str) -> str:
         return key
 
 
-def _link_claims(c, into: str, key: str, claims: dict[str, str | None]) -> None:
+def _link_claims(c, into: str, key: str, claims: dict[str, str | None], also: set[str] = frozenset()) -> None:
+    """`also`: claims that the skill requires. A question can be about one that the wiki no longer makes, for example a removed argument."""
     for claim, role in claims.items():
         row = c.execute("SELECT state FROM claim WHERE claim_id=?", (claim,)).fetchone()
-        if not row or row[0] in ("superseded", "retired"):
+        if not row or row[0] in ("superseded", "retired") and claim not in also:
             raise BrainError("CLAIM_UNKNOWN", f"{claim[:40]} is not a claim that the wiki makes now", "List them with: brain claim list")
         values = (key, claim) if role is None else (key, claim, role)
         c.execute(f"INSERT INTO {into} VALUES({','.join('?' * len(values))})", values)
@@ -94,7 +95,8 @@ def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
         item = new_id("item")
         c.execute("INSERT INTO item(item_id,competency_id,form,prompt,rubric,validator,applies,created_at) VALUES(?,?,?,?,?,?,?,?)",
                   (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
-        _link_claims(c, "item_claim(item_id,claim_id)", item, dict.fromkeys(claims))
+        needed = {r[0] for r in c.execute("SELECT claim_id FROM competency_claim WHERE competency_id=? AND role='required'", (x["competency_id"],))}
+        _link_claims(c, "item_claim(item_id,claim_id)", item, dict.fromkeys(claims), needed)
         return _ask(c, item, session) if session else item
 
 
@@ -249,7 +251,7 @@ def measure(c, competency: str) -> policy.Level:
     answers = [dict(r) for r in c.execute("""SELECT a.*, i.form, s.mode FROM attempt_effective a JOIN item i USING(item_id) LEFT JOIN session s USING(session_id)
                                              WHERE i.competency_id=? AND a.final_outcome<>'void' AND i.validity<>'invalid' ORDER BY a.at, a.attempt_id""", (competency,))]
     taught = [tuple(r) for r in c.execute("SELECT at, session_id FROM intervention WHERE competency_id=?", (competency,))]
-    changes = [r[0] for r in c.execute("SELECT created_at FROM reassessment WHERE competency_id=? AND reason='external_change'", (competency,))]
+    changes = [tuple(r) for r in c.execute("SELECT created_at, decided_at, status FROM reassessment WHERE competency_id=? AND reason='external_change'", (competency,))]
     return policy.assess(answers, taught, changes)
 
 

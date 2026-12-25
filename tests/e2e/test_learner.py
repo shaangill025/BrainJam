@@ -61,9 +61,12 @@ class Learner:
         return self.answer(item, session, SAID, criteria=[{"id": "a", "met": met, **({"learner_quote": SAID} if met else {})}], **more)
 
     def grade(self, attempt, *typed, at=0):
+        return self.person("grade", attempt, typed=typed, at=at)
+
+    def person(self, *args, typed=(), at=0):
         """A person at a terminal."""
         main, side = pty.openpty()
-        p = subprocess.Popen([Path(sys.executable).parent / "brain", "learner", "grade", attempt], stdin=side, stdout=side, stderr=side, env={**self.b.env, **self.env(at)}, start_new_session=True)
+        p = subprocess.Popen([Path(sys.executable).parent / "brain", "learner", *args], stdin=side, stdout=side, stderr=side, env={**self.b.env, **self.env(at)}, start_new_session=True)
         os.close(side)
         os.write(main, "".join(f"{t}\n" for t in typed).encode() + b"\x04")  # then the end of the input, so a further question cannot wait
         limit = threading.Timer(20, p.kill)

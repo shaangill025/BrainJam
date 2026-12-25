@@ -39,7 +39,7 @@ Skills follow the open Agent Skills format: a `SKILL.md` with `name` and `descri
 | `kb-lint` | "Check the wiki" | Karpathy lint |
 | `tutor` | "Teach me", "quiz me", "drill me" | Socratic Research; quiz rules from Tutor Skills |
 | `study-material` | Study guide, certification plan, onboarding vault | Tutor Skills |
-| `relearn` | Open reassessments | New |
+| `relearn` | Open reassessments | A part of `tutor` since 2026-12-24 |
 
 The `kb-` prefix prevents a collision with built-in skill names in host agents. The two existing personal skills stay installed and unchanged until Phases 3 and 5 replace them.
 
@@ -68,7 +68,8 @@ brain learner session start --mode MODE | session resume [SESSION] | session end
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
 brain learner context | plan --minutes N | export | import  (not built)
 brain change list [--source S] [--all] | show REV
-brain change decide CLAIM VERDICT --reason TEXT
+brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
+brain learner recheck list [SKILL] | recheck waive RECHECK --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add | scan | list
