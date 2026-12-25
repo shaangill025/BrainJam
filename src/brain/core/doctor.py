@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from datetime import UTC, datetime, timedelta
 
-from . import db
+from . import db, forgotten
 from .config import Config, resolve
 from .errors import BrainError
 from .git import git
@@ -86,10 +86,16 @@ def _state(cfg: Config, add, findings, done, repair) -> None:
         for extra in CHECKS:
             done += extra(cfg, c, add, repair)
         _backup_age(c, add)
-        for r in c.execute("SELECT rev_id, md_path, blob_sha256, sensitivity FROM revision JOIN document USING(doc_id)"):
+        elsewhere = None
+        for r in c.execute(f"SELECT rev_id, r.doc_id, md_path, blob_sha256, sensitivity FROM revision r JOIN document USING(doc_id) WHERE NOT {forgotten.gone('r')}").fetchall():
             if r["sensitivity"] != "public" and not (cfg.data / "restricted" / f"{r['rev_id']}.md").exists():
                 add("warn", "TEXT_NOT_HERE", "The private text is not present. Restore restricted/ from backup, or ingest the source again.", r["rev_id"])
             if not (cfg.vault / r["md_path"]).exists():
+                if elsewhere is None:  # this database can be from a backup that is older than the vault
+                    elsewhere = set(git(cfg.vault, "log", "--format=%(trailers:key=Brain-Forgets,valueonly)", check=False).split())
+                if r["doc_id"] in elsewhere:
+                    add("error", "FORGOTTEN_IN_GIT", f"The history of the vault says that the user removed this source, but this database still has it. Ask the user to run: brain forget {r['doc_id']}", r["rev_id"])
+                    continue
                 add("error", "RAW_MISSING", "The file is recorded but not present. Restore it from Git.", r["md_path"])
             if not (cfg.data / "blobs" / r["blob_sha256"][:2] / r["blob_sha256"]).exists():
                 add("warn", "BLOB_MISSING", "The original bytes are not present. Restore blobs/ from backup.", r["rev_id"])

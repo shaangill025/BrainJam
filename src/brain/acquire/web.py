@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlsplit
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from .address import code_language, rule
 from .convert import convert_html, convert_pdf
@@ -26,6 +26,8 @@ def ingest_url(cfg: Config, url: str, **options) -> tuple[dict, int]:
 def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None) -> dict:
     """Raises Refused if there is no page to store. `known` is the stored document that is fetched again."""
     asked = canonical_url(url)
+    if not known:
+        _refuse_forgotten(cfg, [canonical_url(url, rules=False), asked])
     if reason := video(asked):  # before the request
         raise Refused("failed", reason)
     # A stored document is asked for by its name, so a paper gives its newest version. Before the rules, brain stored the web page around a
@@ -49,6 +51,15 @@ def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, auth
     where = known["url"] if known and final == asked else final
     return {"url": where, **store(cfg, page.data, found["body"], meta, sensitivity=sensitivity, steps=(asked, *steps), etag=None if fixed else page.etag,
                                   last_modified=None if fixed else page.last_modified, triage=triage, contents=found.get("outline"), asked=url, doc_id=known["doc_id"] if known else None)}
+
+
+def _refuse_forgotten(cfg: Config, names: list[str]) -> None:
+    """Before the request: a site must not see that somebody asks again."""
+    c = db.open_state(cfg.state)
+    try:
+        forgotten.refuse(c, find_document(c, names))
+    finally:
+        c.close()
 
 
 def _owner(cfg: Config, url: str) -> str | None:

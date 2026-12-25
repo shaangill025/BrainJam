@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import now
@@ -56,8 +56,8 @@ def refresh(cfg: Config, sources: list[str] = (), *, everything: bool = False, d
 
 def _choose(cfg: Config, c, sources: list[str], everything: bool, due: bool) -> tuple[list[dict], dict]:
     """Named sources, or the ones that are due, or all, or by default the ones that the wiki cites. Pages that were checked a short time ago wait."""
-    rows = {r["doc_id"]: dict(r) for r in c.execute("""SELECT doc_id, canonical_url, canonical_url AS url, refresh_policy, origin, kind, title, sensitivity, subject, triage, etag, last_modified, last_checked_at FROM document d
-                                                       WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id) ORDER BY last_checked_at, doc_id""")}
+    rows = {r["doc_id"]: dict(r) for r in c.execute(f"""SELECT doc_id, canonical_url, canonical_url AS url, refresh_policy, origin, kind, title, sensitivity, subject, triage, etag, last_modified, last_checked_at FROM document d
+                                                       WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id AND NOT {forgotten.gone('r')}) ORDER BY last_checked_at, doc_id""")}
     if sources:
         names = list(dict.fromkeys(changes.find(c, s) for s in sources))
         for name in names:
