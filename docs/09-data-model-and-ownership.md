@@ -57,7 +57,7 @@ Readers are all modules unless the row says otherwise.
 |---|---|---|---|---|---|
 | Original bytes | `blobs/` | acquire | – | Required | Not possible if the site is gone |
 | Normalized evidence | `raw/` files. `private` and `licensed` bodies: `restricted/` in the data folder, with a stub in `raw/`. | acquire | Chunks | Vault push or file backup | Extract again from blobs, as a new revision |
-| Document and revision identity | SQLite | acquire, through `core` | Frontmatter of `raw/` | Required | Yes, from `raw/` frontmatter. Aliases, links and refresh dates are lost. |
+| Document and revision identity | SQLite | acquire, through `core` | Frontmatter of `raw/` | Required | Yes, from `raw/` frontmatter. Aliases, links, refresh dates and refresh schedules are lost. |
 | Synthesis, explanations, links | `wiki/` Markdown | Agent in a run, user | Index | Git remote | No |
 | Human notes | `notes/`, and human lines in `wiki/` | User only | Index | Git remote | No |
 | Claim text and version range | Markdown | Agent in a run, user | `claim.text_sha256`, `claim.applies` | Git | Registry rebuilt from Markdown |
