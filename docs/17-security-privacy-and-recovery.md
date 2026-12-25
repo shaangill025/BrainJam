@@ -115,7 +115,25 @@ The tool for off-machine copies is the user's choice, for example `restic`. The 
 | Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
 | New machine | Install → restore data folder → clone vault → run `brain init --existing` to set the hook path → `brain doctor` → rebuild |
 
-**`brain forget`** also lists quotes from the document in `claim_evidence`, in page footnotes and in Git history. It removes the first after confirmation. The user edits the pages in a normal run.
+| Interrupted `brain forget` | `brain doctor --repair` |
+| `brain forget`, then a restore of an older backup with the present vault | `brain doctor` reports `FORGOTTEN_IN_GIT` → the user runs `brain forget` again |
+
+**Remove a source for ever.** `brain forget <source>` lists the quotes in `claim_evidence`, in page footnotes and in Git history. After the confirmation it removes the first. [09 §6](09-data-model-and-ownership.md#6-delete-rules) shows what happens to each file and table.
+
+What the user must do after it, in this order. The command prints each step with its command:
+
+1. Edit the pages that still quote the source, in a normal wiki run. Then run `brain rebuild`, because the search index can still have words of the old pages.
+2. Rewrite the Git history with `git filter-branch`, and delete the old commits. All commit numbers change. The command also takes each line that names the source out of all pages in the history.
+3. Run `brain doctor --repair`.
+4. Replace the history on each remote, and delete other clones. A host can keep old commits for some time.
+5. Make a new backup in a new folder and delete the old backup folder as a whole. Snapshots share their files, so one deleted snapshot is not sufficient.
+
+Limits:
+
+- It is not a secure deletion from the disk. A file system or a disk can keep old blocks. Time Machine and other copies are not known to `brain`.
+- The confirmation needs a terminal. This stops an agent that uses the command in the normal way, a pipe and a flag. It does not stop a shell agent that imitates a terminal (T12).
+- A full restore of a backup from before the removal brings the source back, without a tombstone.
+- The history steps do not find a quote that a page has without the ID of the source, and they do not change words in commit messages of wiki runs.
 
 ## 10. Failure behaviour
 

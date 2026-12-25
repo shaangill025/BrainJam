@@ -53,6 +53,17 @@ def activate(vault: Path, data: Path) -> None:
     git(vault, "config", "brain.data", str(data.absolute()))
 
 
+def remove_as_brain(vault: Path, paths: list[str], subject: str, run_id: str, trailer: str) -> str | None:
+    """Take these paths out of the last commit with a new one. A path that is not there any more is left out, so a second run continues the first."""
+    git(vault, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", *paths)
+    known = [p for p in git(vault, "--literal-pathspecs", "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", *paths).split("\0") if p]
+    if not known:
+        return None
+    message = f"{subject}\n\nBrain-Run: {run_id}\nBrain-Op: acquire\nBrain-Actor: brain\n{trailer}"
+    git(vault, "--literal-pathspecs", *IDENTITY, "commit", "--no-verify", "--quiet", "-m", message, "--", *known)
+    return git(vault, "rev-parse", "HEAD")
+
+
 def commit_as_brain(vault: Path, paths: list[str], subject: str, run_id: str, op: str) -> str | None:
     """Commit only these paths, with run trailers. Other staged or changed files stay as they are."""
     git(vault, "add", "--", *paths)

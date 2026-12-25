@@ -186,6 +186,10 @@ def _parser() -> Parser:
     s.add_argument("--from", dest="start", type=int, default=0, help="continue at this character")
     s.add_argument("--max-chars", type=int, default=20000)
     s.add_argument("--private", action="store_true", help="permit a private text")
+    s = sub.add_parser("forget", parents=[common], help="remove a source for ever; without a confirmation in a terminal it only shows what it would do")
+    s.add_argument("source", help="document ID, revision ID or web address")
+    s.add_argument("--allow", action="store_true", help="only after the user decided it: a removed source may be stored again")
+    s.add_argument("--private", action="store_true", help="also show the title, address and quotes of a private source")
     sub.add_parser("rebuild", parents=[common], help="make the search index again; never necessary in normal use")
     s = sub.add_parser("backup", parents=[common], help="copy the vault and the data folder; each new copy adds only what changed")
     s.add_argument("folder", nargs="?", help="a folder on another disk; default: folder in [backup] of brain.toml, or the data folder")
@@ -204,9 +208,10 @@ def _parser() -> Parser:
 
 def _run(a) -> tuple[dict, int]:
     if a.command in ("doctor", "restore"):
+        from .currency import forget
         from .learner import report
         from .wiki import claims, run
-        doctor.CHECKS[:] = [run.diagnose, claims.diagnose, report.diagnose]
+        doctor.CHECKS[:] = [run.diagnose, forget.diagnose, claims.diagnose, report.diagnose]
     if a.command == "init":
         from .wiki.setup import init
         return init(resolve(a.vault, a.data_dir), a.existing), 0
@@ -253,6 +258,9 @@ def _run(a) -> tuple[dict, int]:
     if a.command == "read":
         from .retrieve.search import read
         return read(load(), a.name, start=a.start, limit=a.max_chars, private=a.private), 0
+    if a.command == "forget":
+        from .currency import forget
+        return forget.allow(load(), a.source) if a.allow else forget.forget(load(), a.source, private=a.private, ask=not a.json), 0
     if a.command == "backup":
         from .core import backup
         folder = Path(a.folder) if a.folder else None
@@ -586,6 +594,9 @@ def _text(result: dict) -> str:
         return _claims_text(result)
     if result.get("contract") == "SearchResult/1":
         return _search_text(result)
+    if result.get("contract") == "ForgetResult/1":
+        from .currency.forget import text
+        return text(result)
     if result.get("contract") == "ReadResult/1":
         more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"

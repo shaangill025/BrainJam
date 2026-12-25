@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.git import commit_as_brain
@@ -24,7 +24,7 @@ def find_document(c, urls: list[str]) -> str | None:
     """The document that owns one of these addresses. The last address is the most important."""
     for url in reversed(urls):
         row = c.execute("""SELECT COALESCE(d.merged_into, d.doc_id) FROM document d WHERE canonical_url=?1
-                           UNION ALL SELECT doc_id FROM document_alias WHERE alias=?1 LIMIT 1""", (url,)).fetchone()
+                           UNION ALL SELECT doc_id FROM document_alias WHERE alias IN (?1, ?2) LIMIT 1""", (url, forgotten.alias(url))).fetchone()
         same = same_source(c, url)
         if row and (not same or c.execute("SELECT kind FROM document WHERE doc_id=?", row[:1]).fetchone()[0]):
             return row[0]
@@ -74,6 +74,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
     names = [*dict.fromkeys([*steps, address])] if address else []
     asked = [canonical_url(asked, rules=False)] if asked and address and rule(address) and canonical_url(asked) == address else []
     doc_id = doc_id or find_document(c, names + asked) or (doc_id_for(address) if address else f"file_{blob[:12]}")
+    forgotten.refuse(c, doc_id)
     meta = {"author": None, "published_at": None, "subject": None, "subject_version": None, **meta, "doc_id": doc_id, "observed_at": now(),
             "body_sha256": sha(body), "blob_sha256": blob, "sensitivity": sensitivity}
     if scan:
@@ -84,6 +85,8 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
             register_revision(c, m, path)
     last = c.execute("""SELECT r.*, d.sensitivity, d.kind, d.canonical_url FROM revision r JOIN document d USING(doc_id)
                         WHERE doc_id=? ORDER BY seq DESC LIMIT 1""", (doc_id,)).fetchone()
+    seq, through = last["seq"] if last else 0, (forgotten.mark(c, doc_id) or {"through": 0})["through"]
+    last = last if seq > through else None  # a removed text is not compared with anything, and its number is not used again
     if last and last["sensitivity"] != sensitivity:
         raise BrainError("SENSITIVITY_DIFFERS", f"{doc_id} is stored as {last['sensitivity']}", f"Use --sensitivity {last['sensitivity']}", 4)
     number, before = paper_version(address, version), paper_version(address, last and (last["subject_version"] or _version_in(last["canonical_url"])))
@@ -91,7 +94,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
     same = last if last and (last["body_sha256"], last["extractor"]) == (meta["body_sha256"], meta["extractor"]) and (
         version in (None, last["subject_version"]) or number and not last["subject_version"] and before in (None, number)) else None
     if number and not same:  # a version of a paper does not change, so an earlier revision can already have it
-        same = c.execute("SELECT * FROM revision WHERE doc_id=? AND subject_version=? AND body_sha256=? AND extractor=? ORDER BY seq DESC", (doc_id, version, meta["body_sha256"], meta["extractor"])).fetchone()
+        same = c.execute("SELECT * FROM revision WHERE doc_id=? AND subject_version=? AND body_sha256=? AND extractor=? AND seq>? ORDER BY seq DESC", (doc_id, version, meta["body_sha256"], meta["extractor"], through)).fetchone()
     paths = []
     if same:
         rev_id, path, version = same["rev_id"], same["md_path"], same["subject_version"]
@@ -103,7 +106,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         cause = ("first_capture" if not last or older else "reextracted" if other_format or last["blob_sha256"] == blob and last["extractor"] != meta["extractor"] else "source_changed")
         # The newer text first: after a stop between the two files, the last one is still the newer text
         after = [_newest_again(cfg, last, meta["observed_at"])] if older else []
-        revisions = [_write_revision(cfg, {**meta, "seq": last["seq"] + 1 if last else 1, "cause": cause}, body, data), *after]
+        revisions = [_write_revision(cfg, {**meta, "seq": seq + 1, "cause": cause}, body, data), *after]
         for m, p in revisions:
             register_revision(c, m, p)
             paths.append(p)
@@ -162,7 +165,8 @@ def _same_text(c, doc_id: str) -> list[dict]:
     me = c.execute("SELECT d.kind, r.body_sha256 AS body FROM document d JOIN revision r USING(doc_id) WHERE doc_id=? ORDER BY seq DESC LIMIT 1", (doc_id,)).fetchone()
     if me["kind"] == "post":
         return []
-    group = c.execute("""SELECT d.doc_id, d.canonical_url AS url, d.sensitivity FROM revision r JOIN document d USING(doc_id) WHERE r.body_sha256=? AND d.merged_into IS NULL AND d.kind<>'post'
+    group = c.execute(f"""SELECT d.doc_id, d.canonical_url AS url, d.sensitivity FROM revision r JOIN document d USING(doc_id) WHERE r.body_sha256=? AND d.merged_into IS NULL AND d.kind<>'post'
+                         AND NOT {forgotten.gone('r')}
                          AND r.seq=(SELECT max(seq) FROM revision x WHERE x.doc_id=d.doc_id) ORDER BY d.captured_at, d.rowid""", (me["body"],)).fetchall()
     first, ids = group[0]["doc_id"], {r["doc_id"] for r in group}
     for f in c.execute("SELECT finding_id, target, detail FROM finding WHERE rule='possible_duplicate' AND status='open' AND (target=? OR detail=?)", (doc_id, SAME + doc_id)).fetchall():

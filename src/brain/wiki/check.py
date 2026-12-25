@@ -5,6 +5,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+from ..core import forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.git import git, git_bytes
@@ -111,6 +112,7 @@ class _Check:
                 self.names.setdefault(key.lower(), n)
         self.pages = [n for n in files.names if re.fullmatch(r"wiki/(?!index/|log/)[^/]+/.+\.md", n)]
         self.raw = {Path(n).stem: n for n in files.names if re.fullmatch(r"raw/[a-z]+/.+\.md", n)}
+        self.removed = forgotten.from_file(cfg.state)
         self.newest = {}
         for rev in self.raw:
             doc, _, seq = rev.rpartition(".r")
@@ -216,6 +218,8 @@ class _Check:
             if not link:  # a link to a heading in this page
                 continue
             target = self.names.get(link)
+            if self._forgotten(name, line, m.group(1).strip()):
+                continue
             if not target:
                 self.add("error", "LINK_BROKEN", name, f"No file for [[{m.group(1).strip()[:80]}]]", line, link=link.split("/")[-1])
             elif target.startswith("personal/"):
@@ -238,6 +242,12 @@ class _Check:
             else:
                 key = None
         return notes
+
+    def _forgotten(self, name: str, line: int, rev: str) -> bool:
+        at = forgotten.when(self.removed, rev.removesuffix(".md").split("/")[-1])
+        if at:
+            self.add("error", "SOURCE_FORGOTTEN", name, f"The user removed {rev[:80]} on {at}, but this page still refers to it. Remove its quote here, and give the statement another source or remove it.", line)
+        return bool(at)
 
     def _source(self, rev: str) -> Source | None:
         """The text of a revision, only if it equals its recorded hash."""
@@ -266,6 +276,8 @@ class _Check:
             self.add("error", "CITATION_FORM", name, 'Write: [[<revision>|Title]] — "exact words"', line)
             return None
         rev, quote = m.group(1).strip(), m.group(2).strip()
+        if self._forgotten(name, line, rev):
+            return None
         if rev not in self.raw:
             known = self.names.get(rev.lower())
             self.add("error", "NOT_EVIDENCE" if known else "REVISION_UNKNOWN", name, f"{rev[:80]} is {'not a source in raw/' if known else 'not in raw/'}. Only a revision can be evidence.", line)

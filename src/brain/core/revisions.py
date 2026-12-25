@@ -5,6 +5,7 @@ import re
 import sqlite3
 from pathlib import Path
 
+from . import forgotten
 from .errors import BrainError
 from .ids import now
 
@@ -52,6 +53,8 @@ def read_revision(vault: Path, data: Path, rev_id: str) -> tuple[dict, str]:
     """The provenance and the full text. Refuses a text that differs from its recorded hash."""
     path = next((vault / "raw").glob(f"*/{rev_id}.md"), None)
     if not path:
+        if at := forgotten.when(forgotten.from_file(data / "state.sqlite"), rev_id):
+            raise BrainError("SOURCE_FORGOTTEN", f"The user removed {rev_id} on {at}", "Its text is not here any more", 4)
         raise BrainError("REVISION_UNKNOWN", f"No revision {rev_id} in raw/")
     meta, body = parse_raw(path)
     if meta.get("sensitivity") != "public":
@@ -68,7 +71,7 @@ def register_revision(c: sqlite3.Connection, meta: dict, md_path: str) -> None:
     c.execute("""INSERT INTO document(doc_id,kind,origin,canonical_url,title,author,published_at,sensitivity,subject,captured_at)
         VALUES(:doc_id,:kind,:origin,:canonical_url,:title,:author,:published_at,:sensitivity,:subject,:observed_at)
         ON CONFLICT(doc_id) DO UPDATE SET kind=excluded.kind, origin=excluded.origin, canonical_url=excluded.canonical_url, title=excluded.title, author=excluded.author,
-        published_at=excluded.published_at, sensitivity=excluded.sensitivity, subject=excluded.subject WHERE document.kind IS NULL""", meta)  # a linked page gets its details
+        published_at=excluded.published_at, sensitivity=excluded.sensitivity, subject=COALESCE(excluded.subject, document.subject) WHERE document.kind IS NULL""", meta)  # a linked page gets its details
     c.execute("""INSERT INTO revision(rev_id,doc_id,seq,cause,blob_sha256,body_sha256,extractor,md_path,subject_version,observed_at)
         VALUES(:rev_id,:doc_id,:seq,:cause,:blob_sha256,:body_sha256,:extractor,:md_path,:subject_version,:observed_at)""", {**meta, "md_path": md_path})
 
@@ -76,7 +79,7 @@ def register_revision(c: sqlite3.Connection, meta: dict, md_path: str) -> None:
 def scan_raw(c: sqlite3.Connection, vault: Path, pattern: str = "*/*.md") -> tuple[list[tuple[dict, str]], list[dict]]:
     """Return (files that are not registered yet, findings)."""
     known = {r["rev_id"]: r["body_sha256"] for r in c.execute("SELECT rev_id, body_sha256 FROM revision")}
-    missing, findings = [], []
+    missing, findings, removed = [], [], forgotten.marks(c)
     for p in sorted((vault / "raw").glob(pattern)):
         rel = p.relative_to(vault).as_posix()
         if p.name == "NOTICE.md":
@@ -85,6 +88,10 @@ def scan_raw(c: sqlite3.Connection, vault: Path, pattern: str = "*/*.md") -> tup
             meta, body = parse_raw(p)
         except (BrainError, UnicodeDecodeError):
             findings.append({"severity": "error", "code": "RAW_INVALID", "target": rel, "detail": "No readable provenance fields"})
+            continue
+        if (mark := removed.get(p.stem.rpartition(".r")[0])) and forgotten.when(removed, p.stem):
+            if mark["state"] != "open":  # `doctor` reports an open one
+                findings.append({"severity": "error", "code": "RAW_FORGOTTEN", "target": rel, "detail": f"The user removed this source, but its file is here again, for example from Git. Ask the user to run: brain forget {p.stem.rpartition('.r')[0]}"})
             continue
         absent = [k for k in REQUIRED if meta.get(k) in (None, "")]
         if absent or p.stem != meta["rev_id"]:

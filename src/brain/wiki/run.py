@@ -32,7 +32,7 @@ def begin(cfg: Config, op: str, model: str | None = None) -> dict:
     with writer(cfg) as c:
         if run := _open_run(c):
             raise BrainError("WIKI_LOCKED", f"{run['run_id']} ({run['op']}) is open since {run['started_at']}", "See its files with: brain wiki status. End it with commit or abort.", 4)
-        _git_is_idle(cfg.vault)
+        git_is_idle(cfg.vault)
         saved = _save_human(cfg.vault)
         run = new_id("run")
         c.execute("INSERT INTO run(run_id,op,actor,model,started_at,base_commit) VALUES(?,?,'agent',?,?,?)", (run, op, model, now(), _head(cfg.vault)))
@@ -54,7 +54,7 @@ def commit(cfg: Config, message: str, files: list[str], *, leave_others: bool = 
         raise BrainError("USAGE", "The message is empty")
     with writer(cfg) as c:
         run = _need_run(c)
-        _git_is_idle(cfg.vault)
+        git_is_idle(cfg.vault)
         for rev in sources:
             if not c.execute("SELECT 1 FROM revision WHERE rev_id=?", (rev,)).fetchone():
                 raise BrainError("REVISION_UNKNOWN", f"No revision {rev[:80]}")
@@ -111,7 +111,7 @@ def revert(cfg: Config, target: str) -> tuple[dict, int]:
     with writer(cfg) as c:
         if run := _open_run(c):
             raise BrainError("WIKI_LOCKED", f"{run['run_id']} is open", "End it with commit or abort first", 4)
-        _git_is_idle(cfg.vault)
+        git_is_idle(cfg.vault)
         row = c.execute("SELECT * FROM run WHERE run_id=? AND result_commit IS NOT NULL", (target,)).fetchone()
         old = git(cfg.vault, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{row['result_commit'] if row else target}^{{commit}}", check=False)
         trailers = _trailers(cfg.vault, old) if old else {}
@@ -244,7 +244,7 @@ def _head(vault: Path) -> str:
     return git(vault, "rev-parse", "HEAD")
 
 
-def _git_is_idle(vault: Path) -> None:
+def git_is_idle(vault: Path) -> None:
     folder = Path(git(vault, "rev-parse", "--absolute-git-dir"))
     if busy := [n for n in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply") if (folder / n).exists()]:
         raise BrainError("GIT_BUSY", f"A Git operation is not complete ({busy[0]})", "Finish or stop it first: git status", 4)

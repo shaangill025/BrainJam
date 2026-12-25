@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import precise
@@ -83,10 +83,10 @@ def _lost(cfg: Config, c, r, known: list[dict]) -> list[tuple[str, str, str, str
 def waiting(c, private: bool = False) -> dict[str, list[dict]]:
     """Open candidates of each claim: a lost quote, or an alarm of a model. A verdict of a person closes one, except `uncertain`. So does newer evidence."""
     out = defaultdict(list)
-    for r in c.execute("""SELECT i.claim_id, i.change_id, i.verdict, i.basis, i.rationale, i.model, e.to_rev, e.section, v.doc_id, v.seq, v.rowid AS place, d.sensitivity,
+    for r in c.execute(f"""SELECT i.claim_id, i.change_id, i.verdict, i.basis, i.rationale, i.model, e.to_rev, e.section, v.doc_id, v.seq, v.rowid AS place, d.sensitivity,
                             (SELECT CASE x.verdict WHEN 'candidate' THEN x.rationale END FROM claim_impact x WHERE x.change_id=i.change_id AND x.claim_id=i.claim_id AND x.basis='rule' ORDER BY x.decided_at DESC LIMIT 1) AS reasons
                           FROM claim_impact_effective i JOIN claim k USING(claim_id) JOIN change_event e USING(change_id) JOIN revision v ON v.rev_id=e.to_rev JOIN document d ON d.doc_id=v.doc_id
-                          WHERE k.state IN ('current','under_review') ORDER BY v.rowid, i.claim_id"""):
+                          WHERE k.state IN ('current','under_review') AND NOT {forgotten.gone('v')} ORDER BY v.rowid, i.claim_id"""):
         if r["basis"] == "human" and r["verdict"] != "uncertain" or r["verdict"] == "unaffected" and not r["reasons"]:
             continue
         evidence = c.execute("SELECT v.doc_id, v.seq, v.rowid FROM claim_evidence e JOIN revision v USING(rev_id) WHERE e.claim_id=?", (r["claim_id"],)).fetchall()

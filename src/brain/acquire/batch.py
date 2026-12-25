@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.git import commit_as_brain
@@ -21,6 +21,7 @@ from .text import canonical_url
 from .xarchive import read_xarchive
 
 EXTRACTOR = "item@1"
+REMOVED = "removed by the user with brain forget"
 MAX_FILE = 500_000_000
 GROUP = 250  # items in one commit and one transaction; a stop loses at most one group
 RELATIONS = {"links_to", "quotes", "replies_to", "part_of"}
@@ -51,7 +52,7 @@ def import_items(cfg: Config, source: Path | None, *, tool: str | None = None, s
         raise BrainError("IMPORT_EMPTY", f"{name} gave no items", exit_code=2)
     c = db.open_state(cfg.state)
     try:
-        report = _preview(c, items) if dry_run else _write(cfg, c, name, items, sensitivity, skipped)
+        report = _preview(c, items, skipped) if dry_run else _write(cfg, c, name, items, sensitivity, skipped)
     finally:
         c.close()
     return {"contract": "ImportResult/1", "tool": name, "dry_run": dry_run, "items": len(items), **report, "skipped": dict(skipped), "notes": notes}, 0
@@ -172,9 +173,13 @@ def _links(item: dict):
 
 # ---- database
 
-def _preview(c, items) -> dict:
+def _preview(c, items, skipped: Counter) -> dict:
+    removed = [x for x in items if forgotten.blocked(forgotten.mark(c, _find(c, x[1])))]
+    if removed:
+        skipped[REMOVED] += len(removed)
+        items = [x for x in items if x not in removed]
     links = {address for _, item in items for address, _, _ in _links(item)}
-    known = sum(bool(c.execute("SELECT 1 FROM revision WHERE doc_id=?", (_find(c, item),)).fetchone()) for _, item in items)
+    known = sum(bool(c.execute(f"SELECT 1 FROM revision r WHERE doc_id=? AND NOT {forgotten.gone('r')}", (_find(c, item),)).fetchone()) for _, item in items)
     sites = Counter(urlsplit(a).hostname for a in links)
     return {"already_stored": known, "links": len(links), "new_links": sum(find_document(c, [a]) is None for a in links), "top_sites": dict(sites.most_common(10))}
 
@@ -201,7 +206,7 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
                 try:
                     doc_id, status, stored, same = _one(cfg, c, data, item, sensitivity)
                 except BrainError as e:
-                    skipped["stored before with another sensitivity" if e.code == "BRAIN_E_SENSITIVITY_DIFFERS" else e.message] += 1
+                    skipped[{"BRAIN_E_SENSITIVITY_DIFFERS": "stored before with another sensitivity", "BRAIN_E_SOURCE_FORGOTTEN": REMOVED}.get(e.code, e.message)] += 1
                     continue
                 counts[status] += 1
                 twins += [{"doc_id": doc_id, "same_as": same[0]["doc_id"]}] if same and status != "unchanged" else []
@@ -222,6 +227,7 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
 
 def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, list[str], list[dict]]:
     if not (item.get("text") or "").strip():
+        forgotten.refuse(c, _find(c, item))
         doc_id, new = _link_document(c, item["address"], sensitivity)
         return doc_id, "link_only" if new else "unchanged", [], []
     title = " ".join((item.get("title") or item["text"]).split())[:80]
