@@ -23,7 +23,7 @@ from .web import fetch_and_store
 
 SITES = 4  # sites at the same time
 ATTEMPTS = 4
-OFFLINE = 8  # so many pages in a row with a connection problem, from any site, mean that this computer has the problem
+OFFLINE = 8  # after so many pages in a row without an answer, from any site, check if this computer has the problem
 LEASE_MINUTES = 15  # longer than the slowest possible page
 READY = "stage='fetch' AND (status='pending' AND COALESCE(not_before,'')<=:now OR status='running' AND lease_until<=:now)"
 
@@ -63,15 +63,18 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
                 break
             for done in wait(running, timeout=0.5, return_when=FIRST_COMPLETED).done:
                 host = running.pop(done)
-                job, status, reason, again = done.result()  # raises if this computer has a problem; `finally` frees the jobs
+                job, status, reason, again, silent = done.result()  # raises if this computer has a problem; `finally` frees the jobs
                 outcome = _record(cfg, c, job, status, reason, again)
                 claimed.discard(job["job_id"])
                 counts[outcome] += 1
                 trouble[host] = trouble[host] + 1 if again else 0
-                streak = streak + 1 if again else 0
-                if streak >= OFFLINE:
-                    stopped = "network problem"
-                    sites.clear()
+                streak = streak + 1 if silent else 0
+                if streak >= OFFLINE and stopped != "network problem":
+                    if _online(c, fetcher):
+                        streak = 0  # the links are bad, not the network
+                    else:
+                        stopped = "network problem"
+                        sites.clear()
                 if outcome == "failed":
                     reasons[reason.replace(host, "the site") if status == "failed" else status] += 1
                 if trouble[host] >= 3 or again and "429" in reason:  # the site has a problem or asks for less
@@ -126,6 +129,17 @@ def _ready(c) -> dict[str, deque]:
     return sites
 
 
+def _online(c, fetcher: Fetcher) -> bool:
+    """Ask up to three sites that gave a page before, the newest first. No other service is contacted. Without such a site the answer is no."""
+    origins = {}
+    for r in c.execute("SELECT canonical_url AS url FROM job JOIN document ON doc_id=target_id WHERE stage='fetch' AND status='done' ORDER BY job.updated_at DESC, job_id DESC"):
+        u = urlsplit(r["url"])
+        origins[f"{u.scheme}://{u.netloc}"] = True
+        if len(origins) == 3:
+            break
+    return any(map(fetcher.answers, origins))
+
+
 def _claim(c, job: dict) -> bool:
     """False if another run has the job, or if a page has stopped the program too many times."""
     lease = (datetime.now(UTC) + timedelta(minutes=LEASE_MINUTES)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -136,22 +150,22 @@ def _claim(c, job: dict) -> bool:
                      {"lease": lease, "now": now(), "id": job["job_id"]}).rowcount == 1
 
 
-def _one(cfg: Config, fetcher: Fetcher, job: dict) -> tuple[dict, str, str, bool]:
-    """Runs in a thread. Returns (job, status, reason, try again)."""
+def _one(cfg: Config, fetcher: Fetcher, job: dict) -> tuple[dict, str, str, bool, bool]:
+    """Runs in a thread. Returns (job, status, reason, try again, no answer from the site)."""
     private = job["sensitivity"] != "public"
     try:
         done = fetch_and_store(cfg, job["url"], fetcher, title=job["doc_id"] if private else None, sensitivity=job["sensitivity"], triage="indexed")
-        return job, done["status"], "", False
+        return job, done["status"], "", False, False
     except Refused as e:
-        return job, e.status, e.reason, e.retryable
+        return job, e.status, e.reason, e.retryable, e.retryable and not e.answered
     except BrainError as e:
         if e.exit_code == 3:  # Git or the file system has a problem, not the page
             raise
-        return job, "failed", e.message, e.retryable
+        return job, "failed", e.message, e.retryable, False
     except (OSError, sqlite3.Error):
         raise
     except Exception as e:  # one strange page must not stop the others
-        return job, "failed", f"Unexpected error: {type(e).__name__}", False
+        return job, "failed", f"Unexpected error: {type(e).__name__}", False, False
 
 
 def _record(cfg: Config, c, job: dict, status: str, reason: str, again: bool) -> str:

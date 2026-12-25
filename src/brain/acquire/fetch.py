@@ -25,11 +25,11 @@ ROBOTS_BYTES = 512_000
 
 
 class Refused(Exception):
-    """A result that is not a page. `status` is a value of IngestResult.status."""
+    """A result that is not a page. `status` is a value of IngestResult.status. `answered`: the site sent an HTTP answer, so the network works."""
 
-    def __init__(self, status: str, reason: str, retryable: bool = False):
+    def __init__(self, status: str, reason: str, retryable: bool = False, answered: bool = False):
         super().__init__(reason)
-        self.status, self.reason, self.retryable = status, reason, retryable
+        self.status, self.reason, self.retryable, self.answered = status, reason, retryable, answered
 
 
 class NotModified(Exception):
@@ -86,12 +86,20 @@ class Fetcher:
             return Page(data, headers.get_content_type(), headers.get_content_charset(), url, steps, headers.get("ETag"), headers.get("Last-Modified"))
         raise Refused("failed", f"More than {REDIRECTS} redirects")
 
+    def answers(self, origin: str) -> bool:
+        """True if the site sends any HTTP answer."""
+        try:
+            self._request(origin + "/robots.txt", ROBOTS_BYTES, 0, truncate=True)
+            return True
+        except (Refused, BrainError):
+            return False
+
     @staticmethod
     def _check_status(status: int) -> None:
         if status in (401, 402, 403, 407, 451):
             raise Refused("auth_gated", f"HTTP {status}: the site does not give this page to the public. Save it yourself and ingest the file.")
         if status in (408, 429) or status >= 500:
-            raise Refused("failed", f"HTTP {status}. Try again later.", retryable=True)
+            raise Refused("failed", f"HTTP {status}. Try again later.", retryable=True, answered=True)
         if status != 200:
             raise Refused("failed", f"HTTP {status}")
 
@@ -112,7 +120,7 @@ class Fetcher:
                     continue
                 break
             if status >= 500 or status == 429:
-                raise Refused("failed", f"robots.txt of {u.hostname} gives HTTP {status}, so the page was not requested", retryable=True)
+                raise Refused("failed", f"robots.txt of {u.hostname} gives HTTP {status}, so the page was not requested", retryable=True, answered=True)
             self._robots[origin] = parse_robots(data.decode("utf-8", "replace")) if status == 200 else ([], 0)
         return self._robots[origin]
 
