@@ -15,6 +15,8 @@ FORMS = ("mcq", "recall", "explain", "derive", "apply", "debug", "design", "teac
 ASSISTANCE = ("independent", "open_book", "hinted", "guided", "ai_produced")
 PURPOSES = ("diagnostic", "practice", "check", "delayed", "transfer", "reassessment")
 ERRORS = ("misconception", "slip", "gap", "guess")
+LESSON_MODES = ("study", "socratic", "practice", "onboard")  # a drill, an exam and a recheck do not teach between the questions, or have their own order
+MANY_POINTS = ("design", "teach", "transfer")  # one task that needs several points
 OUTCOMES = {"c": "correct", "p": "partial", "i": "incorrect", "s": "incorrect", "v": "void"}
 
 
@@ -73,7 +75,7 @@ def add_misconception(cfg: Config, file: Path) -> str:
     return misconceptions.add(cfg, _message(file, "Misconception/1", {"statement": str, "why_wrong": str, "correction": str}, {"attempt_id": str, "learner_quote": str, "members": list}))
 
 
-def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
+def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: bool = False) -> str | dict:
     """Store a question. With a session, also give it out."""
     x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list, "misconceptions": list})
     key, criteria = x.get("key"), x.get("criteria")
@@ -95,6 +97,8 @@ def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
     rubric = {"key": key} if key else {"criteria": [{"id": r["id"], "text": r["text"], "required": r.get("required", True)} for r in criteria]}
     with _writing(cfg) as c:
         find(c, "competency", x["competency_id"])
+        if session and x["form"] not in MANY_POINTS and sum(r.get("required", True) for r in criteria or []) > 2 and open_session(c, session)["mode"] in LESSON_MODES:
+            raise BrainError("TOO_MANY_POINTS", "This question needs more than two points, so a good answer can fail because of one that the learner did not notice", "Ask for one thing: the result, and at most its reason. Make a new question for each other point, or mark it with \"required\": false")
         if "misconceptions" in x:  # kept with the rubric, which never changes after an answer
             rubric["misconceptions"] = misconceptions.predictions(c, x["misconceptions"], key, lambda text: _plain(text, x["form"]))
         item = new_id("item")
@@ -102,7 +106,7 @@ def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
                   (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
         needed = {r[0] for r in c.execute("SELECT claim_id FROM competency_claim WHERE competency_id=? AND role='required'", (x["competency_id"],))}
         _link_claims(c, "item_claim(item_id,claim_id)", item, dict.fromkeys(claims), needed)
-        return _ask(c, item, session) if session else item
+        return _ask(c, item, session, no_lesson) if session else item
 
 
 def start(cfg: Config, mode: str, goal: str | None, minutes: int | None) -> str:
@@ -126,15 +130,49 @@ def open_session(c, key: str):
     return row
 
 
-def ask(cfg: Config, item: str, session: str) -> dict:
+def ask(cfg: Config, item: str, session: str, no_lesson: bool = False) -> dict:
     with _writing(cfg) as c:
-        return _ask(c, item, session)
+        return _ask(c, item, session, no_lesson)
 
 
-def _ask(c, item: str, session: str) -> dict:
+def next_step(c, session: str, competency: str) -> dict:
+    """What the answers in this session ask for before the next question about a skill. Each value is a reason or null.
+
+    `lesson_first`: one wrong or two partly correct answers since the last lesson. `change_skill`: a lesson was given and one answer came after it, so another
+    skill is next, or two lessons did not help. An explanation after a correct answer is not a lesson."""
+    out = {"lesson_first": None, "change_skill": None}
+    s = find(c, "session", session)
+    if s["mode"] not in LESSON_MODES:
+        return out
+    answers = [(r["at"], 0, r["final_outcome"]) for r in c.execute("""SELECT a.at, a.final_outcome FROM attempt_effective a JOIN item i USING(item_id) WHERE a.session_id=? AND i.competency_id=?
+                                                                     AND i.validity<>'invalid' AND a.final_outcome<>'void' AND a.final_error_kind IS NOT 'slip'""", (session, competency))]
+    taught = [(r[0], 1, None) for r in c.execute("SELECT at FROM intervention WHERE competency_id=? AND at>=?", (competency, s["started_at"]))]
+    wrong, partly, lessons, taught_last, tried = 0, 0, 0, False, None  # `tried`: when the first question after the last lesson was answered
+    for at, lesson, outcome in sorted([*answers, *taught], key=lambda x: x[:2]):
+        if lesson:
+            if wrong or partly:
+                lessons, taught_last, tried = lessons + 1, True, None
+            wrong = partly = 0
+            continue
+        wrong, partly, lessons = wrong + (outcome == "incorrect"), partly + (outcome == "partial"), 0 if outcome == "correct" else lessons
+        tried = tried or (at if taught_last else None)
+    if wrong or partly > 1:
+        said = [f"{n} {name} answer{'s' if n > 1 else ''}" for n, name in ((wrong, "wrong"), (partly, "partly correct")) if n]
+        out["lesson_first"] = f"{' and '.join(said)} since the last lesson"
+        if lessons > 1:
+            out["change_skill"] = f"{lessons} lessons in this session did not help. Leave this skill for another day"
+    elif tried and not c.execute("SELECT 1 FROM attempt a JOIN item i USING(item_id) WHERE a.session_id=? AND i.competency_id<>? AND a.at>?", (session, competency, tried)).fetchone():
+        out["change_skill"] = "This skill had a lesson and a question after it. Ask about another skill now, and come back later"
+    return out
+
+
+def _ask(c, item: str, session: str, no_lesson: bool) -> dict:
     """Give out a question. Only the next answer to it in this session can count as observed."""
     state = json.loads(open_session(c, session)["resume_json"])
     row = find(c, "item", item)
+    if not no_lesson and (why := next_step(c, session, row["competency_id"])["lesson_first"]):
+        raise BrainError("LESSON_FIRST", f"Teach this skill before the next question about it: {why}", f"Give a full explanation and record it: brain learner taught {row['competency_id']} --session {session} … "
+                         "Only if the user wants to try again without a lesson: --no-lesson", 4)
     if row["validity"] != "usable":
         raise BrainError("ITEM_NOT_USABLE", f"{item} is {row['validity']}", exit_code=4)
     state["asked"][item] = precise()

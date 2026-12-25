@@ -94,14 +94,15 @@ def history(ready):
     x.recall = x.item("recall", at=69)
     for at, answer in ((70, "timeout=5"), (100, "timeout=0")):
         x.answer(x.recall, s, answer, at=at, seconds=5, learner_confidence=95)
-    x.answer(x.recall, s, "timeout=5\n```\n# not a heading", at=130, error_kind="gap")
+    x("ask", x.recall, "--session", s, "--no-lesson", at=130)
+    x.answer(x.recall, s, "timeout=5\n```\n# not a heading", at=130, error_kind="gap", ask=False)
     x.answer(x.item(competency_id=second), x.session(at=300), "timeout=0", purpose="delayed", at=300)  # a failed check, open
     x.answer(x.item(), x.session(at=300), "timeout=0", purpose="delayed", at=300)  # another, closed by the next answer
     x.answer(x.item(), x.session(at=301), at=301)
     old = x("competency", "add", "Use an old tool")["competency_id"]
     x.answer(x.item(competency_id=old), None, assistance="hinted", at=5)
     x("competency", "retire", old)
-    x("ask", x.item(), "--session", s, at=302)  # a question that waits for its answer
+    x("ask", x.item(), "--session", s, "--no-lesson", at=302)  # a question that waits for its answer
     a, b = ideas.add(x, ideas.error(x, at=310), at=310), ideas.add(x, ideas.error(x, second, at=310), at=310, statement="A cache entry ends after its total age")
     ideas.group(x, a, b, at=311)
     ideas.ask(x, a, response="timeout=300", at=312)  # confirmed

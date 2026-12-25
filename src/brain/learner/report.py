@@ -16,7 +16,8 @@ def status(cfg: Config, only: str | None = None, *, attempt: str | None = None) 
         out = {"contract": "LearnerStatus/1", "competencies": [_one(c, r) for r in rows]}
         if attempt:
             a = c.execute("SELECT * FROM attempt_effective WHERE attempt_id=?", (attempt,)).fetchone()
-            out["attempt"] = {"attempt_id": attempt, "outcome": a["final_outcome"], "grader": a["grader"], "assistance": a["assistance"], "assistance_basis": a["assistance_basis"]}
+            out["attempt"] = {"attempt_id": attempt, "outcome": a["final_outcome"], "grader": a["grader"], "assistance": a["assistance"], "assistance_basis": a["assistance_basis"],
+                              **(records.next_step(c, a["session_id"], only) if a["session_id"] else {"lesson_first": None, "change_skill": None})}
         return out
     finally:
         c.close()
@@ -54,10 +55,17 @@ def resume(cfg: Config, key: str | None = None) -> dict:
         below = [x for x in skills if (x["demonstrated_level"] or 0) < x["target_level"]]
         low = min(below, key=lambda x: x["demonstrated_level"] or 0, default=None)
         changed = next((x for x in skills if x["currency"] == "needs_recheck"), None)
-        focus = f"Give out the waiting question again: {waiting}" if waiting else f"Recheck after a source change: {changed['competency_id']}. See: brain learner recheck list" if changed else f"{low['competency_id']} {low['statement']}: {'; '.join(low['missing'])}" if low else "Choose the first skill" if not skills else "A question that needs several of these skills"
+        steps = {x["competency_id"]: records.next_step(c, key, x["competency_id"]) for x in skills}
+        lessons, changes = ([{"competency_id": k, "why": x[name]} for k, x in steps.items() if x[name]] for name in ("lesson_first", "change_skill"))
+        if low and not waiting and steps[low["competency_id"]]["change_skill"]:  # another skill of this session, if there is one
+            low = min((x for x in below if not steps[x["competency_id"]]["change_skill"]), key=lambda x: x["demonstrated_level"] or 0, default=low)
+        about = c.execute("SELECT competency_id FROM item WHERE item_id=?", (waiting,)).fetchone()[0] if waiting else low and low["competency_id"]
+        lesson = next((x for x in lessons if x["competency_id"] == about), None)
+        leave = lesson and steps[about]["change_skill"]
+        focus = f"{about}: {leave}. Take another skill, or end the session" if leave else f"Give a lesson about {about} first: {lesson['why']}. Then {'give out the waiting question again: ' + waiting if waiting else 'ask a new question'}" if lesson else f"Give out the waiting question again: {waiting}" if waiting else f"Recheck after a source change: {changed['competency_id']}. See: brain learner recheck list" if changed else f"{low['competency_id']} {low['statement']}: {'; '.join(low['missing'])}" if low else "Choose the first skill" if not skills else "A question that needs several of these skills"
         ideas = [{k: m[k] for k in ("misconception_id", "idea", "status", "needs", "competency_id")} for m in misconceptions.active(c) if m["competency_id"] in touched]
         return {"contract": "SessionState/1", "session_id": key, "mode": s["mode"], "goal": s["goal"], "started_at": s["started_at"], "competencies": skills, "asked_item_ids": sorted({r["item_id"] for r in attempts} | set(asked)),
-                "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "misconceptions": ideas, "next_focus": focus,
+                "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "misconceptions": ideas, "lesson_first": lessons, "change_skill": changes, "next_focus": focus,
                 "evidence_note": "Levels are derived from recorded attempts. A model must not change them."}
     finally:
         c.close()

@@ -25,14 +25,40 @@ diagnose: 3-5 questions, easy to hard, no teaching; ask for confidence before fe
 choose focus: open reassessment > missing prerequisite > active misconception > due check > new goal
 loop:
   ask one question; stop
-  wrong -> narrower question that shows the contradiction; full explanation after the second error; test again from a new angle
+  wrong once, or partly right twice -> lesson (full explanation), then a new question from another side
+  partly right, first time -> say which part is right; one question about the missing part
   explanation given -> record intervention (method, reason)
+  after a lesson -> one question about it, then another skill, then back; after two lessons without success, another day
   right -> sometimes challenge; short explanation; later, unprompted, ask again in another form
   record attempt: response, criteria met, assistance given, error kind
 end: integrative problem; summary; next checks; optional wiki update through a normal run
 ```
 
 **Explanations** (2026-12-25). The first real session showed that a few sentences are not sufficient. A full explanation now has seven parts: the short answer, the idea of the learner, how it works, a diagram, an example, the limits and the source. The language follows the style of ASD-STE100. The case of the next question must not be in the explanation, and each explanation is recorded, so it cannot raise a level by itself.
+
+**A lesson before the next question** (2026-12-25). In the same real session, one skill got seven answers: two wrong, four partly right and one right. The tutor gave one lesson. The text of the skill was one cause: it asked for a second error "about the same point", and each new question had a new point. So the learner was asked again and again about something that nobody had explained. Now `brain` counts for each skill in a session, since the last lesson:
+
+| Answers about one skill | Next |
+|---|---|
+| One wrong, or "I don't know" | A lesson |
+| One partly right | One question about the missing part |
+| Two partly right, also with different missing points | A lesson |
+
+`attempt add` and `session resume` say so in `lesson_first`, and `ask` refuses the next question about this skill until `taught` was recorded. The user can say that they want to try again without a lesson (`--no-lesson`). The rule is for the modes `socratic`, `study`, `practice` and `onboard`. A drill, an exam and a recheck keep their own order. `brain` cannot see if the lesson was good, or if it was given.
+
+One trial with a simulated learner on 2026-12-25: after one partly right and one wrong answer, the agent gave a lesson that covered the gaps of both answers. After one more wrong answer, it gave a second lesson with a different example and diagram, which started one step earlier. Two partly right answers did not occur in the trial; an end-to-end test covers them.
+
+**One thing for each question, and a change of skill** (2026-12-25). The same session showed two more causes. All four partly right answers were to questions with two or three required points, and some answers were only silent about one of them. And 8 of 11 questions were about one of four skills.
+
+- A question that is given out in these modes can have at most two required points: the result and its reason. The forms `design`, `teach` and `transfer` can have more, because they are one task with several points.
+- After a lesson and one answer, `change_skill` says that another skill is next. It stays until another skill got an answer.
+- After two lessons in a session without a correct answer between them, `change_skill` says to leave the skill for another day. An explanation after a correct answer is not a lesson.
+
+A second trial with a simulated learner and two skills: after a partly right answer the agent asked only for the missing part, after "I don't know" it gave a lesson and asked one question, and then it went to the other skill. Leaving a skill after two lessons did not occur in a trial; an end-to-end test covers it.
+
+`change_skill` is advice: `brain` does not refuse a question because of it, since the session can have only one skill, and the learner can want to stay. The numbers two and one are guesses. One session of one person is the only basis.
+
+**The price.** After a lesson, a correct answer does not reject a suspected wrong idea, because the lesson can be the reason (section 8). The idea then needs correct answers on two days. An answer after a lesson is also no proof of a lasting skill; the level already waits for another day.
 
 Reason for guidance before answers: in one trial, open access to a model raised practice grades by 48% and lowered later unaided grades by 17%. A guarded tutor largely removed the harm (R1-19).
 

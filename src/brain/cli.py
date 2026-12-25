@@ -141,6 +141,7 @@ def _parser() -> Parser:
     s.add_argument("item", nargs="?")
     s.add_argument("--new", type=Path, metavar="FILE", help="add the question from this file with one Item/1 object, and give it out")
     s.add_argument("--session", required=True)
+    s.add_argument("--no-lesson", action="store_true", help="give out the question although a lesson must come first, because the user wants to try again")
     s = learner.add_parser("taught", parents=[common], help="record that a skill was explained or practised with help")
     s.add_argument("competency")
     s.add_argument("--session")
@@ -411,7 +412,7 @@ def _learner(cfg: Config, a) -> dict:
     if a.action == "ask":
         if bool(a.item) == bool(a.new):
             raise BrainError("USAGE", "Name a question, or use --new with a file")
-        return records.add_item(cfg, a.new, a.session) if a.new else records.ask(cfg, a.item, a.session)
+        return records.add_item(cfg, a.new, a.session, a.no_lesson) if a.new else records.ask(cfg, a.item, a.session, a.no_lesson)
     if a.action == "due":
         from .currency import applicability, recheck
         from .learner import schedule
@@ -530,6 +531,8 @@ def _learner_text(r: dict) -> str:
     if r["contract"] == "LearnerStatus/1":
         a = r.get("attempt")
         out = [f"{a['attempt_id']}: {a['outcome']}, {a['assistance'].replace('_', ' ')}{'' if a['assistance_basis'] == 'observed' else ' (not observed by brain)'}"] if a else []
+        out += [f"   LESSON FIRST: {a['lesson_first']}"] if a and a["lesson_first"] else []
+        out += [f"   CHANGE THE SKILL: {a['change_skill']}"] if a and a["change_skill"] else []
         return "\n".join(out + [line for x in r["competencies"] for line in _level_text(x)]) or "No skills yet"
     out = _level_text(r["status"]) if r["status"] else [f"{r['competency_id']} {r['statement']}", "   retired"]
     questions = {x["item_id"]: x for x in r["items"]}
