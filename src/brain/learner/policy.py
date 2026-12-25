@@ -29,7 +29,7 @@ def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: l
     def gap(a) -> float:
         """Hours since teaching. An answer in a teaching session without a record of the teaching counts as taught at that moment, also itself."""
         before = [t for t, _ in taught if t <= a["at"]] + [b["at"] for b in answers if unrecorded(b) and b["at"] <= a["at"]]
-        return _hours(max(before), a["at"]) if before else float("inf")
+        return hours(max(before), a["at"]) if before else float("inf")
 
     correct = [a for a in answers if a["final_outcome"] == "correct"]
     alone = [a for a in correct if a["assistance"] == "independent" and a["assistance_basis"] == "observed" and a["form"] != "mcq"]
@@ -71,12 +71,12 @@ def _limit(answers, alone, changes) -> dict | None:
     return wrong
 
 
-def _hours(start: str, end: str) -> float:
+def hours(start: str, end: str) -> float:
     return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 3600
 
 
 def _two_days(a: dict, b: dict) -> bool:
-    return a["at"][:10] != b["at"][:10] and abs(_hours(a["at"], b["at"])) >= NIGHT
+    return a["at"][:10] != b["at"][:10] and abs(hours(a["at"], b["at"])) >= NIGHT
 
 
 def _open(rules: dict[str, bool]) -> list[str]:

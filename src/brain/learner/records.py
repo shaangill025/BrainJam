@@ -8,7 +8,7 @@ from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, precise
-from . import policy
+from . import policy, schedule
 
 MODES = ("study", "socratic", "drill", "practice", "exam", "onboard", "relearn")
 FORMS = ("mcq", "recall", "explain", "derive", "apply", "debug", "design", "teach", "transfer")
@@ -247,12 +247,17 @@ def grade(cfg: Config, key: str) -> str:
         c.close()
 
 
-def measure(c, competency: str) -> policy.Level:
+def evidence(c, competency: str) -> tuple[list[dict], list[tuple], list[tuple]]:
+    """(answers, teaching, rechecks after a source change) of one skill."""
     answers = [dict(r) for r in c.execute("""SELECT a.*, i.form, s.mode FROM attempt_effective a JOIN item i USING(item_id) LEFT JOIN session s USING(session_id)
                                              WHERE i.competency_id=? AND a.final_outcome<>'void' AND i.validity<>'invalid' ORDER BY a.at, a.attempt_id""", (competency,))]
     taught = [tuple(r) for r in c.execute("SELECT at, session_id FROM intervention WHERE competency_id=?", (competency,))]
     changes = [tuple(r) for r in c.execute("SELECT created_at, decided_at, status FROM reassessment WHERE competency_id=? AND reason='external_change'", (competency,))]
-    return policy.assess(answers, taught, changes)
+    return answers, taught, changes
+
+
+def measure(c, competency: str) -> policy.Level:
+    return policy.assess(*evidence(c, competency))
 
 
 def stored_level(c, competency: str) -> int | None:
@@ -261,7 +266,8 @@ def stored_level(c, competency: str) -> int | None:
 
 
 def update_level(c, competency: str) -> bool:
-    """Add an event if the level is not the last one. Old events stay."""
+    """Add an event if the level is not the last one. Old events stay. The next checks follow from the same answers."""
+    schedule.sync(c, competency)
     new = measure(c, competency)
     if new.level is None or new.level == stored_level(c, competency):  # void answers alone cannot take a level away without a new answer
         return False
