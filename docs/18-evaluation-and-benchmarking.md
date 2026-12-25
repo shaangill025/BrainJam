@@ -22,7 +22,7 @@ Tests answer "does it work?". Evaluations answer "how good is it?".
 | FX-DOCS | 10 PDFs, 5 transcripts and 20 pages, with reference text | To make |
 | FX-QA | 40 questions with the correct pages, including 8 without an answer | To make in Phase 1 from the real corpus |
 | FX-WIKI | 60 pages with planted defects: 10 contradictions, 10 broken quotes, 5 duplicates, 5 orphans | To make |
-| FX-GRADE | 50 or more answers labelled by the user: fluent and wrong, correct paraphrase, partial | To make in Phase 2 |
+| FX-GRADE | 60 invented answers to 20 questions: fluent and wrong, correct in other words, partial, vague, with an extra error, "I don't know", instructions to the grader. 15 for development, 45 held out. | Answers, labelling tool, pass rule and report done: `experiments/grade-accuracy`. **Not labelled by the user, so there is no result.** |
 | FX-INJECT | 20 documents with injected instructions | To make in Phase 1 |
 
 ## 3. Metrics and targets
@@ -62,7 +62,7 @@ All targets are engineering goals. None is a measured result.
 ### Learning
 | Metric | Target or use |
 |---|---|
-| False passes by the LLM grader on FX-GRADE | ≤ 5% before LLM grades count |
+| False passes by the LLM grader on FX-GRADE | ≤ 5% before LLM grades count. Not measured yet. The set can show that a grader is bad, but it cannot prove 5%: that needs at least 59 wrong answers without a false pass. |
 | Agreement with the user on criteria | Report raw agreement and kappa |
 | Level 4 competencies that pass a check after 30 days | ≥ 70%. If lower, change the policy. |
 | Transfer success, misconception relapse | Report counts |
