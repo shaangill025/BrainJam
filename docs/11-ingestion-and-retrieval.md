@@ -176,13 +176,42 @@ Order of checks: ETag or Last-Modified, then the hash of the normalized body. On
 | `brain refresh` | Fetches the web pages that the wiki cites again. A page that was checked in the last 20 hours waits. |
 | `brain refresh SOURCE…` | Only these pages, at once. A document ID, a revision ID or a web address. |
 | `brain refresh --all` | Every stored web page, also pages that the wiki does not cite |
+| `brain refresh --due` | Only the pages that are due by their schedule, the longest overdue first |
 
-- It runs only when the user starts it. The schedules in the table above are not built. The fetch rules are the same as for `ingest`: robots.txt, address checks and one request at a time for each site.
+- It runs only when the user or an agent starts it. The fetch rules are the same as for `ingest`: robots.txt, address checks and one request at a time for each site.
 - The program sends the last ETag or Last-Modified. After a 304 or an equal text, only the check date changes.
 - A new text becomes a new revision. The old revision stays. If the wiki used the document, it returns to the synthesis queue.
 - A page that cannot be read is `not_checked`, never `unchanged`, and its check date stays. After two problems in a row, or HTTP 429, the site gets no more requests in this run.
 - If the address now leads to another stored document, nothing is stored.
 - X posts, imported items and files that the user saved are not fetched. The user must export or save them again.
+
+### Working now: schedules (`src/brain/acquire/schedule.py`, `src/brain/currency/coverage.py`)
+
+**Nothing runs by itself: if nobody starts `brain refresh --due`, a page with a schedule is never checked, and `brain` does not remind you.**
+
+| Command | Effect |
+|---|---|
+| `brain schedule set POLICY SOURCE…` | Sets `never`, `on_demand`, `weekly` or `monthly` for these sources, or for none of them if one is not possible |
+| `brain schedule list [SOURCE…] [--due]` | What is due or overdue, the next date, and the tracked claims that are not monitored, with the reason |
+| `brain refresh --due` | Checks what is due |
+
+| Policy | Due after | Overdue after |
+|---|---|---|
+| `weekly` | 7 days | 8 days |
+| `monthly` | 28 days | 32 days |
+
+- The default is `never`. `brain` never chooses a schedule, also not for a page that the wiki cites.
+- A page is due 4 hours early, so a run at about the same time each week finds it. A month has 28 days here, so a run each Monday or on the first day of each month is never too late.
+- `never` and `on_demand` have the same effect today: the page is never due. `on_demand` only records the choice. The other forms of `brain refresh` ignore the policy.
+- Any successful check counts, also `brain ingest` or `brain refresh SOURCE`. A failed check does not count. The page stays due, and the next run tries it again.
+- A failed page does not stop the others. Two problems in a row, or HTTP 429, end the requests to that site only.
+- Four sites run at the same time, and each gets one request at a time. A page can therefore start before a longer overdue page of a busy site.
+- A run that was stopped continues with the next `brain refresh --due`. Each finished page has its new date. After a crash, only the pages in progress are fetched again.
+- `brain work` does not check these pages. It only downloads pages that were never stored.
+- Only pages that `brain` fetched from the web can have a schedule. Files, posts and imported items cannot.
+- If the database is lost and there is no backup, the schedules are lost too. `raw/` does not contain them.
+
+**Monitored claims.** A tracked claim is monitored only if at least one of its sources has the policy `weekly` or `monthly` and its last successful check is not older than 8 or 32 days. A schedule that nobody follows monitors nothing. One such source is enough: `brain` does not say that the other sources of the claim are unchecked. A monitored claim is not proved to be correct.
 
 A page with text that changes on each visit, such as a date or a counter, gets a new revision each time.
 
