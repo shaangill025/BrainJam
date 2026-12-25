@@ -69,7 +69,8 @@ def _link_claims(c, into: str, key: str, claims: dict[str, str | None]) -> None:
         c.execute(f"INSERT INTO {into} VALUES({','.join('?' * len(values))})", values)
 
 
-def add_item(cfg: Config, file: Path) -> str:
+def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
+    """Store a question. With a session, also give it out."""
     x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list})
     key, criteria = x.get("key"), x.get("criteria")
     if bool(key) == bool(criteria):
@@ -94,7 +95,7 @@ def add_item(cfg: Config, file: Path) -> str:
         c.execute("INSERT INTO item(item_id,competency_id,form,prompt,rubric,validator,applies,created_at) VALUES(?,?,?,?,?,?,?,?)",
                   (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
         _link_claims(c, "item_claim(item_id,claim_id)", item, dict.fromkeys(claims))
-        return item
+        return _ask(c, item, session) if session else item
 
 
 def start(cfg: Config, mode: str, goal: str | None, minutes: int | None) -> str:
@@ -106,12 +107,12 @@ def start(cfg: Config, mode: str, goal: str | None, minutes: int | None) -> str:
 
 def end(cfg: Config, key: str) -> str:
     with _writing(cfg) as c:
-        _open_session(c, key)
+        open_session(c, key)
         c.execute("UPDATE session SET ended_at=? WHERE session_id=?", (precise(), key))
         return key
 
 
-def _open_session(c, key: str):
+def open_session(c, key: str):
     row = find(c, "session", key)
     if row["ended_at"]:
         raise BrainError("SESSION_ENDED", f"{key} ended at {row['ended_at'][:19]}Z", "Start a new one with: brain learner session start --mode MODE", 4)
@@ -119,24 +120,28 @@ def _open_session(c, key: str):
 
 
 def ask(cfg: Config, item: str, session: str) -> dict:
-    """Give out a question. Only the next answer to it in this session can count as observed."""
     with _writing(cfg) as c:
-        state = json.loads(_open_session(c, session)["resume_json"])
-        row = find(c, "item", item)
-        if row["validity"] != "usable":
-            raise BrainError("ITEM_NOT_USABLE", f"{item} is {row['validity']}", exit_code=4)
-        state["asked"][item] = precise()
-        c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
-        rubric = json.loads(row["rubric"])
-        return {"contract": "Question/1", "item_id": item, "session_id": session, "competency_id": row["competency_id"], "form": row["form"], "prompt": row["prompt"],
-                "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", [])}  # the key itself is never shown here
+        return _ask(c, item, session)
+
+
+def _ask(c, item: str, session: str) -> dict:
+    """Give out a question. Only the next answer to it in this session can count as observed."""
+    state = json.loads(open_session(c, session)["resume_json"])
+    row = find(c, "item", item)
+    if row["validity"] != "usable":
+        raise BrainError("ITEM_NOT_USABLE", f"{item} is {row['validity']}", exit_code=4)
+    state["asked"][item] = precise()
+    c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
+    rubric = json.loads(row["rubric"])
+    return {"contract": "Question/1", "item_id": item, "session_id": session, "competency_id": row["competency_id"], "form": row["form"], "prompt": row["prompt"],
+            "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", [])}  # the key itself is never shown here
 
 
 def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str) -> str:
     with _writing(cfg) as c:
         find(c, "competency", competency)
         if session:
-            _open_session(c, session)
+            open_session(c, session)
         key = new_id("intervention")
         c.execute("INSERT INTO intervention(intervention_id,competency_id,session_id,method,rationale,at) VALUES(?,?,?,?,?,?)", (key, competency, session, method, reason, precise()))
         update_level(c, competency)
@@ -152,7 +157,7 @@ def answer(cfg: Config, file: Path) -> tuple[str, str]:
     with _writing(cfg) as c:
         item, observed, at = find(c, "item", x["item_id"]), False, precise()
         if session := x.get("session_id"):
-            state = json.loads(_open_session(c, session)["resume_json"])
+            state = json.loads(open_session(c, session)["resume_json"])
             asked = state["asked"].pop(item["item_id"], None)
             observed = asked is not None
             if observed and x["assistance"] == "independent" and c.execute("SELECT 1 FROM intervention WHERE competency_id=? AND at>=?", (item["competency_id"], asked)).fetchone():

@@ -3,6 +3,7 @@ import json
 
 from ..core import db
 from ..core.config import Config
+from ..core.errors import BrainError
 from . import records
 
 
@@ -26,6 +27,33 @@ def _one(c, r) -> dict:
     return {"contract": "CompetencyStatus/1", **{k: r[k] for k in ("competency_id", "statement", "target_level", "highest_level", "independent_evidence_n", "last_independent_success_at",
                                                                  "review_due_at", "oldest_check_at", "currency")},
             "demonstrated_level": now.level, "delayed_check_pending": r["last_independent_success_at"] is not None and not now.delayed, "because": now.because, "missing": now.missing}
+
+
+def resume(cfg: Config, key: str | None = None) -> dict:
+    """What another agent needs to continue a session: recorded facts, not the old conversation."""
+    c = db.open_state(cfg.state)
+    try:
+        if not key:
+            row = c.execute("SELECT session_id FROM session WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1").fetchone()
+            if not row:
+                raise BrainError("SESSION_UNKNOWN", "No open session", "Start one with: brain learner session start --mode MODE")
+            key = row[0]
+        s = records.open_session(c, key)
+        asked = json.loads(s["resume_json"])["asked"]
+        waiting = max(asked, key=asked.get, default=None)
+        attempts = c.execute("""SELECT a.item_id, i.competency_id, i.prompt, a.final_outcome AS outcome, a.assistance, a.final_error_kind AS error_kind, a.at
+                                FROM attempt_effective a JOIN item i USING(item_id) WHERE a.session_id=? ORDER BY a.at, a.attempt_id""", (key,)).fetchall()
+        taught = c.execute("SELECT competency_id, method, rationale AS reason, at FROM intervention WHERE session_id=? ORDER BY at", (key,)).fetchall()
+        touched = {r["competency_id"] for r in [*attempts, *taught]} | {c.execute("SELECT competency_id FROM item WHERE item_id=?", (i,)).fetchone()[0] for i in asked}
+        skills = [_one(c, r) for r in c.execute("SELECT * FROM competency_status ORDER BY statement COLLATE NOCASE") if r["competency_id"] in touched]
+        below = [x for x in skills if (x["demonstrated_level"] or 0) < x["target_level"]]
+        low = min(below, key=lambda x: x["demonstrated_level"] or 0, default=None)
+        focus = f"Give out the waiting question again: {waiting}" if waiting else f"{low['competency_id']} {low['statement']}: {'; '.join(low['missing'])}" if low else "Choose the first skill" if not skills else "A question that needs several of these skills"
+        return {"contract": "SessionState/1", "session_id": key, "mode": s["mode"], "goal": s["goal"], "started_at": s["started_at"], "competencies": skills, "asked_item_ids": sorted({r["item_id"] for r in attempts} | set(asked)),
+                "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "next_focus": focus,
+                "evidence_note": "Levels are derived from recorded attempts. A model must not change them."}
+    finally:
+        c.close()
 
 
 def show(cfg: Config, key: str) -> dict:
