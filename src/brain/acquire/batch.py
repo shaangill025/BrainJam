@@ -15,6 +15,7 @@ from ..core.errors import BrainError
 from ..core.git import commit_as_brain
 from ..core.ids import new_id, now
 from ..core.revisions import finish_run, register_revision, scan_raw, sha, start_run
+from .address import rule
 from .store import doc_id_for, find_document, put
 from .text import canonical_url
 from .xarchive import read_xarchive
@@ -39,7 +40,7 @@ def import_items(cfg: Config, source: Path | None, *, tool: str | None = None, s
             if isinstance(item, Skip):
                 raise item
             item = _checked(item)
-            key = _name(item)
+            key = _name(item), _version(item)
             if key in seen:
                 raise Skip("the same item is in the file twice")
             seen.add(key)
@@ -152,6 +153,11 @@ def _name(item: dict) -> str:
     return f"{item['origin']}_{number if re.fullmatch(r'[A-Za-z0-9]{1,64}', number) else sha(number)[:12]}"
 
 
+def _version(item: dict) -> str | None:
+    found = rule(item["url"]) if item["address"] else None
+    return found.version if found else None
+
+
 def _links(item: dict):
     """Give (canonical address, relation, context). A bad link is left out; the item keeps its text."""
     for link in item["links"]:
@@ -174,12 +180,14 @@ def _preview(c, items) -> dict:
 
 
 def _find(c, item: dict) -> str:
+    if not item.get("platform_id"):
+        return find_document(c, [item["address"], canonical_url(item["url"], rules=False)]) or _name(item)
     row = c.execute("SELECT COALESCE(merged_into, doc_id) FROM document WHERE doc_id=?", (_name(item),)).fetchone()
     return row[0] if row else item["address"] and find_document(c, [item["address"]]) or _name(item)
 
 
 def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter) -> dict:
-    counts = Counter()
+    counts, twins = Counter(), []
     for start in range(0, len(items), GROUP):
         run, paths = new_id("run"), []
         with db.transaction(c):
@@ -191,12 +199,13 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
                     register_revision(c, m, path)
             for data, item in items[start:start + GROUP]:
                 try:
-                    doc_id, status, path = _one(cfg, c, data, item, sensitivity)
+                    doc_id, status, stored, same = _one(cfg, c, data, item, sensitivity)
                 except BrainError as e:
                     skipped["stored before with another sensitivity" if e.code == "BRAIN_E_SENSITIVITY_DIFFERS" else e.message] += 1
                     continue
                 counts[status] += 1
-                paths += [path] if path else []  # also an unchanged file: a stopped run can leave it outside Git
+                twins += [{"doc_id": doc_id, "same_as": same[0]["doc_id"]}] if same and status != "unchanged" else []
+                paths += stored  # also an unchanged file: a stopped run can leave it outside Git
                 for address, relation, context in _links(item):
                     target, new = _link_document(c, address, sensitivity)
                     counts["new_links"] += new
@@ -208,18 +217,18 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
                 start_run(c, run, "acquire")
                 finish_run(c, run, commit)
     waiting = c.execute("SELECT count(*) FROM job WHERE stage='fetch' AND status='pending'").fetchone()[0]
-    return {**{k: counts[k] for k in ("new_document", "new_revision", "unchanged", "link_only", "new_links")}, "links_waiting": waiting}
+    return {**{k: counts[k] for k in ("new_document", "new_revision", "unchanged", "link_only", "new_links")}, "links_waiting": waiting, "same_text": twins}
 
 
-def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, str | None]:
+def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, list[str], list[dict]]:
     if not (item.get("text") or "").strip():
         doc_id, new = _link_document(c, item["address"], sensitivity)
-        return doc_id, "link_only" if new else "unchanged", None
+        return doc_id, "link_only" if new else "unchanged", [], []
     title = " ".join((item.get("title") or item["text"]).split())[:80]
     meta = {"kind": item["kind"], "origin": item["origin"], "canonical_url": item["address"], "author": item.get("author"), "published_at": item.get("published_at"),
-            "title": title if sensitivity == "public" else _name(item), "extractor": EXTRACTOR}
-    done = put(cfg, c, data, item["text"], meta, sensitivity=sensitivity, doc_id=_find(c, item), steps=(item["url"],) if item["address"] else (), triage="indexed", scan=False)
-    return done["doc_id"], done["status"], done["path"]
+            "title": title if sensitivity == "public" else _name(item), "extractor": EXTRACTOR, "subject_version": _version(item)}
+    done = put(cfg, c, data, item["text"], meta, sensitivity=sensitivity, doc_id=_find(c, item), steps=(item["url"],) if item["address"] and not rule(item["url"]) else (), triage="indexed", scan=False)
+    return done["doc_id"], done["status"], done["paths"], done["same_text_as"]
 
 
 def _link_document(c, address: str, sensitivity: str) -> tuple[str, bool]:

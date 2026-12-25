@@ -32,6 +32,7 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
     end, fetcher, counts, reasons = time.monotonic() + max_minutes * 60, Fetcher(cfg), Counter(), Counter()
     c = db.open_state(cfg.state)
     pool, running, trouble, paused, stopped, streak = ThreadPoolExecutor(SITES), {}, Counter(), set(), "nothing is ready", 0
+    twins = []
     claimed, stop = set(), []  # Ctrl-C: finish the pages in progress, start no new ones
     before = {s: signal.signal(s, lambda *_: stop.append(1)) for s in (signal.SIGINT, signal.SIGTERM)}
     try:
@@ -67,6 +68,7 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
                 outcome = _record(cfg, c, job, status, reason, again)
                 claimed.discard(job["job_id"])
                 counts[outcome] += 1
+                twins += [{"doc_id": job["stored_as"], "same_as": job["same_text_as"]}] if outcome == "stored" and job.get("same_text_as") else []
                 trouble[host] = trouble[host] + 1 if again else 0
                 streak = streak + 1 if silent else 0
                 if streak >= OFFLINE and stopped != "network problem":
@@ -90,7 +92,7 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
         for number, handler in before.items():
             signal.signal(number, handler)
     return {"contract": "WorkResult/1", **{k: counts[k] for k in ("stored", "already_stored", "failed", "retry_later")}, "failed_by_reason": dict(reasons.most_common()),
-            "paused_sites": sorted(paused), "waiting": waiting, "stopped_by": stopped}, 0
+            "paused_sites": sorted(paused), "waiting": waiting, "stopped_by": stopped, "same_text": twins}, 0
 
 
 def recheck(cfg: Config) -> tuple[dict, int]:
@@ -155,6 +157,7 @@ def _one(cfg: Config, fetcher: Fetcher, job: dict) -> tuple[dict, str, str, bool
     private = job["sensitivity"] != "public"
     try:
         done = fetch_and_store(cfg, job["url"], fetcher, title=job["doc_id"] if private else None, sensitivity=job["sensitivity"], triage="indexed")
+        job |= {"stored_as": done["doc_id"], "same_text_as": done["same_text_as"][0]["doc_id"] if done["same_text_as"] else None}
         return job, done["status"], "", False, False
     except Refused as e:
         return job, e.status, e.reason, e.retryable, e.retryable and not e.answered
