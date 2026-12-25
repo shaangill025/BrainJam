@@ -20,7 +20,7 @@ Made by `brain dashboards` at 2026-12-24 09:00 UTC. It does not update itself. D
 | failed | 1 | The download failed. No text is stored. |
 | indexed only | 0 | Stored and in the search, not worked into the wiki |
 | queued | 1 | Stored, waits to be worked into the wiki |
-| synthesized | 2 | A wiki run recorded that its pages contain this source |
+| synthesized | 2 | A page quotes its newest text, or a wiki run recorded it |
 | set aside | 0 | Stored without useful text, not in the search |
 
 **Waiting for the wiki**, the newest first. Read one with `brain read REVISION`, or see all with `brain dashboards --json`:

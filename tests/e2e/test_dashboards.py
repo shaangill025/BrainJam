@@ -185,6 +185,20 @@ def test_claims_and_why_they_are_not_monitored(claimed):
     assert dash.numbers("Tracked claims")["under review"] == 1 and dash.todo()["decide_claims"] == (1, "brain claim list --recheck")
 
 
+def test_a_source_that_a_page_quotes_does_not_wait(claimed):
+    """No run named these sources with --source."""
+    dash = claimed
+    waits = lambda: (dash(), [dash.numbers("Sources by state")[k] for k in ("queued", "synthesized")], dash.todo().get("queued_sources", (0,))[0], [x["rev_id"] for x in dash.one["details"]["queued"]])[1:]
+    assert waits() == ([0, 4], 0, [])
+    put(dash.site, {**DOC, "Pools": f"{POOL} And one new sentence."}, "/free")
+    new = dash.b("ingest", f"http://{dash.site.host}/free")["rev_id"]
+    assert new.endswith(".r2") and waits() == ([1, 3], 1, [new])  # the page quotes only the older text
+    dash.wiki.human("wiki/concepts/p1.md", page(1, cite(new, POOL.replace("one hundred", "two hundred"), "clm-eeeeeeee")))
+    assert "QUOTE_NOT_FOUND" in codes(dash.b("wiki", "check", code=2)) and waits() == ([1, 3], 1, [new])
+    dash.wiki.human("wiki/concepts/p1.md", page(1, cite(new, POOL, "clm-eeeeeeee")))
+    assert waits() == ([0, 4], 0, [])
+
+
 def test_a_changed_source_is_not_checked_until_a_command_compares_it(claimed):
     dash, b = claimed, claimed.b
     b("claim", "list")
