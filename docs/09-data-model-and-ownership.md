@@ -46,6 +46,9 @@ erDiagram
 | Page | `id: pg-<8>` in frontmatter | The file is renamed or moved |
 | Claim | `^clm-<8>` block ID | The page is renamed, or the claim moves to another page |
 | Learner records | Random ID or ULID | Always |
+| Project | `prj-<8>` | The folder is scanned again. A folder that was removed and added again gets a new ID. |
+
+`project_dependency.version` holds all versions of the package, with a space between them; `?` is a version that is not clear. `meta` has the result of the last scan (`project:<id>`) and the packages that the user named for a source (`package:<subject or doc_id>`). So schema 5 is sufficient.
 
 A changed meaning creates a new claim. Its line in the page has `[supersedes:: clm-…]`, and the commit step derives `successor_id` from it. A wording correction keeps the ID.
 
@@ -138,6 +141,7 @@ Foreign keys have no cascade. A delete of evidence that something cites must fai
 | `claim_impact` | Stays. The reason of a rule or a model is replaced, because it quotes the source. The user's own reasons stay. | The table is append-only. This is the only exception: its update trigger is dropped and made again in the same transaction. |
 | All learner tables | Not changed | They cannot be created again. An answer or a question can contain words of the source. |
 | `run`, `project*`, `publication` | Not changed | No text of a source |
+| `meta`, `package:<doc_id>` | Deleted | It says what the source was about |
 
 **Tombstone.** One row in `meta`, `forgotten:<doc_id>`, has the time, the last removed revision and a state: `open`, `done` or `allowed`. `ingest`, `import`, `work` and `refresh` then refuse the source. `ingest` refuses a known address before it asks the site.
 

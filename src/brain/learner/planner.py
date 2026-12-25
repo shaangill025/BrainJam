@@ -18,15 +18,15 @@ SHARE = 4  # recall gets a quarter of the time before other work
 KNOWN = 3  # the level that a skill needs before the skills that build on it
 
 
-def plan(cfg: Config, minutes: int) -> dict:
-    waiting = schedule.due(cfg)["due"]
-    skills, after, urgent = _skills(cfg)
+def plan(cfg: Config, minutes: int, notes: dict | None = None) -> dict:
+    waiting = schedule.due(cfg, notes=notes)["due"]
+    skills, after, urgency = _skills(cfg)
     recall = [w for w in waiting if w["kind"] == "recall"]
     checks = [w for w in waiting if w["kind"] != "recall"]
     busy = {w["competency_id"] for w in checks}
     below = {k for k, s in skills.items() if (s["level"] or 0) < s["target_level"]}
     used_by = {p: skills[k]["statement"] for k, p in after if k in below or k in busy}  # a skill, and one that builds on it
-    checks.sort(key=lambda w: (w["competency_id"] not in used_by, w["due_at"]))
+    checks.sort(key=lambda w: (urgency.get(w["reassessment_id"]) != "before_migration", w["competency_id"] not in used_by, w["due_at"]))
     chosen, left = [], minutes
 
     def size(w):
@@ -63,9 +63,10 @@ def plan(cfg: Config, minutes: int) -> dict:
     steps = {"practice": sorted((s for s in ready if (s["level"] or 0) > 1 and rested(s)), key=lambda s: (first(s), s["last"])),
              "learn": sorted((s for s in ready if (s["level"] or 0) <= 1), key=lambda s: (first(s), s["level"] is None))}  # a started skill before a new one
 
-    review([w for w in checks if w["reassessment_id"] in urgent])
+    urgent = lambda w: urgency.get(w["reassessment_id"]) == "now"
+    review([w for w in checks if urgent(w)])
     remember(minutes // SHARE)
-    review([w for w in checks if w["reassessment_id"] not in urgent])
+    review([w for w in checks if not urgent(w)])
     for action in (lambda: step("learn"), lambda: step("practice"), lambda: remember(minutes)) if minutes >= LONG else (lambda: remember(minutes), lambda: step("practice"), lambda: step("learn")):
         action()
     for x in chosen:
@@ -84,11 +85,11 @@ def plan(cfg: Config, minutes: int) -> dict:
             out.append({"kind": "practice", "count": n, "why": "the last answer is less than a day old"})
     return {"contract": "SessionPlan/1", "minutes": minutes, "planned_minutes": minutes - left, "choices": chosen, "left_out": out,
             "ask": None if steps["learn"] or left < WORK["learn"][0] and (chosen or waiting) else "What do you want to be able to do?",
-            "note": "The minutes are estimates. brain does not know which skills your projects use."}
+            "note": "The minutes are estimates. Your projects count only for checks after a source change."}
 
 
-def _skills(cfg: Config) -> tuple[dict, list, set]:
-    """Each active skill with its level, the pairs (skill, skill to learn first), and the urgent checks."""
+def _skills(cfg: Config) -> tuple[dict, list, dict]:
+    """Each active skill with its level, the pairs (skill, skill to learn first), and the urgency of each open check."""
     c = db.open_state(cfg.state)
     try:
         skills = {r["competency_id"]: dict(r) for r in c.execute("SELECT competency_id, statement, target_level FROM competency WHERE active=1 ORDER BY created_at, competency_id").fetchall()}
@@ -96,7 +97,7 @@ def _skills(cfg: Config) -> tuple[dict, list, set]:
             now, (answers, taught, _) = records.measure(c, key), records.evidence(c, key)
             s.update(level=now.level, missing=now.missing, last=max([a["at"] for a in answers] + [at for at, _ in taught], default=None))
         after = [(k, p) for k, p in c.execute("SELECT competency_id, prereq_id FROM competency_prereq ORDER BY 1, 2") if k in skills and p in skills]
-        return skills, after, {r[0] for r in c.execute("SELECT reassessment_id FROM reassessment WHERE status='open' AND urgency='now'")}
+        return skills, after, dict(c.execute("SELECT reassessment_id, urgency FROM reassessment WHERE status='open'").fetchall())
     finally:
         c.close()
 

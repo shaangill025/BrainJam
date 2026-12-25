@@ -119,7 +119,7 @@ A verdict from a model is only a proposal. Only a person's verdict opens a reass
 
 - It opens one check for each skill that requires the claim, or a claim that this one replaced, and that reached level 2 at some time. Several claims of one release are one check.
 - The version comes from `--since`, from the stored version of the source, or from the heading of a changelog. All changes with the same package and version are one release. Without a version, a release is one new revision.
-- With a version, old questions about the claim end before it (`<0.28.0`), and `urgency` is `when_relevant`, because `brain` does not read projects yet. Without a version, the old questions are `obsolete`, and `urgency` is `now`.
+- With a version, old questions about the claim end before it (`<0.28.0`), and the registered projects set `urgency` ([15 §4](15-temporal-and-project-relationships.md#4-project-applicability)). Without projects it is `when_relevant`. Without a version, the old questions are `obsolete`, and `urgency` is `now`.
 - A check closes when each of its claims has a correct answer that is observed, without help, not multiple choice, for this version, and to a question that was written after the verdict. So the key of an old question cannot close it.
 - If the user grades this answer down later, the check is open again. Only the user can waive a check, in a terminal.
 - After the check, `delayed_check_pending` stays true until a correct answer comes at least 24 hours after the teaching. If the learner was taught, the next check is due after 7 days ([13 §6](13-learning-and-assessment.md#6-scheduling)).

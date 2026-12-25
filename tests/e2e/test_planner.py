@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 from test_candidates import C, lib  # noqa: F401
 from test_learner import RUBRIC, Learner
+from test_project import project
 from test_recheck import climb, decide, release
 
 DAY = 24
@@ -52,21 +53,20 @@ def test_e2e_18_45_minutes_with_an_urgent_recheck(lib, site):  # noqa: F811
     new = skill(x, "Choose a pool size")
     c = sqlite3.connect(lib.data / "state.sqlite")
     with c:
-        c.execute("UPDATE reassessment SET urgency='now', created_at='2027-01-20T09:00:00.000000Z'")  # the project module will set the urgency
+        c.execute("UPDATE reassessment SET created_at='2027-01-20T09:00:00.000000Z'")
     c.close()
+    folder = project(lib, "service", {"httpx": "0.28.1"})  # a project uses the new version, so the check is urgent
     at = 20 * DAY
     p = plan(x, 45, at)
     assert short(p) == [("source_changed", 15), ("skill_check", 5)] + [("recall", 1)] * 15 + [("practice", 10)]
-    assert p["choices"][0]["competency_id"] == changed and p["choices"][0]["reassessment_id"] and "a source changed" in p["choices"][0]["why"]
+    assert p["choices"][0]["competency_id"] == changed and p["choices"][0]["reassessment_id"] and "a source changed" in p["choices"][0]["why"] and "affects now service (0.28.1)" in p["choices"][0]["why"]
     assert [k["competency_id"] for k in p["choices"] if k["kind"] == "skill_check"] == [old]
     assert [k["mode"] for k in p["choices"]] == ["relearn"] + ["drill"] * 16 + ["practice"]
     assert short(plan(x, 60, at))[-2:] == [("recall", 1), ("learn", 25)] and plan(x, 60, at)["choices"][-1]["competency_id"] == new
     # an urgent recheck comes first in any time; without time to teach, it is only the question
     assert short(plan(x, 5, at)) == [("source_changed", 5)] and "only the question" in plan(x, 5, at)["choices"][0]["why"]
     assert short(plan(x, 20, at)) == [("source_changed", 15)] + [("recall", 1)] * 5
-    with (c := sqlite3.connect(lib.data / "state.sqlite")):
-        c.execute("UPDATE reassessment SET urgency='when_relevant'")
-    c.close()
+    lib("project", "remove", folder.name)
     late = plan(x, 13, at)  # not urgent: the skill check has waited longer
     assert short(late) == [("skill_check", 5), ("source_changed", 5)] + [("recall", 1)] * 3 and "1 day late" in late["choices"][1]["why"]
 

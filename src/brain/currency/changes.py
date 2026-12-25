@@ -6,7 +6,7 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, now
 from ..core.revisions import read_revision
-from . import candidates, comparison
+from . import applicability, candidates, comparison
 from .compare import compare, differences
 
 SHOWN = 4000  # characters of each side of one section
@@ -88,7 +88,7 @@ def show(cfg: Config, rev: str, private: bool = False) -> dict:
             if x.section and x.tier != "cosmetic":
                 old, new = differences(x)
                 texts.append({"section": x.section, "tier": x.tier, "untrusted_old": old[:SHOWN], "untrusted_new": new[:SHOWN], "cut": len(old) > SHOWN or len(new) > SHOWN})
-        return {"contract": "ChangeList/1", "ok": True, "changes": entries, "texts": texts}
+        return {"contract": "ChangeList/1", "ok": True, "changes": entries, "texts": texts, "applicability": applicability.of_revision(c, rev)}
     finally:
         c.close()
 

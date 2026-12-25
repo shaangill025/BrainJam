@@ -128,12 +128,12 @@ plan(minutes):
 | One topic: a skill at level 1 or lower | 20 to 60 | `socratic` |
 
 1. Urgent work comes first, also if nothing else fits. A recheck without time for teaching is only the question, because a correct answer closes it.
-2. Then recall gets a quarter of the time, and the other checks get the rest: first a skill that another one builds on, then the longest delay.
+2. Then recall gets a quarter of the time, and the other checks get the rest: first a source change that a project meets at its next upgrade, then a skill that another one builds on, then the longest delay.
 3. Free time gives one practical task and one topic. From 45 minutes, the topic comes before more recall. **Changed from the first design:** a topic is also possible in a shorter session if 20 minutes are free after the due work. The first rule left most of a session empty when little was due.
 4. A skill is a topic only if the skills before it have level 3. A practical task needs a day of rest after the last answer.
 5. The plan names the due work that does not fit. If 20 minutes are free and there is no skill to learn, it asks for a new topic.
 
-Project use is not in the order yet, because `brain` does not read projects (BL-24).
+Projects count only for checks after a source change: a project with the new version makes the check urgent, and the reason names the projects ([15 §4](15-temporal-and-project-relationships.md#4-project-applicability)). For all other work, `brain` does not know which skills a project needs.
 
 | Time | Typical content |
 |---|---|
