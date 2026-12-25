@@ -25,12 +25,14 @@ diagnose: 3-5 questions, easy to hard, no teaching; ask for confidence before fe
 choose focus: open reassessment > missing prerequisite > active misconception > due check > new goal
 loop:
   ask one question; stop
-  wrong -> narrower question that shows the contradiction; explain after 2-3 failures; test again from a new angle
+  wrong -> narrower question that shows the contradiction; full explanation after the second error; test again from a new angle
   explanation given -> record intervention (method, reason)
-  right -> sometimes challenge; later, unprompted, ask again in another form
+  right -> sometimes challenge; short explanation; later, unprompted, ask again in another form
   record attempt: response, criteria met, assistance given, error kind
 end: integrative problem; summary; next checks; optional wiki update through a normal run
 ```
+
+**Explanations** (2026-12-25). The first real session showed that a few sentences are not sufficient. A full explanation now has seven parts: the short answer, the idea of the learner, how it works, a diagram, an example, the limits and the source. The language follows the style of ASD-STE100. The case of the next question must not be in the explanation, and each explanation is recorded, so it cannot raise a level by itself.
 
 Reason for guidance before answers: in one trial, open access to a model raised practice grades by 48% and lowered later unaided grades by 17%. A guarded tutor largely removed the harm (R1-19).
 
