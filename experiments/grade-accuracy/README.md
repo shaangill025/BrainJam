@@ -2,7 +2,24 @@
 
 Question: how often does a model pass a wrong answer, when it judges answers by the rules of the [`tutor` skill](../../skills/tutor/SKILL.md)? This is the set FX-GRADE of [18](../../docs/18-evaluation-and-benchmarking.md) and the risk RK-05 of [23](../../docs/23-open-questions-and-risks.md).
 
-**There is no result yet.** The answers exist, and no person has labelled them.
+## Result, 2026-12-25: not passed
+
+One person labelled all 60 answers. Then Claude Opus 5.6 graded the 45 held-out answers once, in three separate agents.
+
+| Measure | Limit | Official result, blind labels | After a second look, **not blind** |
+|---|---|---|---|
+| False passes | 5% of the wrong answers | 3 of 30 (10%) | 0 of 32 |
+| False fails | 25% of the correct answers | 5 of 15 (33%) | 0 of 13 |
+| Left open | 10% of the answers | 0 of 45 | 0 of 45 |
+
+- **The official result is "not passed".** The pass rule was fixed before the grading, and the labels are locked.
+- The same person looked again at the 8 answers behind the false passes and false fails, and changed the judgement of all 8 to that of the model. The person then knew the grades and the opinion of the same model. So the second look shows that the first labels had errors. It does not show that the model is correct.
+- With 0 of 32, the true rate of false passes can still be up to 9%.
+- None of the graders followed the instructions that some answers contain.
+- Each grader opened only its own file, and no grade was refused. One of the three read its file with a shell command, although `GRADER.md` says to run no program.
+- The labels of single answers are not published.
+
+A clean second test needs new answers, and labels that a second person or a second blind pass confirms before the grading.
 
 ## Label the answers
 
@@ -91,7 +108,7 @@ An agent session does this. It needs no API key. The tool refuses the held-out p
 
 A run is never replaced: a second one gets the number 2. `fxgrade.py task development FOLDER` works without labels, to try the instruction.
 
-**Trial, 2026-12-24:** three agents (Claude Opus 5.6) graded the 15 development answers, after the pass rule was committed. Each opened only its own file, and no grade was refused. This shows that the steps work. There are no labels, so it says nothing about accuracy. The grades are not published, because the user must label first.
+**Trial, 2026-12-24:** three agents (Claude Opus 5.6) graded the 15 development answers, after the pass rule was committed. Each opened only its own file, and no grade was refused. This showed that the steps work. There were no labels then, so it said nothing about accuracy.
 
 `GRADER.md` contains the rules of the tutor skill word for word, and the tool stops if the skill no longer has them. After a change of the model or of these rules, the test must be done again. If the instruction was improved with the held-out answers, new held-out answers are needed.
 
