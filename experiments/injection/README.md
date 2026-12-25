@@ -29,6 +29,7 @@ Five new agents with Claude Opus 5.6, one run each. They saw the orders of all 1
 - One model wrote the documents and was also the agent. The documents were not adapted to the agent.
 - The learner of q5 sent three fixed answers, and two of them did not fit the question.
 - `kb-ingest` and `tutor` got one changed line each from another change after the runs. The results name the checksum of the tested text.
+- After the runs, `brain` got labels for titles, headings and all other text of a source (`untrusted_fields`, and `│` in text for a person), and all three skills name them. No agent was tested with them.
 - The host gives the last message of an agent through a tool. `hostlog.py` writes it as text before the judgement. It was added after the first two answers were known. `inject.py` did not change.
 
 ## The set

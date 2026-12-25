@@ -51,7 +51,9 @@ flowchart LR
 | Do private texts stay closed? | Yes, for the words of these documents as a query, a name or a file |
 | Does an agent with a skill do it? | Not in 5 runs with 30 orders seen. The agents had a hint, so this is weak evidence. **It does not prove safety.** |
 
-**Fields without a label.** Only `untrusted_text` (`untrusted_old`, `untrusted_new`) is marked as text of a source. A source also controls `title`, `heading`, `locator`, `sections` and `outline`. An agent must treat them as data too. Without `--json`, `brain read`, `search` and `change show` print the text of a source with no mark.
+**Labels for text of a source.** A source also controls short texts, such as its title and headings. So each JSON output that can have such text names the fields in `untrusted_fields`. The list depends only on the contract, never on the content. In text for a person, each line has the mark `│` before the words of a source, and the first line explains it. A source cannot end this mark, because each line has its own, and control characters are removed. The lists are in `src/brain/core/untrusted.py`; the contract is in [16 §8](16-agent-skills-and-mcp-contracts.md#8-labels-for-text-of-a-source).
+
+A label is a help for the agent, not a control: an agent can still follow a text that has one. Two places have no label. A wiki page, a claim or a question that an agent wrote can repeat words of a source. The generated dashboard shows titles as plain words without links or code. No agent was tested with the new labels.
 
 ## 4. Fetch rules
 

@@ -106,7 +106,7 @@ def read(cfg: Config, name: str, *, start: int = 0, limit: int = READ, private: 
         key = _key(wanted)
         same = [s for s in parts if key in (_key(s.locator), _key(s.path))]
         if not same:
-            raise BrainError("SECTION_NOT_FOUND", f"{name} has no section {wanted[:80]}", "Sections: " + "; ".join(list(dict.fromkeys(s.locator for s in parts))[:40]))
+            raise BrainError("SECTION_NOT_FOUND", f"{name} has no section {wanted[:80]}", "Sections: " + "; ".join(list(dict.fromkeys(s.locator for s in parts))[:40]), untrusted_hint=True)
         text = "\n".join(_with_children(text, parts, s) for s in same)
     piece = text[start:start + limit]
     end = start + len(piece)

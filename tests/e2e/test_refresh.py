@@ -253,6 +253,6 @@ def test_output_for_people(cited, site):
     put(site, {**DOC, "Pools": POOL.replace("one hundred", "20")})
     brain = Path(sys.executable).parent / "brain"
     out = subprocess.run([brain, "refresh", cited.doc], capture_output=True, text=True, env=cited.env)
-    assert "signal: Pools" in out.stdout and "RECHECK CLAIMS: clm-bbbbbbbb" in out.stdout and "1 checked: 1 changed" in out.stdout and "new revision: " in out.stderr
+    assert "signal: │ Pools" in out.stdout and "RECHECK CLAIMS: clm-bbbbbbbb" in out.stdout and "1 checked: 1 changed" in out.stdout and "new revision: " in out.stderr
     shown = subprocess.run([brain, "change", "show", re.search(r"-> (\S+)", out.stdout)[1]], capture_output=True, text=True, env=cited.env).stdout
-    assert f"- {POOL}\n+ {POOL.replace('one hundred', '20')}" in shown
+    assert f"- │ {POOL}\n+ │ {POOL.replace('one hundred', '20')}" in shown

@@ -7,6 +7,7 @@ from pathlib import Path
 from .core import db, doctor
 from .core.config import Config, data_dir, load, resolve
 from .core.errors import BrainError
+from .core.untrusted import explain, label, lines, words
 
 
 DASHBOARDS = ("knowledge",)  # each has a part in `_dashboards`
@@ -503,7 +504,7 @@ def _recheck_text(r: dict) -> str:
         out += [f"{x['reassessment_id']} {x['release']}{URGENCY[x['urgency']]}", *(f"   {line}" for line in _level_text(x["competency"])[:2])]
         for k in x["claims"]:
             out.append(f"   {'answered' if k['answered'] else 'CHANGED'}: {k['text'] or k['claim_id']}" + (f" NOW: {k['now']['text']}" if k["now"] else ""))
-            out.append(f"      {k['reason']} ({k['to_rev']}{', ' + k['section'] if k['section'] else ''})")
+            out.append(f"      {k['to_rev']}: {words(k['reason'] + (' (' + k['section'] + ')' if k['section'] else ''))}")
         out += _projects_text(x["projects"])
         out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
     return "\n".join(out) or "No skill needs a new check"
@@ -545,7 +546,7 @@ def _search_text(r: dict) -> str:
             out.append(title if r[layer] else f"{title}: nothing found")
             for h in r[layer]:
                 text = " ".join(h["untrusted_text"].split())
-                out.append(f"{h['rank']}. {h['title']} — {h['owner_id']}#{h['locator']}" + ("" if h["is_latest"] else " (older revision)") + f"\n   {text[:300]}{'…' if len(text) > 300 else ''}")
+                out += [f"{h['rank']}. {'' if h['is_latest'] else '(older revision) '}{words(h['title'] + ' — ' + h['owner_id'] + '#' + h['locator'])}", f"   {words(text[:300] + ('…' if len(text) > 300 else ''))}"]
     if r["words_not_found"]:
         out.append(f"Not found anywhere: {', '.join(r['words_not_found'])}")
     if r["private_hidden"]:
@@ -564,11 +565,11 @@ def _claims_text(r: dict) -> str:
             out.append(f"   replaced by {x['successor_id']}")
         for e in x["evidence"]:
             now = {True: "the same words are in", False: "THESE WORDS ARE NOT IN", None: "cannot be compared with"}
-            out.append(f"   {e['rev_id']}: \"{e['quote']}\"" + (f"; {now[e['in_newest']]} {e['newest_rev']}" if "newest_rev" in e else ""))
+            out.append(f"   {e['rev_id']}" + (f"; {now[e['in_newest']]} {e['newest_rev']}" if "newest_rev" in e else "") + ": " + words(f"\"{e['quote']}\""))
         for w in x["candidates"]:
-            out += [f"   MAY BE AFFECTED by {w['to_rev']}: {reason}" for reason in w["reasons"]]
+            out += [f"   MAY BE AFFECTED by {w['to_rev']}: {words(reason)}" for reason in w["reasons"]]
             if "opinion" in w:
-                out.append(f"   {w['opinion']['by']} says {w['opinion']['verdict']}: {w['opinion']['rationale']}")
+                out.append(f"   {w['opinion']['by']} says {w['opinion']['verdict']}: {words(w['opinion']['rationale'])}")
         out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
     if i := r.get("impact"):
         out += [f"   {len(i['opened'])} skills need a new check. See: brain learner recheck list" if i["opened"] else "   no skill needs a new check"] + ([f"   {len(i['questions'])} old questions are not used for the new rule"] if i["questions"] else [])
@@ -580,12 +581,12 @@ def _claims_text(r: dict) -> str:
 def _changes_text(changes: list[dict]) -> list[str]:
     out = []
     for x in changes:
-        out.append(f"{x['title'] if not x['private'] else x['doc_id']} — {x['from_rev']} -> {x['to_rev']}")
+        out.append(f"{x['from_rev']} -> {x['to_rev']} {'(private)' if x['private'] else words(x['title'])}")
         if x.get("now_at"):
-            out.append(f"   the page is now at {x['now_at']}")
+            out.append(f"   the page is now at {words(x['now_at'])}")
         if x["review_page"]:
             out.append("   MOST OF THE OLD TEXT IS GONE. Look at the page first: it can be a rewrite, or an error page.")
-        out += [f"   {s['tier']}: {s['section'] or 'the order of the sections'}" for s in x["sections"]]
+        out += [f"   {s['tier']}: {words(s['section']) if s['section'] else 'the order of the sections'}" for s in x["sections"]]
         if x["recheck"]:
             out.append(f"   RECHECK CLAIMS: {', '.join(x['recheck'])}")
         if x["to_compare"]:
@@ -595,14 +596,14 @@ def _changes_text(changes: list[dict]) -> list[str]:
 
 def _same_text(r: dict) -> list[str]:
     """brain never merges sources because of their text. The user decides what equal text means."""
-    out = [f"SAME TEXT: {x['doc_id']}{' (' + x['url'] + ')' if x['url'] else ''} has the same text. Both are kept, because equal text does not prove one source." for x in r.get("same_text_as", [])]
+    out = [f"SAME TEXT: {x['doc_id']} has the same text. Both are kept, because equal text does not prove one source.{' ' + words(x['url']) if x['url'] else ''}" for x in r.get("same_text_as", [])]
     pairs = r.get("same_text", [])
     out += [f"SAME TEXT: {x['doc_id']} and {x['same_as']}. Both are kept." for x in pairs[:10]]
     return out + ([f"SAME TEXT: {len(pairs) - 10} more. See them with --json."] if len(pairs) > 10 else [])
 
 
 def _refresh_text(r: dict) -> str:
-    out = _changes_text(r["changed"]) + [f"NOT CHECKED: {x['url']} — {x['status']}: {x['reason']}" for x in r["not_checked"]]
+    out = _changes_text(r["changed"]) + [f"NOT CHECKED, {x['status']}: {x['reason']} {words(x['url'])}" for x in r["not_checked"]]
     out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
     names = {"checked_recently": "checked in the last hours", "not_from_the_web": "not fetched from the web", "not_cited": "not cited in the wiki (add --all)",
              "not_due": "not due yet", "no_schedule": "without a schedule"}
@@ -618,7 +619,7 @@ def _schedule_text(r: dict) -> str:
     names, out = {"overdue": "OVERDUE", "due": "due", "waiting": "next check", "no_schedule": "no schedule"}, []
     for x in r["sources"]:
         when = f" since {x['due_at'][:10]}" if x["status"] in ("due", "overdue") and x["due_at"] else f" {x['due_at'][:10]}" if x["due_at"] else ""
-        out.append(f"{names[x['status']]}{when}: {x['title'] or '(private)'} — {x['policy']}, last checked {(x['last_checked_at'] or 'never')[:10]}, {len(x['claims'])} claims, {x['doc_id']}")
+        out.append(f"{names[x['status']]}{when}: {x['policy']}, last checked {(x['last_checked_at'] or 'never')[:10]}, {len(x['claims'])} claims, {x['doc_id']} {words(x['title']) if x['title'] else '(private)'}")
     waiting = sum(x["status"] in ("due", "overdue") for x in r["sources"])
     out = out or ["No such source. Choose one with: brain schedule set weekly <source>"]
     if waiting:
@@ -634,9 +635,12 @@ def _change_text(r: dict) -> str:
     out = _changes_text(r["changes"]) or ["No changes"]
     for x in r.get("applicability", []):
         if x["projects"]:
-            out += [f"YOUR PROJECTS, {x['package'] or 'package not known'} {x['version'] or 'version not known'} ({', '.join(x['sections'])}):", *_projects_text(x["projects"])]
+            out += [f"YOUR PROJECTS, {x['package'] or 'package not known'} {x['version'] or 'version not known'}: {words(', '.join(x['sections']))}", *_projects_text(x["projects"])]
     for t in r.get("texts", []):
-        out += ["", f"## {t['tier']}: {t['section']}", *(f"- {x}" for x in t["untrusted_old"].split("\n") if x.strip()), *(f"+ {x}" for x in t["untrusted_new"].split("\n") if x.strip())] + (["[cut]"] if t["cut"] else [])
+        out += ["", f"## {t['tier']}: {words(t['section'])}"]
+        for sign, side in (("- ", "untrusted_old"), ("+ ", "untrusted_new")):
+            out += lines("\n".join(x for x in t[side].splitlines() if x.strip()), sign)
+        out += ["[cut]"] if t["cut"] else []
     return "\n".join(out)
 
 
@@ -687,15 +691,17 @@ def _text(result: dict) -> str:
     if result.get("contract") == "DashboardResult/1":
         return _dashboards_text(result)
     if result.get("contract") == "ReadResult/1":
-        more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
-        return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
+        more = ["", f"[Continue with --from {result['next']}; {result['chars']} characters in total]"] if result["next"] else []
+        return "\n".join([f"{result['id']} {words(result['title'])}", "", *lines(result["untrusted_text"]), *more])
     if result.get("contract") == "RecheckResult/1":
-        return "\n".join([f"{result['checked']} pages checked, {len(result['set_aside'])} taken out of the search", *(f"   {x['url'] or x['doc_id']}: {x['reason']}" for x in result["set_aside"])])
-    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
-    lines += _same_text(result)
-    lines += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
-    lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
-    return "\n".join(lines + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in result.get("findings", [])])
+        return "\n".join([f"{result['checked']} pages checked, {len(result['set_aside'])} taken out of the search", *(f"   {x['doc_id']}: {x['reason']} {words(x['url'])}" for x in result["set_aside"])])
+    marked = result.get("untrusted_fields", [])
+    show = lambda k, v: (words if k in marked else str)(", ".join(v) if isinstance(v, list) else v)
+    out = [f"{k}: {show(k, v)}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text", "untrusted_fields") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
+    out += _same_text(result)
+    out += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
+    out += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
+    return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {show('detail', f['detail'])}" for f in result.get("findings", [])])
 
 
 def main() -> None:
@@ -703,13 +709,14 @@ def main() -> None:
     as_json = "--json" in argv
     try:
         result, code = _run(_parser().parse_args(argv))
-        print(json.dumps(result, ensure_ascii=False) if as_json else _text(result))
+        result = label(result)
+        print(json.dumps(result, ensure_ascii=False) if as_json else explain(_text(result)))
     except BrainError as e:
         code = e.exit_code
         if as_json:
             print(json.dumps(e.as_dict(), ensure_ascii=False))
         else:
-            print(f"{e.code}: {e.message}" + (f"\n{e.hint}" if e.hint else ""), file=sys.stderr)
+            print(explain(f"{e.code}: {e.message}" + (f"\n{words(e.hint) if e.untrusted_hint else e.hint}" if e.hint else "")), file=sys.stderr)
     except OSError as e:
         code = 3
         err = BrainError("FILE_SYSTEM", str(e), exit_code=3)

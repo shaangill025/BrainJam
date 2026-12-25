@@ -1,5 +1,6 @@
 """arXiv and GitHub addresses, and equal text at two addresses (E2E-32, and the arXiv and GitHub parts of E2E-39)."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -328,7 +329,7 @@ def test_e2e_32_equal_text_at_two_addresses(web, site):
     assert r["status"] == "new_document" and r["doc_id"] != first["doc_id"] and r["same_text_as"] == [{"doc_id": first["doc_id"], "url": a}]
     q = "SELECT target, detail, status FROM finding WHERE rule='possible_duplicate'"
     assert web.sql(q) == [(r["doc_id"], "The same text as " + first["doc_id"], "open")]
-    assert f"SAME TEXT: {first['doc_id']} ({a}) has the same text. Both are kept" in people(web, "ingest", b)
+    assert re.search(f"SAME TEXT: {first['doc_id']} has the same text. Both are kept.* │ {re.escape(a)}\n", people(web, "ingest", b))
     assert ingest(web, a)["same_text_as"] == [{"doc_id": r["doc_id"], "url": b}] and len(web.sql(q)) == 1  # one entry for a pair
     site.add("/a", ARTICLE.replace("five", "nine"))
     assert ingest(web, a)["same_text_as"] == [] and web.sql(q)[0][2] == "fixed"

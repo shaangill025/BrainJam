@@ -190,4 +190,4 @@ def test_claims_as_text(wiki):
     import subprocess, sys
     from pathlib import Path
     out = subprocess.run([Path(sys.executable).parent / "brain", "claim", "show", A], capture_output=True, text=True, env=wiki.b.env).stdout
-    assert out.startswith(f"{A} current, sourced: It waits") and "wiki/concepts/p0.md:" in out and OLD in out and "new -> current" in out
+    assert f"\n{A} current, sourced: It waits" in out and "wiki/concepts/p0.md:" in out and f'│ "{OLD}"' in out and "new -> current" in out
