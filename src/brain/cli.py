@@ -447,12 +447,21 @@ def _changes_text(changes: list[dict]) -> list[str]:
     return out
 
 
+def _same_text(r: dict) -> list[str]:
+    """brain never merges sources because of their text. The user decides what equal text means."""
+    out = [f"SAME TEXT: {x['doc_id']}{' (' + x['url'] + ')' if x['url'] else ''} has the same text. Both are kept, because equal text does not prove one source." for x in r.get("same_text_as", [])]
+    pairs = r.get("same_text", [])
+    out += [f"SAME TEXT: {x['doc_id']} and {x['same_as']}. Both are kept." for x in pairs[:10]]
+    return out + ([f"SAME TEXT: {len(pairs) - 10} more. See them with --json."] if len(pairs) > 10 else [])
+
+
 def _refresh_text(r: dict) -> str:
     out = _changes_text(r["changed"]) + [f"NOT CHECKED: {x['url']} — {x['status']}: {x['reason']}" for x in r["not_checked"]]
     out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
     names = {"checked_recently": "checked in the last hours", "not_from_the_web": "not fetched from the web", "not_cited": "not cited in the wiki (add --all)"}
     if any(r["skipped"].values()):
         out.append("Skipped: " + ", ".join(f"{n} {names[k]}" for k, n in r["skipped"].items() if n))
+    out += _same_text(r)
     if r["changed"]:
         out.append("See the text with: brain change show <new revision>")
     return "\n".join(out)
@@ -496,7 +505,8 @@ def _text(result: dict) -> str:
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
     if result.get("contract") == "RecheckResult/1":
         return "\n".join([f"{result['checked']} pages checked, {len(result['set_aside'])} taken out of the search", *(f"   {x['url'] or x['doc_id']}: {x['reason']}" for x in result["set_aside"])])
-    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims") and v not in (None, [])]
+    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
+    lines += _same_text(result)
     lines += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
     lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
     return "\n".join(lines + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in result.get("findings", [])])

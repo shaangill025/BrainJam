@@ -5,6 +5,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from ..core.errors import BrainError
 from ..core.markdown import CODE_SPAN, fences
+from .address import rule
 
 TRACKING = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid)$")
 ACTIVE = re.compile(r"<(/?)(script|style|iframe|object|embed)\b", re.I)
@@ -14,7 +15,8 @@ X_HOSTS = {f"{sub}{name}.com" for sub in ("", "www.", "mobile.", "m.") for name 
 X_POST = re.compile(r"/(?:\w+|i/web)/status/(\d{1,25})(?:/|$)")
 
 
-def canonical_url(url: str) -> str:
+def canonical_url(url: str, rules: bool = True) -> str:
+    """The name of the source at this address. Without `rules`: the name that a document from before the arXiv and GitHub rules has."""
     try:
         u = urlsplit(url.strip())
         port, host = u.port, u.hostname
@@ -27,6 +29,8 @@ def canonical_url(url: str) -> str:
         raise BrainError("URL_HAS_CREDENTIALS", "The address contains a user name or password", "Remove it and try again")
     if host in X_HOSTS and (post := X_POST.match(u.path)):
         return f"https://x.com/i/status/{post.group(1)}"  # the number is the identity; a user name can change
+    if rules and (known := rule(url)):
+        return known.name
     host = f"[{host}]" if ":" in host else host
     if port and port != {"http": 80, "https": 443}[scheme]:
         host += f":{port}"
