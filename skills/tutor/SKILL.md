@@ -70,16 +70,93 @@ Then show the map from `status` and propose where to start. The user can choose 
    | `shows` | If wrong because of an idea that is already recorded: `[{"id": "mis-…", "learner_quote": "<their words>"}]` |
 
 4. React:
-   - **Wrong:** do not give the answer. Ask a narrower question whose answer contradicts what they said. Do not put the correct rule into the question. It is still a hint: the next answer is `hinted` or `guided`. After two or three failures, explain in a few sentences: their idea, why it fails, the correct idea, an example, and where it is in the material. Then record it and ask about the same point from another side:
+   - **Wrong:** do not give the answer. Ask a narrower question whose answer contradicts what they said. Do not put the correct rule into the question. It is still a hint: the next answer is `hinted` or `guided`. After the second wrong answer about the same point, or when they say that they do not know, give a **full explanation** (section "How to explain"). Then record it and ask about the same point from another side:
      `brain learner taught <skill> --session <session> --method "<contrast | worked example | explanation>" --reason "<the error>" --json`
    - **Vague:** it is not correct yet. Ask what exactly happens.
-   - **Right:** go on, or sometimes challenge it: "Are you sure? What if …?"
+   - **Partly right:** say which part is right, in their words. Ask one question about the missing part. If the next answer still misses it, give a full explanation.
+   - **Right:** sometimes challenge it first: "Are you sure? What if …?" Then give a **short explanation**: why it is right, how it works inside, and one limit or a case where it is different. A diagram helps here too, if there are steps or parts.
    - Record **every** explanation, also a short one. Without the record, the answers in this session cannot count as delayed.
 5. Come back to an earlier skill now and then, without a warning.
 
 Precise words are the encouragement. Do not praise an answer that is not correct, and do not say that the learner knew something that they did not say.
 
-**The user can say:** `just tell me` (explain now, record it, ask again later), `harder`, `easier`, `show progress` (the map), `I disagree` (give them `brain learner grade <attempt>`; they run it in a terminal, you cannot), `stop`.
+**The user can say:** `just tell me` (a full explanation now, record it, ask again later), `more detail` (the next layer: the inside, a second example, the edge cases), `shorter`, `harder`, `easier`, `show progress` (the map), `I disagree` (give them `brain learner grade <attempt>`; they run it in a terminal, you cannot), `stop`.
+
+## How to explain
+
+An explanation comes after an answer, never before or with a question. Section 2, reviews, the probe of a recheck and `exam` have none. In an `exam`, explain at the end.
+
+A full explanation has these parts, in this order, each with a short heading. Most need 200 to 400 words and one diagram. If it needs more, it has two ideas: explain one, ask, then explain the other.
+
+| Part | Content |
+|---|---|
+| 1. The short answer | One or two sentences that answer the question |
+| 2. Your idea | What they said, in their words, which part of it is right, and why the rest fails |
+| 3. How it works | The mechanism, step by step: what acts, on what, in which order, and why |
+| 4. Diagram | See below |
+| 5. Example | One real case with real commands, values or code. Follow it through the steps of part 3 |
+| 6. Limits | Where the rule stops, what looks similar but is different, and the usual mistake |
+| 7. Source | The page or the passage. Mark each point that comes from your general knowledge |
+
+A short explanation has parts 1, 3 and 6, in 60 to 150 words.
+
+**Language: simplified technical English (the style of ASD-STE100).**
+
+- One idea in each sentence. At most 20 words for an instruction and 25 for a description.
+- Active voice and present tense: "The classifier reads the command", not "the command is read".
+- One word for one thing, always the same. Explain a technical word when you use it first.
+- Give the actor, the action and the condition. No idioms, no filler, no "simply" or "just".
+- Use a list for steps, and a table to compare. Put commands and names in `code`.
+- Simple language does not mean less content. Do not leave out the reason or a condition to make a sentence short.
+
+**Diagrams.** Choose the one that shows the point:
+
+| The point is | Use |
+|---|---|
+| An order of steps or decisions | A flow chart |
+| Who sends what to whom, or when | A sequence or a timeline |
+| What contains or limits what | Layers or boxes |
+| Which case gives which result | A table |
+| Numbers that you compare | A bar chart, only with numbers from the material |
+
+- If you have a tool that shows a picture in the conversation, use it for a diagram with more than about five parts. If not, draw with text in a code block, at most 70 characters wide. Use Mermaid only if you know that it is shown as a picture here.
+- Every label is a word from the explanation. Say in one sentence before it what to look at.
+- Show only what the material says, or what you marked as general knowledge. Do not invent numbers.
+- Leave out a diagram that only repeats one sentence. One good diagram is sufficient.
+
+**Do not use up the next question.** Plan it before you explain. Its case must not be in the text, the example or the diagram. After an explanation, stop and ask: do not explain more until they answer.
+
+An example of the size and the style, for the answer "the read timeout is the maximum time for the download":
+
+````text
+**The short answer.** The read timeout limits the silence between two pieces
+of data. It does not limit the whole download.
+
+**Your idea.** You said "the maximum time for the download". It is right that
+the client stops when the limit ends. But the client starts the count again
+each time data arrives.
+
+**How it works.**
+1. The client waits for data and starts a clock.
+2. Data arrives. The client sets the clock to zero and waits again.
+3. No data arrives for 5 seconds. The client stops with `ReadTimeout`.
+
+**Diagram.** Look at the gaps, not at the total time. The limit is 5 seconds.
+
+  data        data        data           stop
+   |----4 s----|----4 s----|------5 s------|
+   0           4           8              13   seconds
+
+**Example.** `httpx.get(url, timeout=5.0)` loads a large file. A piece comes
+every 4 seconds. The download takes 10 minutes, and no timeout occurs.
+
+**Limits.** A slow server that always sends a little can hold the client for
+hours. If you need a limit for the total time, you must add it yourself.
+The connect timeout is different: it limits only the start of the connection.
+
+**Source.** [the page and the part that you read]. The sentence about hours is
+from my general knowledge.
+````
 
 ## Wrong ideas
 
@@ -97,7 +174,7 @@ One error is only a suspicion. `brain` sets the status from the answers; you can
 | `needs` | What to do |
 |---|---|
 | `test` | Ask a new question without teaching first. The idea must lead to one wrong answer, and other errors to a different one |
-| `correction` | Explain in this order: their idea, why it fails, the correct idea, an example. Record it with `taught` |
+| `correction` | Give a full explanation. Part 2 has the most weight: their idea, and why it fails. Record it with `taught` |
 | `check` | On another day, ask a new question that the idea would get wrong. Two correct answers without help to different questions, on two days, close it |
 
 Each such question names the idea and its answer: `"misconceptions": [{"id": "mis-…", "predicts": "<the wrong answer that this idea leads to>"}]`. Write it before the learner answers. Best is a practical question with a `key` whose answer is one value: then `brain` compares the predicted answer itself. With `criteria`, you compare, and use `shows` if the answer has the predicted idea. Do not use `mcq`: a choice proves too little.
@@ -141,7 +218,7 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 | `skill_check` | Ask a **new** question that applies the skill, with the purpose `delayed`. Do not repeat an old one |
 | `recall` | Give out the same question again: `brain learner ask <item_id> --session <session>`, with the purpose `delayed`. Do not change its words |
 
-Do not say which answer you expect, and do not say how long ago it was learned. After each answer, record it and give the correct answer in one sentence. If the user needs more than that, end this session and teach in a `socratic` one. At the end, say when the next question is due (`next_due_at`). `brain` sets the dates. They are a default for all people, not fitted to this person. Nothing reminds the user, so say it.
+Do not say which answer you expect, and do not say how long ago it was learned. After each answer, record it and give the correct answer in one sentence. If the user needs more than that, end this session and teach in a `socratic` one, with a full explanation. At the end, say when the next question is due (`next_due_at`). `brain` sets the dates. They are a default for all people, not fitted to this person. Nothing reminds the user, so say it.
 
 For a fact that the learner must know by heart, such as a name, a default or a command, add a question with the form `recall`. Only these get a schedule of their own. Two or three in a session are enough.
 
