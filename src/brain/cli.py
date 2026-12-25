@@ -142,6 +142,12 @@ def _parser() -> Parser:
     group = learner.add_parser("attempt", help="answers").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("add", parents=[common], help="store an answer from a file with one Attempt/1 object")
     s.add_argument("file", type=Path)
+    group = learner.add_parser("misconception", help="wrong ideas behind errors").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("add", parents=[common], help="record a wrong idea that an answer shows, or a possible shared cause, from a file with one Misconception/1 object")
+    s.add_argument("file", type=Path)
+    s = group.add_parser("list", parents=[common], help="show each wrong idea with its status, its reason and the answers that show it")
+    s.add_argument("competency", nargs="?")
+    s.add_argument("--all", action="store_true", help="also the rejected ones")
     group = learner.add_parser("recheck", help="skills that a source change affects").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("list", parents=[common], help="show the open checks: what changed, and which skill needs a new answer")
     s.add_argument("competency", nargs="?")
@@ -304,6 +310,11 @@ def _learner(cfg: Config, a) -> dict:
         return done(session_id=records.end(cfg, a.session))
     if what == ("session", "resume"):
         return report.resume(cfg, a.session)
+    if a.action == "misconception":
+        from .learner import misconceptions
+        if a.verb == "list":
+            return misconceptions.listing(cfg, a.competency, a.all)
+        return done(misconception_id=records.add_misconception(cfg, a.file))
     if a.action == "recheck":
         from .currency import recheck
         return recheck.waiting(cfg, a.competency, a.private) if a.verb == "list" else recheck.waive(cfg, a.recheck, a.reason)
@@ -367,7 +378,7 @@ def _level_text(x: dict) -> list[str]:
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
 
 
-WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "practice": "practical task", "learn": "topic"}
+WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "misconception": "WRONG IDEA", "practice": "practical task", "learn": "topic"}
 
 
 def _plan_text(r: dict) -> str:
@@ -379,6 +390,17 @@ def _plan_text(r: dict) -> str:
 def _due_text(r: dict) -> str:
     out = [f"{WORK_NAMES[x['kind']]}: {x['statement']} ({x['why']}{', ' + str(x['days_late']) + (' day late' if x['days_late'] == 1 else ' days late') if x['days_late'] else ''}) {x['item_id'] or x['competency_id']}" for x in r["due"]]
     return "\n".join((out or ["Nothing is due"]) + ([f"After that: {r['next_due_at'][:10]}"] if r["next_due_at"] else []))
+
+
+def _ideas_text(r: dict) -> str:
+    needs = {"test": "a question that it would get wrong", "correction": "an explanation, and then a question that it would get wrong", "check": "a correct answer on another day to a question that it would get wrong"}
+    out = []
+    for x in r["misconceptions"]:
+        out += [f"{x['misconception_id']} {x['statement']}", f"   {x['status']}: {x['because']}", f"   wrong because: {x['why_wrong']}", f"   correct: {x['correction']}"]
+        out += [f"   {len(x['members'])} ideas can have this cause: {', '.join(x['members'])}"] if x["members"] else []
+        out += [f"   {o['at'][:10]} {o['skill']}: \"{' '.join(o['response'].split())[:200]}\"" for o in x["seen"]]
+        out += [f"   needs {needs[x['needs']]}"] if x["needs"] else []
+    return "\n".join(out) or "No wrong idea is recorded"
 
 
 def _recheck_text(r: dict) -> str:
@@ -510,6 +532,8 @@ def _text(result: dict) -> str:
         return _due_text(result)
     if result.get("contract") == "SessionPlan/1":
         return _plan_text(result)
+    if result.get("contract") == "MisconceptionList/1":
+        return _ideas_text(result)
     if result.get("contract") in ("LearnerExportResult/1", "LearnerImportResult/1"):
         return _exchange_text(result)
     if result.get("contract") == "RecheckList/1":

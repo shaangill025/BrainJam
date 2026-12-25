@@ -8,7 +8,7 @@ from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, precise
-from . import policy, schedule
+from . import misconceptions, policy, schedule
 
 MODES = ("study", "socratic", "drill", "practice", "exam", "onboard", "relearn")
 FORMS = ("mcq", "recall", "explain", "derive", "apply", "debug", "design", "teach", "transfer")
@@ -16,7 +16,6 @@ ASSISTANCE = ("independent", "open_book", "hinted", "guided", "ai_produced")
 PURPOSES = ("diagnostic", "practice", "check", "delayed", "transfer", "reassessment")
 ERRORS = ("misconception", "slip", "gap", "guess")
 OUTCOMES = {"c": "correct", "p": "partial", "i": "incorrect", "s": "incorrect", "v": "void"}
-GUESS = 25  # percent of confidence or less
 
 
 @contextmanager
@@ -70,9 +69,13 @@ def _link_claims(c, into: str, key: str, claims: dict[str, str | None], also: se
         c.execute(f"INSERT INTO {into} VALUES({','.join('?' * len(values))})", values)
 
 
+def add_misconception(cfg: Config, file: Path) -> str:
+    return misconceptions.add(cfg, _message(file, "Misconception/1", {"statement": str, "why_wrong": str, "correction": str}, {"attempt_id": str, "learner_quote": str, "members": list}))
+
+
 def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
     """Store a question. With a session, also give it out."""
-    x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list})
+    x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list, "misconceptions": list})
     key, criteria = x.get("key"), x.get("criteria")
     if bool(key) == bool(criteria):
         raise BrainError("LEARNER_INPUT", "A question needs `key` or `criteria`, not both", "`key`: the accepted answers, which brain compares itself. `criteria`: what a correct answer must say, one yes-or-no point each")
@@ -92,6 +95,8 @@ def add_item(cfg: Config, file: Path, session: str | None = None) -> str | dict:
     rubric = {"key": key} if key else {"criteria": [{"id": r["id"], "text": r["text"], "required": r.get("required", True)} for r in criteria]}
     with _writing(cfg) as c:
         find(c, "competency", x["competency_id"])
+        if "misconceptions" in x:  # kept with the rubric, which never changes after an answer
+            rubric["misconceptions"] = misconceptions.predictions(c, x["misconceptions"], key, lambda text: _plain(text, x["form"]))
         item = new_id("item")
         c.execute("INSERT INTO item(item_id,competency_id,form,prompt,rubric,validator,applies,created_at) VALUES(?,?,?,?,?,?,?,?)",
                   (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
@@ -136,7 +141,7 @@ def _ask(c, item: str, session: str) -> dict:
     c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
     rubric = json.loads(row["rubric"])
     return {"contract": "Question/1", "item_id": item, "session_id": session, "competency_id": row["competency_id"], "form": row["form"], "prompt": row["prompt"],
-            "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", [])}  # the key itself is never shown here
+            "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", []), "misconceptions": rubric.get("misconceptions", [])}  # the key itself is never shown here
 
 
 def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str) -> str:
@@ -153,7 +158,7 @@ def teach(cfg: Config, competency: str, session: str | None, method: str, reason
 def answer(cfg: Config, file: Path) -> tuple[str, str]:
     """Store one answer. Returns (attempt, competency)."""
     x = _message(file, "Attempt/1", {"item_id": str, "response": str, "assistance": ASSISTANCE, "purpose": PURPOSES},
-                 {"session_id": str, "criteria": list, "learner_confidence": int, "error_kind": ERRORS, "grader_model": str, "subject_version": str, "seconds": int})
+                 {"session_id": str, "criteria": list, "learner_confidence": int, "error_kind": ERRORS, "grader_model": str, "subject_version": str, "seconds": int, "shows": list})
     if not 0 <= x.get("learner_confidence", 0) <= 100 or x.get("seconds", 0) < 0:
         raise BrainError("LEARNER_INPUT", "`learner_confidence` is 0 to 100 and `seconds` is not negative")
     with _writing(cfg) as c:
@@ -179,12 +184,24 @@ def answer(cfg: Config, file: Path) -> tuple[str, str]:
                                             (session, item["item_id"])).fetchone():
             raise BrainError("NOT_A_SLIP", "A slip needs a correct answer to the same question without help in the same session", "Leave error_kind out. The user can mark a slip with: brain learner grade", 4)
         if outcome == "correct":
-            kind = "guess" if kind == "guess" or x.get("learner_confidence", 100) <= GUESS else None
+            kind = "guess" if kind == "guess" or x.get("learner_confidence", 100) <= policy.GUESS else None
+        shows = x.get("shows", [])
+        if not all(isinstance(m, dict) and set(m) == {"id", "learner_quote"} and isinstance(m["id"], str) for m in shows):
+            raise BrainError("LEARNER_INPUT", "Each entry of `shows` needs `id` and `learner_quote`: the words that show this wrong idea")
+        for m in shows:
+            misconceptions.can_show(x["response"], m["learner_quote"], outcome, kind, x.get("learner_confidence"), x["assistance"])
+        shown = [m["id"] for m in shows]
+        if "key" in rubric and outcome == "incorrect" and not misconceptions.no_idea(kind, x.get("learner_confidence")) and x["assistance"] != "ai_produced":  # brain compares a predicted answer itself
+            shown += [m["id"] for m in rubric.get("misconceptions", []) if _plain(m["predicts"], item["form"]) == _plain(x["response"], item["form"])]
+        if shown:
+            kind = "misconception"
         key = new_id("attempt")
         c.execute("""INSERT INTO attempt(attempt_id,session_id,item_id,item_version,response,criteria_json,outcome,assistance,assistance_basis,error_kind,learner_confidence,grader,grader_model,purpose,subject_version,seconds,at)
                      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                   (key, session, item["item_id"], item["version"], x["response"], json.dumps(criteria, ensure_ascii=False), outcome, x["assistance"], "observed" if observed else "self_report", kind,
                    x.get("learner_confidence"), grader, x.get("grader_model") if grader == "llm" else None, x["purpose"], x.get("subject_version"), x.get("seconds"), at))
+        for m in shown:
+            misconceptions.see(c, m, key, item["competency_id"])
         update_level(c, item["competency_id"])
         return key, item["competency_id"]
 
@@ -268,6 +285,7 @@ def stored_level(c, competency: str) -> int | None:
 def update_level(c, competency: str) -> bool:
     """Add an event if the level is not the last one. Old events stay. The next checks follow from the same answers."""
     schedule.sync(c, competency)
+    misconceptions.sync(c)
     new = measure(c, competency)
     if new.level is None or new.level == stored_level(c, competency):  # void answers alone cannot take a level away without a new answer
         return False
