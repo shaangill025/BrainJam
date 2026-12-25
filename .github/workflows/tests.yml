@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:  # by hand, on any branch, with macOS
+  workflow_dispatch:  # by hand, on any branch
 
 permissions:
   contents: read
@@ -23,11 +23,9 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python: ["3.12", "3.13"]
-        # A macOS machine can take 5 to 10 minutes to start, so a pull request does not wait for one. It runs after the merge.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[]' || '[{"os":"macos-latest","python":"3.13"}]') }}
     env:
       UV_PYTHON: ${{ matrix.python }}
-      UV_PYTHON_PREFERENCE: only-managed  # the Python on the macOS machines cannot load SQLite extensions, and doctor reports it
+      UV_PYTHON_PREFERENCE: only-managed  # the same Python on each machine
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -36,3 +34,65 @@ jobs:
       - run: uv sync --locked
       - run: git --version && uv run python --version
       - run: uv run pytest -n auto --durations=5
+
+  # A Mac at GitHub starts in about 5 seconds or not at all. GitHub itself tries another one only after 5 minutes, and gives up after 15.
+  # This job restarts the macOS run after one minute without a start. It has the result of the macOS tests. It runs no code of this repository.
+  macos:
+    name: macOS
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Restart the macOS tests until a machine starts
+        run: |
+          api="repos/$GH_REPO/actions/runs"
+          run=
+          for _ in $(seq 20); do
+            run=$(gh api "$api?head_sha=$SHA&event=push" -q '[.workflow_runs[] | select(.path == ".github/workflows/macos.yml") | .id][0] // ""' || true)
+            [ -n "$run" ] && break
+            sleep 3
+          done
+          [ -n "$run" ] || { echo "::error::There is no macOS run for this commit"; exit 1; }
+          echo "https://github.com/$GH_REPO/actions/runs/$run"
+
+          # sets: status, conclusion, and the number of steps that started ("wait none 0" if GitHub does not answer)
+          look() {
+            read -r status conclusion steps < <(gh api "$api/$run/attempts/$attempt/jobs" \
+              -q '.jobs[0] | "\(.status) \(.conclusion // "none") \([.steps[]? | select(.started_at)] | length)"' || echo "wait none 0") || true
+          }
+
+          for try in 1 2 3 4 5 6 7 8 9 10; do
+            attempt=$(gh api "$api/$run" -q .run_attempt)
+            begin=$SECONDS
+            look
+            while [ "$status" != completed ] && [ "$steps" = 0 ] && [ $((SECONDS - begin)) -lt 60 ]; do sleep 5; look; done
+            if [ "$steps" != 0 ]; then
+              echo "Try $try: a machine started"
+              while [ "$status" != completed ]; do sleep 10; look; done
+              echo "macOS tests: $conclusion"
+              [ "$conclusion" = success ] && exit 0
+              echo "::error::The macOS tests ended with: $conclusion"
+              exit 1
+            fi
+            echo "Try $try: no machine after $((SECONDS - begin)) seconds"
+            [ "$try" = 10 ] && break
+            [ "$status" = completed ] || gh api -X POST "$api/$run/cancel" --silent || true
+            for i in $(seq 30); do
+              [ "$(gh api "$api/$run" -q .status || true)" = completed ] && break
+              [ "$i" = 15 ] && { gh api -X POST "$api/$run/force-cancel" --silent || true; }
+              sleep 3
+            done
+            gh api -X POST "$api/$run/rerun" --silent
+            for _ in $(seq 20); do
+              [ "$(gh api "$api/$run" -q .run_attempt || true)" -gt "$attempt" ] 2>/dev/null && break
+              sleep 2
+            done
+          done
+          echo "::error::GitHub had no macOS machine in 10 tries. No test failed. Restart this job later."
+          exit 1
