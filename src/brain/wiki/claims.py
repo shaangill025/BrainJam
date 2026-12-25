@@ -232,3 +232,13 @@ def last_text(cfg: Config, key: str) -> str | None:
     last = git(cfg.vault, "log", "-1", "--format=%H", f"-S^{key}", "--", "wiki", check=False)
     line = git(cfg.vault, "grep", "-h", "-F", "-e", f"^{key}", f"{last}^", "--", "wiki", check=False) if last else ""
     return claim_text(line.split("\n")[0]) or None
+
+
+def behind(cfg: Config, c) -> bool:
+    """Does the registry describe older pages than the last commit? Commands that write bring it up to date. This only looks."""
+    before, head = synced(c), git(cfg.vault, "rev-parse", "--verify", "--quiet", "HEAD", check=False)
+    if not head or before == head:
+        return False
+    if not before or not _exists(cfg, before):
+        return bool(before or read(cfg, head, quotes=False))
+    return bool(git(cfg.vault, "diff", "--name-only", before, head, "--", "wiki"))

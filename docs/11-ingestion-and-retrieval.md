@@ -157,7 +157,20 @@ Rules come first. The model cost is zero until a document is `queued`.
 | Bookmark with no link and under 40 words | `indexed` |
 | Everything else in a bulk import | `indexed` |
 
-`dashboards/knowledge.md` shows counts by state: captured, failed, indexed only, queued, synthesized. An answer that relies on unsynthesized evidence says so.
+`brain dashboards` writes `dashboards/knowledge.md` with the counts by state. Each source is in exactly one:
+
+| State | Meaning |
+|---|---|
+| captured | Only the address is known. It waits for `brain work`, or it is a post on X, which `brain` does not fetch. |
+| failed | The download failed and is not tried again by itself |
+| indexed only | Stored and in the search, not worked into the wiki |
+| queued | Stored, waits to be worked into the wiki |
+| synthesized | A wiki run named this source with `--source`. This is a record of the run, not a proof that the page covers the source. |
+| set aside | Stored, but without useful text. Not in the search. |
+
+An address that leads to another stored source is not counted. The other parts of the page are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
+
+An answer that relies on unsynthesized evidence says so.
 
 ## 6. Refresh
 

@@ -65,8 +65,8 @@ class Staged:
         return self.cache[name]
 
 
-def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None) -> tuple[dict, int]:
-    """A list in `claims` receives the tracked claims of the pages."""
+def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None, pages: dict | None = None) -> tuple[dict, int]:
+    """A list in `claims` receives the tracked claims of the pages, and a dictionary in `pages` their properties."""
     known, vault = vault, vault or cfg.vault
     if staged and not known:  # the hook can run in a clone or another worktree
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
@@ -78,6 +78,8 @@ def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: 
     c.run()
     if claims is not None:
         claims += c.claims
+    if pages is not None:
+        pages |= {name: c.properties.get(name, {}) for name in c.pages}
     findings = c.findings
     if staged:
         c.changes(files)
@@ -118,7 +120,7 @@ class _Check:
             doc, _, seq = rev.rpartition(".r")
             if seq.isdigit():
                 self.newest[doc] = max(self.newest.get(doc, 0), int(seq))
-        self.sources, self.ids, self.linked = {}, {}, defaultdict(set)
+        self.sources, self.ids, self.linked, self.properties = {}, {}, defaultdict(set), {}
 
     def add(self, severity: str, code: str, target: str, detail: str, line: int | None = None, link: str = ""):
         self.findings.append({"severity": severity, "code": code, "target": f"{target}:{line}" if line else target, "detail": detail, "link": link})
@@ -191,6 +193,7 @@ class _Check:
         if head is None:
             return self.add("error", "FRONTMATTER_MISSING", name, f"The page needs: {', '.join(REQUIRED)}")
         f = {k: v.strip().strip("\"'") for k, v in re.findall(r"^([\w-]+):[ \t]*(.*)$", head, re.M)}
+        self.properties[name] = f
         if absent := [k for k in REQUIRED if not f.get(k)]:
             self.add("error", "FRONTMATTER_MISSING", name, f"Missing: {', '.join(absent)}")
         if found := LEARNER_KEYS & f.keys():

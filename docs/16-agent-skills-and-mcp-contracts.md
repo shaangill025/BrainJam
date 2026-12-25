@@ -61,7 +61,7 @@ brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--se
 brain crawl <seed> --scope … [--dry-run]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
 brain schedule list [SOURCE…] [--due] [--private] | set never|on_demand|weekly|monthly SOURCE…
-brain status [--cost]                          brain dashboards
+brain status [--cost]  (not built)             brain dashboards [knowledge]
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
@@ -84,6 +84,8 @@ brain mcp --profile read|author|learn
 `brain forget` is built. Its output is `ForgetResult/1`. For an agent, a pipe or `--json` it shows the list and changes nothing (`not_confirmed`). No option confirms it. An agent shows the list and gives the user the command. It uses `--allow` only if the user wants the source again.
 
 `brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
+
+`brain dashboards` is built for `dashboards/knowledge.md`. Its output is `DashboardResult/1`: the path, what needs attention with the command for each entry, and the complete lists of queued and failed sources and open findings. It writes only in `dashboards/`. If `copy` is not null, the user had changed the page: the agent must say so and name the copy. The rules are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
 
 ## 5. MCP server
 

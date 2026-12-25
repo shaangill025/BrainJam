@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..core import db, forgotten
 from ..core.config import Config
+from ..core.dashboards import FOLDER, ours, plain
 from ..core.errors import BrainError
 from ..core.git import git, git_bytes, remove_as_brain
 from ..core.ids import new_id, now
@@ -134,23 +135,43 @@ def _names(doc: str) -> re.Pattern:
     return re.compile(rf"(?<!\w){re.escape(doc)}(?!\w)")
 
 
-def _copies(cfg: Config, doc: str, words: list[str]) -> dict[str, list[Path]]:
+def _long(names: list[str | None]) -> list[str]:
+    """A short title can be a common word, so only a longer one shows that a text is about the source."""
+    return [x for x in names if x and len(x) > 12]
+
+
+def _shown(words: list[str]) -> list[str]:
+    """Also as a dashboard writes them: some characters are changed, and a long text is cut."""
+    return [x for x in dict.fromkeys([*words, *map(plain, words)]) if x]
+
+
+def _generated(p: Path) -> bool:
+    """A dashboard as `brain` wrote it. A page that was changed by hand, and each copy of one, has the user's text."""
+    return ".edited-" not in p.name and ours(p.read_bytes())
+
+
+def _under(root: Path) -> list[Path]:
+    return [p for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink()]
+
+
+def _copies(cfg: Config, doc: str, quotes: list[str], names: list[str | None]) -> dict[str, list[Path]]:
     """Files that only `brain` writes, and that can contain the source: patches of aborted edits, and dashboards."""
-    found = {}
-    for kind, root in (("aborted", cfg.data / "aborted"), ("dashboards", cfg.vault / "dashboards")):
-        found[kind] = [p for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink() and ((t := p.read_bytes().decode(errors="replace")) and (_names(doc).search(t) or any(w in t for w in words)))]
-    return found
+    def with_any(files, words):
+        return [p for p in files if (t := p.read_bytes().decode(errors="replace")) and (_names(doc).search(t) or any(w in t for w in words))]
+    return {"aborted": with_any(_under(cfg.data / "aborted"), quotes + _long(names)),
+            "dashboards": with_any(filter(_generated, _under(cfg.vault / FOLDER)), _shown(quotes + [x for x in names if x]))}
 
 
-def _pages(cfg: Config, doc: str, quotes: list[str]) -> list[dict]:
+def _pages(cfg: Config, doc: str, quotes: list[str], names: list[str | None]) -> list[dict]:
     """Each line of the user's own files that still names or quotes the source. These files are never changed here."""
     out = []
-    for folder in NOTES:
-        for p in sorted((cfg.vault / folder).rglob("*.md")):
-            if p.is_symlink() or not p.is_file():
+    for folder in (*NOTES, FOLDER):
+        words = _shown(quotes + _long(names)) if folder == FOLDER else quotes
+        for p in _under(cfg.vault / folder):
+            if p.suffix != ".md" or folder == FOLDER and _generated(p):
                 continue
             for i, line in enumerate(p.read_bytes().decode(errors="replace").split("\n"), 1):
-                if _names(doc).search(line) or any(q in line for q in quotes):
+                if _names(doc).search(line) or any(w in line for w in words):
                     out.append({"file": p.relative_to(cfg.vault).as_posix(), "line": i, "quote": _quote(line) if folder == "wiki" else None})
     return out
 
@@ -196,8 +217,8 @@ def _plan(cfg: Config, c, doc: str) -> dict:
     marks = ",".join("?" * len(keys))
     count = lambda table, column: c.execute(f"SELECT count(DISTINCT {column}) FROM {table} WHERE claim_id IN ({marks})", keys).fetchone()[0]
     quotes = list(dict.fromkeys(e["quote"] for e in evidence))
-    copies = _copies(cfg, doc, quotes + [x for x in (d["title"], d["canonical_url"]) if x and len(x) > 12])
-    pages = _pages(cfg, doc, quotes)
+    names = [d["title"], d["canonical_url"]]
+    copies, pages = _copies(cfg, doc, quotes, names), _pages(cfg, doc, quotes, names)
     paths = [r[0] for r in c.execute("SELECT md_path FROM revision WHERE doc_id=? ORDER BY seq", (doc,))]
     nothing = mark and forgotten.blocked(mark) and mark["state"] != "open" and not any(files.values()) and not any(copies.values())
     history = _history(cfg, doc, paths)
@@ -209,7 +230,7 @@ def _plan(cfg: Config, c, doc: str) -> dict:
             "same_content": shared, "claims": claims, "pages": pages, "history": history,
             "learning": {"skills": count("competency_claim", "competency_id"), "questions": count("item_claim", "item_id"),
                          "verdicts": c.execute("SELECT count(*) FROM claim_impact i JOIN change_event e USING(change_id) WHERE e.doc_id=? AND i.basis='human'", (doc,)).fetchone()[0]},
-            "backups": _backups(cfg, c), "next": _next(cfg, doc, paths, bool(pages), bool(history["commits"]))}
+            "backups": _backups(cfg, c), "next": _next(cfg, doc, paths, {p["file"].startswith(FOLDER + "/") for p in pages}, bool(history["commits"]))}
 
 
 def _scope(p: dict) -> str:
@@ -230,11 +251,13 @@ def _backups(cfg: Config, c) -> list[str]:
     return list(dict.fromkeys(folders))
 
 
-def _next(cfg: Config, doc: str, paths: list[str], pages: bool, history: bool) -> list[dict]:
-    """What is left for the user. `brain` runs none of it."""
+def _next(cfg: Config, doc: str, paths: list[str], pages: set[bool], history: bool) -> list[dict]:
+    """What is left for the user. `brain` runs none of it. `pages`: True for a dashboard with the user's text, False for another page."""
     vault = shlex.quote(str(cfg.vault))
     out = [{"step": "Edit the pages that still quote the source, in a normal wiki run. brain wiki check lists them.", "command": "brain wiki check"},
-           {"step": "After these edits, make the search index again. The old one can still have the words of the old pages.", "command": "brain rebuild"}] if pages else []
+           {"step": "After these edits, make the search index again. The old one can still have the words of the old pages.", "command": "brain rebuild"}] if False in pages else []
+    if True in pages:
+        out.append({"step": "The listed files in dashboards/ have text that you wrote, so brain keeps them. They also name the source. Move what you need to notes/, then delete these files.", "command": None})
     if history:
         lines = f"perl -ni -e {shlex.quote(rf'if (/\b{doc}\b/) {{ $d = 1; next }} next if $d && /^( {{2,}}|\t)\S/; $d = 0; print; $d = 0 if eof')}"
         tree = f"rm -f raw/*/{doc}.r*.md; for d in {' '.join(NOTES)}; do [ ! -d $d ] || find $d -type f -name '*.md' -exec {lines} {{}} +; done"
@@ -264,7 +287,7 @@ def _finish(cfg: Config, doc: str) -> None:
         files = _files(cfg, c, doc)
         evidence = [r[0] for r in c.execute("SELECT quote FROM claim_evidence JOIN revision v USING(rev_id) WHERE v.doc_id=?", (doc,))]
         d = c.execute("SELECT title, canonical_url FROM document WHERE doc_id=?", (doc,)).fetchone()
-        copies = _copies(cfg, doc, evidence + [x for x in d if x and len(x) > 12])
+        copies = _copies(cfg, doc, evidence, list(d))
         paths = {r[0] for r in c.execute("SELECT md_path FROM revision WHERE doc_id=?", (doc,))} | {p.relative_to(cfg.vault).as_posix() for p in files["raw"]}
         _rows(c, doc, group)
         for p in [*files["raw"], *files["restricted"], *files["originals"], *copies["aborted"], *copies["dashboards"], *_leftovers(cfg)]:
