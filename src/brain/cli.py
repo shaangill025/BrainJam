@@ -103,6 +103,8 @@ def _parser() -> Parser:
     s.add_argument("competency", nargs="?")
     s = learner.add_parser("due", parents=[common], help="what to ask today: failed checks, source changes, skill checks and recall questions")
     s.add_argument("--days", type=int, default=0, help="also what is due in the next days")
+    s = learner.add_parser("plan", parents=[common], help="choose what to do in the time that you have, with a reason for each choice")
+    s.add_argument("--minutes", type=int, required=True)
     s = learner.add_parser("show", parents=[common], help="show one skill with its questions, answers and level history")
     s.add_argument("competency")
     s = learner.add_parser("grade", parents=[common], help="the user judges an answer, in a terminal")
@@ -316,6 +318,13 @@ def _learner(cfg: Config, a) -> dict:
             raise BrainError("USAGE", "--days is 0 to 365")
         recheck.settle(cfg)
         return schedule.due(cfg, a.days)
+    if a.action == "plan":
+        from .currency import recheck
+        from .learner import planner
+        if not 5 <= a.minutes <= 480:
+            raise BrainError("USAGE", "--minutes is 5 to 480")
+        recheck.settle(cfg)
+        return planner.plan(cfg, a.minutes)
     if a.action == "taught":
         return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
     if a.action == "grade":
@@ -341,9 +350,17 @@ def _level_text(x: dict) -> list[str]:
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
 
 
+WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "practice": "practical task", "learn": "topic"}
+
+
+def _plan_text(r: dict) -> str:
+    out = [f"{x['minutes']:3} min  {WORK_NAMES[x['kind']]}: {x['statement']} ({x['why']}) {x['item_id'] or x['competency_id']}" for x in r["choices"]]
+    out += [f"Not in this plan: {x['count']} x {WORK_NAMES[x['kind']]}, {x['why']}" for x in r["left_out"]]
+    return "\n".join([f"Plan: {r['planned_minutes']} of {r['minutes']} minutes", *out, *([r["ask"]] if r["ask"] else []), r["note"]])
+
+
 def _due_text(r: dict) -> str:
-    names = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question"}
-    out = [f"{names[x['kind']]}: {x['statement']} ({x['why']}{', ' + str(x['days_late']) + (' day late' if x['days_late'] == 1 else ' days late') if x['days_late'] else ''}) {x['item_id'] or x['competency_id']}" for x in r["due"]]
+    out = [f"{WORK_NAMES[x['kind']]}: {x['statement']} ({x['why']}{', ' + str(x['days_late']) + (' day late' if x['days_late'] == 1 else ' days late') if x['days_late'] else ''}) {x['item_id'] or x['competency_id']}" for x in r["due"]]
     return "\n".join((out or ["Nothing is due"]) + ([f"After that: {r['next_due_at'][:10]}"] if r["next_due_at"] else []))
 
 
@@ -462,6 +479,8 @@ def _text(result: dict) -> str:
         return _learner_text(result)
     if result.get("contract") == "DueList/1":
         return _due_text(result)
+    if result.get("contract") == "SessionPlan/1":
+        return _plan_text(result)
     if result.get("contract") == "RecheckList/1":
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":

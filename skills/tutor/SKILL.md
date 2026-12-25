@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, asks what is due today, or asks what they must learn again after a source changed. Not for a quick factual question.
+description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, says how many minutes they have, asks what is due today, or asks what they must learn again after a source changed. Not for a quick factual question.
 ---
 
 # Teach one topic
@@ -11,7 +11,8 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 
 - A quick question ("what is X?") gets a direct answer and no quiz. If you are not sure, ask once: "A short explanation, or a study session with recorded answers?"
 - Run `brain learner status --json`. If `brain` is missing or not set up, say that nothing will be recorded, and teach without it. Do not ask the user to set up a wiki.
-- `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
+- If the user names a time ("I have 30 minutes") and no topic, use the plan below. With a topic, teach that topic.
+- Without a time, `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
 - If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the short recheck below. The user decides.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
@@ -86,9 +87,24 @@ Precise words are the encouragement. Do not praise an answer that is not correct
 3. Report for each skill: the level, what it rests on, what help was given, and what `missing` says. Do not call time or the number of questions progress. A level needs answers on another day, so say when to come back: tomorrow or later.
 4. If the session found something that belongs in the wiki, offer it. Change the wiki only after a yes, in a run with `--op learn`, by the rules in `SCHEMA.md`, with quotes from the sources. **Errors of the learner never go into `wiki/`.**
 
+## A plan for the time of the user
+
+`brain learner plan --minutes <N> --json` chooses the work. Show each choice in one line with its minutes and the reason in plain words, then what is not in the plan (`left_out`). Put the recall questions in one line. Do not add or change choices yourself. The user can change the plan: then follow the user. If `ask` is not null, ask this question. The answer is a new topic.
+
+Do the choices in this order. Start a new session with the `mode` of the choice, and `--minutes`, when the mode changes, and end the one before.
+
+| `kind` | What to do |
+|---|---|
+| `source_changed` | The recheck below. If `why` says "only the question", do steps 1 to 3 and do not teach |
+| `forgotten`, `skill_check`, `recall` | The reviews below |
+| `practice` | One new practical task without help, with the purpose `check`, that gives what `why` says is needed. Give feedback after it |
+| `learn` | Teach this skill, from section 1. It is one skill, so do not divide it, and ask one or two questions in section 2. After 45 minutes, propose a break |
+
+The minutes are estimates. When the time ends, stop after the present question, and say what is left. Do not start a choice that does not fit.
+
 ## Reviews: what is due today
 
-Use a session of its own with `--mode drill`, and do not teach in it. Take the entries of `due` from the top; they are in the order of urgency. If time is short, use at most a quarter of it for recall questions, about one minute each. A skill check needs about five minutes.
+Use a session of its own with `--mode drill`, and do not teach in it. Take the entries of `due`, or of the plan, from the top; they are in the order of urgency.
 
 | `kind` | What to do |
 |---|---|
