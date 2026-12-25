@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, or asks what they must learn again after a source changed. Not for a quick factual question.
+description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, asks what is due today, or asks what they must learn again after a source changed. Not for a quick factual question.
 ---
 
 # Teach one topic
@@ -11,6 +11,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 
 - A quick question ("what is X?") gets a direct answer and no quiz. If you are not sure, ask once: "A short explanation, or a study session with recorded answers?"
 - Run `brain learner status --json`. If `brain` is missing or not set up, say that nothing will be recorded, and teach without it. Do not ask the user to set up a wiki.
+- `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
 - If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the short recheck below. The user decides.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
@@ -30,7 +31,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 
 ## 2. Find the starting point
 
-Say how many skills there are. Do not name one if its name helps with a question that you will ask now. Say that you will ask 3 to 5 questions, from easy to hard, without teaching. Give only "recorded" after each answer. If `status` shows an older skill with `delayed_check_pending`, or one that needs an answer a day after teaching, make it one of these questions.
+Say how many skills there are. Do not name one if its name helps with a question that you will ask now. Say that you will ask 3 to 5 questions, from easy to hard, without teaching. Give only "recorded" after each answer. Do not check older skills here: a session in which you teach does not count as a later check. Use the reviews.
 
 Then show the map from `status` and propose where to start. The user can choose another skill.
 
@@ -85,6 +86,21 @@ Precise words are the encouragement. Do not praise an answer that is not correct
 3. Report for each skill: the level, what it rests on, what help was given, and what `missing` says. Do not call time or the number of questions progress. A level needs answers on another day, so say when to come back: tomorrow or later.
 4. If the session found something that belongs in the wiki, offer it. Change the wiki only after a yes, in a run with `--op learn`, by the rules in `SCHEMA.md`, with quotes from the sources. **Errors of the learner never go into `wiki/`.**
 
+## Reviews: what is due today
+
+Use a session of its own with `--mode drill`, and do not teach in it. Take the entries of `due` from the top; they are in the order of urgency. If time is short, use at most a quarter of it for recall questions, about one minute each. A skill check needs about five minutes.
+
+| `kind` | What to do |
+|---|---|
+| `source_changed` | The recheck below, in its own session |
+| `forgotten` | The last check was not correct. Ask a new question about the same point, with the purpose `delayed` |
+| `skill_check` | Ask a **new** question that applies the skill, with the purpose `delayed`. Do not repeat an old one |
+| `recall` | Give out the same question again: `brain learner ask <item_id> --session <session>`, with the purpose `delayed`. Do not change its words |
+
+Do not say which answer you expect, and do not say how long ago it was learned. After each answer, record it and give the correct answer in one sentence. If the user needs more than that, end this session and teach in a `socratic` one. At the end, say when the next question is due (`next_due_at`). `brain` sets the dates. They are a default for all people, not fitted to this person. Nothing reminds the user, so say it.
+
+For a fact that the learner must know by heart, such as a name, a default or a command, add a question with the form `recall`. Only these get a schedule of their own. Two or three in a session are enough.
+
 ## Recheck after a source change
 
 The world changed, not the learner. So the level stays, and you teach only the difference.
@@ -94,7 +110,7 @@ The world changed, not the learner. So the level stays, and you teach only the d
 3. If the answer is right without help, `brain` closes the check. Do not teach. If a check has more than one claim, ask about each claim with `"answered": false`.
 4. If it is wrong, say it in this order: the old rule, why it is wrong now, the new rule, from which version, and where it is in the source. Record it: `brain learner taught … --method contrast`.
 5. Practise with cases of the old and the new version in turn. The learner first says which rule applies. Use the purpose `reassessment` here too, so an error does not lower the level, but leave `"claims"` out of these questions, so they cannot close the check.
-6. Ask a **new** question as in step 2, without help. Then run `status` and say what `last_recheck` says. If `delayed_check_pending` is true, propose another day.
+6. Ask a **new** question as in step 2, without help. Then run `status` and say what `last_recheck` says. If `delayed_check_pending` is true, propose another day: `due` shows it then.
 
 Name the skills in `may_be_affected`, but do not test them for this reason. If the user does not want a check, give them `brain learner recheck waive <id> --reason "…"`. They run it in a terminal, you cannot.
 

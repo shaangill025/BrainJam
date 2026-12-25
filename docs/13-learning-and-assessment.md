@@ -48,7 +48,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 
-**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules, misconceptions, the planner and the export are not built. Until schedules exist, the skill asks for a second session on another day. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). Misconceptions, the planner and the export are not. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
 
 ## 4. Mastery policy `p1`
 
@@ -91,6 +91,16 @@ There is no total score.
 
 - **Recall items:** `py-fsrs` 6.x (MIT), default parameters, target retention 0.9. Rating: wrong = Again, correct with help = Hard, correct = Good, quick and confident = Easy. The package keeps its default parameters below 512 next-day reviews (R1-04), so the interface says "default schedule".
 - **Skills:** checks at about 7, 30 and 90 days. These intervals are guesses. A failed check opens a `forgotten` reassessment.
+
+**Working now** (`src/brain/learner/schedule.py`): `brain learner due [--days N]` lists what to ask until the end of the day, the most urgent first, each with a reason. Nothing runs in the background, so nothing reminds the user.
+
+- A schedule is computed from the recorded answers, like a level. A new grade changes it, and nobody can set a date.
+- **Recall:** only questions with the form `recall`. There are no steps of minutes and no random days. Quick and confident means at most 10 seconds and at least 90% confidence. A guess counts as wrong, an answer that `brain` did not observe as Hard, and the work of an AI not at all. The longest interval is one year.
+- **Skills:** the first correct answer without help starts the steps of 7, 30 and 90 days; then a check every 90 days. A check counts from one day before its date. An earlier correct answer changes nothing. Recall and multiple-choice questions are not skill checks.
+- **Teaching starts the steps again,** also teaching in a session that has no record of it.
+- A wrong or partly correct answer to a check that is due, or one with the purpose `delayed` at least 24 hours later, opens a `forgotten` reassessment. The next correct answer without help closes it, and the steps start again. An earlier one opens nothing, and a slip opens nothing.
+- Questions about a claim that is replaced or retired, and questions for versions that ended, have no schedule.
+
 - FSRS does not predict skill, transfer or currency. If a rule changes, the new rule is a new item. The old item gets a version range and stays only for projects on the old version.
 - Knowledge tracing models are not used. One learner gives too little data, and simple models perform about as well (R1-16 to R1-18).
 

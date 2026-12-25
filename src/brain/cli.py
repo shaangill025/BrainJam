@@ -101,6 +101,8 @@ def _parser() -> Parser:
     learner = sub.add_parser("learner", help="skills, questions, answers and levels").add_subparsers(dest="action", required=True, parser_class=Parser)
     s = learner.add_parser("status", parents=[common], help="show each skill with its level, the reasons and what is missing")
     s.add_argument("competency", nargs="?")
+    s = learner.add_parser("due", parents=[common], help="what to ask today: failed checks, source changes, skill checks and recall questions")
+    s.add_argument("--days", type=int, default=0, help="also what is due in the next days")
     s = learner.add_parser("show", parents=[common], help="show one skill with its questions, answers and level history")
     s.add_argument("competency")
     s = learner.add_parser("grade", parents=[common], help="the user judges an answer, in a terminal")
@@ -307,6 +309,13 @@ def _learner(cfg: Config, a) -> dict:
         if bool(a.item) == bool(a.new):
             raise BrainError("USAGE", "Name a question, or use --new with a file")
         return records.add_item(cfg, a.new, a.session) if a.new else records.ask(cfg, a.item, a.session)
+    if a.action == "due":
+        from .currency import recheck
+        from .learner import schedule
+        if not 0 <= a.days <= 365:
+            raise BrainError("USAGE", "--days is 0 to 365")
+        recheck.settle(cfg)
+        return schedule.due(cfg, a.days)
     if a.action == "taught":
         return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
     if a.action == "grade":
@@ -327,7 +336,15 @@ def _level_text(x: dict) -> list[str]:
     last = x["last_recheck"]
     if last and last["status"] == "satisfied":
         out.append(f"   rechecked{' for ' + last['target_version'] if last['target_version'] else ''} on {last['at'][:10]}" + (", a check on a later day is still open" if x["delayed_check_pending"] else ""))
+    if x["review_due_at"]:
+        out.append(f"   next question due on {x['review_due_at'][:10]}")
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
+
+
+def _due_text(r: dict) -> str:
+    names = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question"}
+    out = [f"{names[x['kind']]}: {x['statement']} ({x['why']}{', ' + str(x['days_late']) + (' day late' if x['days_late'] == 1 else ' days late') if x['days_late'] else ''}) {x['item_id'] or x['competency_id']}" for x in r["due"]]
+    return "\n".join((out or ["Nothing is due"]) + ([f"After that: {r['next_due_at'][:10]}"] if r["next_due_at"] else []))
 
 
 def _recheck_text(r: dict) -> str:
@@ -443,6 +460,8 @@ def _text(result: dict) -> str:
         return _task_text(result)
     if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1", "SessionState/1"):
         return _learner_text(result)
+    if result.get("contract") == "DueList/1":
+        return _due_text(result)
     if result.get("contract") == "RecheckList/1":
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":

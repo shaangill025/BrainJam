@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 BASE32 = "abcdefghijklmnopqrstuvwxyz234567"
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 SHORT = {"page": "pg-", "claim": "clm-", "competency": "cmp-", "item": "itm-", "misconception": "mis-"}
-LONG = {"attempt": "att-", "change": "chg-", "reassessment": "rea-", "run": "run-", "finding": "fnd-", "session": "ses-", "intervention": "int-"}
+LONG = {"attempt": "att-", "change": "chg-", "reassessment": "rea-", "run": "run-", "finding": "fnd-", "session": "ses-", "intervention": "int-", "schedule": "sch-"}
 
 
 def new_id(kind: str) -> str:
