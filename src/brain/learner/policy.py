@@ -37,7 +37,9 @@ def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: l
     if not correct and not any(a["final_outcome"] == "partial" for a in answers):
         return Level(0, [f"{_count(len(answers), 'answer')}, none correct"], ["one correct or partly correct answer"], False)
     if not any(a["form"] != "mcq" and a["assistance"] != "ai_produced" for a in correct):
-        return Level(1, ["only multiple choice, partly correct answers or work of an AI"], ["a correct answer in your own words"], False)
+        kinds = {"a partly correct answer": any(a["final_outcome"] == "partial" for a in answers), "multiple choice": any(a["form"] == "mcq" for a in correct),
+                 "work of an AI": any(a["assistance"] == "ai_produced" for a in correct)}
+        return Level(1, [f"only {' and '.join(k for k, seen in kinds.items() if seen)}"], ["a correct answer in your own words"], False)
     if not alone and not any(a["form"] in PRODUCTION and a["assistance"] in ("independent", "open_book", "hinted") for a in correct):
         return Level(2, ["a correct answer with guidance"], ["a practical task with at most hints, or a correct answer without help"], False)
 

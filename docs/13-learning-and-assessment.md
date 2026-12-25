@@ -48,7 +48,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 
-**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The `tutor` skill, schedules, misconceptions, the planner and the export are not built.
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules, misconceptions, the planner and the export are not built. Until schedules exist, the skill asks for a second session on another day. One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
 
 ## 4. Mastery policy `p1`
 
