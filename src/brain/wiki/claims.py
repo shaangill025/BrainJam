@@ -5,7 +5,7 @@ replay after a stop and a restore all use `sync`, and a repeated `sync` changes 
 import re
 from datetime import UTC, datetime
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.git import git, separate_index
@@ -54,7 +54,7 @@ def _removed(cfg: Config, commit: str) -> set[str]:
 def _steps(c, commit: str, found: list[dict], removed: set[str], run_id: str | None) -> tuple[list, dict]:
     """The database changes that are necessary, and the claims that they are about."""
     known = {r["claim_id"]: r for r in c.execute("SELECT * FROM claim")}
-    revisions = {r[0] for r in c.execute("SELECT rev_id FROM revision")}
+    revisions = {r[0] for r in c.execute(f"SELECT rev_id FROM revision r WHERE NOT {forgotten.gone('r')}")}
     here = {f["claim_id"]: f for f in found}
     successor = {}
     for f in found:

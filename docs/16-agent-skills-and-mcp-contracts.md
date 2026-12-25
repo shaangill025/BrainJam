@@ -55,7 +55,8 @@ The `kb-` prefix prevents a collision with built-in skill names in host agents. 
 All commands accept `--json`.
 
 ```text
-brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export | forget <doc>
+brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export
+brain forget SOURCE [--allow] [--private]        (the removal: only the user, in a terminal)
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--sensitivity L] [--dry-run]
 brain crawl <seed> --scope … [--dry-run]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
@@ -79,6 +80,8 @@ brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add | scan | list
 brain mcp --profile read|author|learn
 ```
+
+`brain forget` is built. Its output is `ForgetResult/1`. For an agent, a pipe or `--json` it shows the list and changes nothing (`not_confirmed`). No option confirms it. An agent shows the list and gives the user the command. It uses `--allow` only if the user wants the source again.
 
 `brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
 

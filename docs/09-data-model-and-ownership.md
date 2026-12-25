@@ -107,4 +107,49 @@ Two cases need care:
 
 Foreign keys have no cascade. A delete of evidence that something cites must fail.
 
-`brain forget <doc_id>` removes a document on purpose, for privacy or copyright. It lists dependent claims first. Then it removes blobs, raw files and index rows, and replaces the document fields with a tombstone. Git history still contains old files. The command says this and prints the steps to rewrite history. It does not run them.
+`brain forget <source>` removes a document on purpose, for privacy or copyright (`src/brain/currency/forget.py`). Without a confirmation it only shows what it would do. A person confirms it in a terminal. It then removes the text and leaves a tombstone. Git history and backups still contain the text. The command says this and prints the steps for the user. It does not run them.
+
+**Files**
+
+| Place | What happens |
+|---|---|
+| `raw/` files of the document | Deleted, in a commit by `brain` with the trailer `Brain-Forgets` |
+| `restricted/` copies | Deleted |
+| `blobs/` | An original is deleted if no other document uses it. Other documents with the same original or the same text are listed and not touched. |
+| `index.sqlite` | Deleted as a whole. The next search makes it again. |
+| `aborted/` patches that name or quote the document | Deleted. They are in the list first. |
+| Generated pages in `dashboards/` that name or quote the document | Deleted. They are in the list first. `brain dashboards` makes them again, and a removed source is not counted there. |
+| Pages in `dashboards/` that you changed by hand, and their copies `<name>.edited-<time>.md` | Not changed, because they have your text. The command lists each line that names or quotes the document. |
+| `wiki/`, `notes/`, `learning/`, `personal/` | Not changed. The command lists each line that names or quotes the document. `brain wiki check` reports `SOURCE_FORGOTTEN` for wiki pages until the user edits them. |
+
+**Tables.** The schema does not change. After the last change, `VACUUM` writes `state.sqlite` again, because SQLite keeps deleted text in free pages.
+
+| Table | What happens | Reason |
+|---|---|---|
+| `document` | The row stays without address, title, author and dates of the source, with `origin = 'forgotten'`. ID, `subject`, `sensitivity` and `captured_at` stay. Rows that were merged into it get the same treatment. | Other tables point to it. Open checks of the learner need `subject`. |
+| `revision` | Stays: ID, dates and hashes, no text | `change_event` points to it. A number is never used twice, so an old quote cannot point to a new text. |
+| `document_alias` | Each address is replaced by its SHA-256 hash | An address is known again, but cannot be read |
+| `document_link` | Links from the document are deleted. Links to it stay. | `context` of a link is text of the document where the link starts |
+| `collection_member`, `job` | Deleted | – |
+| `finding` | Deleted if it is about the document or its addresses | It can contain an address |
+| `claim`, `claim_state_event` | Stay. The state does not change. | Nobody judged the claim. It can be true without this source. `wiki check` reports a claim without evidence. |
+| `claim_evidence` | Rows of the document are deleted | They are quotes |
+| `change_event` | Stays, without the section name. A version that came from a heading is first saved in `effective_version`. | Verdicts and learner checks point to it |
+| `claim_impact` | Stays. The reason of a rule or a model is replaced, because it quotes the source. The user's own reasons stay. | The table is append-only. This is the only exception: its update trigger is dropped and made again in the same transaction. |
+| All learner tables | Not changed | They cannot be created again. An answer or a question can contain words of the source. |
+| `run`, `project*`, `publication` | Not changed | No text of a source |
+
+**Tombstone.** One row in `meta`, `forgotten:<doc_id>`, has the time, the last removed revision and a state: `open`, `done` or `allowed`. `ingest`, `import`, `work` and `refresh` then refuse the source. `ingest` refuses a known address before it asks the site.
+
+- To take a source back: `brain forget <source> --allow`, then ingest or import it again. It gets the next revision number. The old revisions stay removed.
+- `brain` knows the source by its ID, its known addresses, and for a file without an address by its bytes. It does not know the same text at a new address, or a changed file.
+- If a new address leads to the source, `brain` learns this only from the site. The page is then requested, but not stored.
+- Pages that a removed post links to are documents of their own. They stay, and `work` still downloads them.
+- The tombstone is only in `state.sqlite`. If that is lost without a backup, the source can come back.
+
+**Interruption.** The confirmation is recorded first, as `open`. Each later step can run twice. After a stop, `doctor` reports `FORGET_UNFINISHED`, and `brain doctor --repair` or the same command completes the removal.
+
+| `doctor` code | Meaning |
+|---|---|
+| `RAW_FORGOTTEN` | The file of a removed source is in `raw/` again, for example after `git revert`. It is not registered. |
+| `FORGOTTEN_IN_GIT` | The database is from a backup that is older than the removal. A trailer in Git is not a confirmation, so the user must run `brain forget` again. |

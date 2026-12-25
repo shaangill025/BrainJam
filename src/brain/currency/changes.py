@@ -1,7 +1,7 @@
 """The list of source changes. Each row says that one section of one revision differs from the revision before it."""
 import re
 
-from ..core import db
+from ..core import db, forgotten
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, now
@@ -22,8 +22,8 @@ def update(cfg: Config, c) -> None:
 
 def fill(cfg: Config, c) -> None:
     """Compare each new revision that was not compared yet, also one from `brain ingest`. A new extractor is not a change of the source."""
-    rows = c.execute("""SELECT n.rev_id, n.doc_id, o.rev_id AS old FROM revision n JOIN revision o ON o.doc_id=n.doc_id AND o.seq=n.seq-1
-                        WHERE n.cause='source_changed' AND NOT EXISTS (SELECT 1 FROM change_event e WHERE e.to_rev=n.rev_id) ORDER BY n.observed_at, n.rev_id""").fetchall()
+    rows = c.execute(f"""SELECT n.rev_id, n.doc_id, o.rev_id AS old FROM revision n JOIN revision o ON o.doc_id=n.doc_id AND o.seq=n.seq-1
+                        WHERE NOT {forgotten.gone('n')} AND n.cause='source_changed' AND NOT EXISTS (SELECT 1 FROM change_event e WHERE e.to_rev=n.rev_id) ORDER BY n.observed_at, n.rev_id""").fetchall()
     for r in rows:
         try:
             found = compare(read_revision(cfg.vault, cfg.data, r["old"])[1], read_revision(cfg.vault, cfg.data, r["rev_id"])[1])
@@ -45,8 +45,8 @@ def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | 
     for claim, rows in candidates.waiting(c).items():
         for x in rows:
             affected.setdefault(x["to_rev"], set()).add(claim)
-    for r in c.execute("""SELECT e.to_rev, e.from_rev, e.doc_id, min(e.created_at) AS at, d.title, d.canonical_url, d.sensitivity FROM change_event e JOIN document d USING(doc_id)
-                          GROUP BY e.to_rev ORDER BY max(e.rowid) DESC""").fetchall():
+    for r in c.execute(f"""SELECT e.to_rev, e.from_rev, e.doc_id, min(e.created_at) AS at, d.title, d.canonical_url, d.sensitivity FROM change_event e JOIN document d USING(doc_id)
+                          JOIN revision v ON v.rev_id=e.to_rev WHERE NOT {forgotten.gone('v')} GROUP BY e.to_rev ORDER BY max(e.rowid) DESC""").fetchall():
         if doc_id and r["doc_id"] != doc_id or revisions is not None and r["to_rev"] not in revisions:
             continue
         rows = c.execute("SELECT section, tier FROM change_event WHERE to_rev=? ORDER BY rowid", (r["to_rev"],)).fetchall()
@@ -102,6 +102,7 @@ def find(c, name: str) -> str:
     else:
         row = c.execute("SELECT COALESCE(merged_into, doc_id) FROM document WHERE doc_id=?", (re.sub(r"\.r\d+$", "", name),)).fetchone()
         doc = row[0] if row else None
-    if not doc or not c.execute("SELECT 1 FROM revision WHERE doc_id=?", (doc,)).fetchone():
+    forgotten.refuse(c, doc)
+    if not doc or not c.execute(f"SELECT 1 FROM revision r WHERE doc_id=? AND NOT {forgotten.gone('r')}", (doc,)).fetchone():
         raise BrainError("SOURCE_UNKNOWN", f"No stored source {name[:200]}", "Give a document ID, a revision ID or its web address")
     return doc
