@@ -8,7 +8,7 @@ from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, precise
-from ..learner import records, report
+from ..learner import records, report, schedule
 
 ENOUGH = 2  # a skill below this level is still being learned, so new material is sufficient
 LOG = re.compile(r"change-?log|release|history|changes|what.?s.?new", re.I)
@@ -40,6 +40,8 @@ def opened_by(c, claim: str, change_id: str, at: str) -> dict:
         else:
             continue
         out["questions"].append(r["item_id"])
+    for key, in c.execute(f"SELECT DISTINCT competency_id FROM item WHERE item_id IN ({','.join('?' * len(out['questions']))})", out["questions"]).fetchall():
+        schedule.sync(c, key)
     out["may_be_affected"] = sorted(set(out["may_be_affected"]) - set(out["opened"]))
     return out
 
@@ -120,8 +122,32 @@ def settle(cfg: Config) -> None:
                 else:
                     continue
                 records.update_level(c, r["competency_id"])
+            for key, in c.execute("SELECT competency_id FROM competency WHERE active=1").fetchall():
+                _forgotten(c, key)
     finally:
         c.close()
+
+
+def _forgotten(c, competency: str) -> None:
+    """One record for each failed check. The answers decide if it is open. If a new grade takes the failure away, the record stays, but it is closed."""
+    known = {r["created_at"]: r for r in c.execute("SELECT * FROM reassessment WHERE competency_id=? AND reason='forgotten'", (competency,)).fetchall()}
+    waived = [r["decided_at"] for r in known.values() if r["status"] == "waived" and r["decided_by"] == "user"]
+    found = schedule.ladder(*records.evidence(c, competency), waived)
+    failures = dict(found.failures) if found else {}
+    for at, r in known.items():
+        if at not in failures and r["status"] != "waived":
+            c.execute("UPDATE reassessment SET status='waived', satisfied_by=NULL, decided_by='brain', decided_at=?, waive_reason='a new grade: this check was not wrong' WHERE reassessment_id=?", (at, r["reassessment_id"]))
+    for at, proof in failures.items():
+        r = known.get(at)
+        if r and (r["decided_by"] == "user" or r["status"] == ("satisfied" if proof else "open") and r["satisfied_by"] == proof):
+            continue
+        key = r["reassessment_id"] if r else new_id("reassessment")
+        if not r:
+            c.execute("INSERT INTO reassessment(reassessment_id,competency_id,reason,urgency,created_at) VALUES(?,?,'forgotten','now',?)", (key, competency, at))
+        if proof:
+            c.execute("UPDATE reassessment SET status='satisfied', satisfied_by=?, decided_by='brain', decided_at=(SELECT at FROM attempt WHERE attempt_id=?) WHERE reassessment_id=?", (proof, proof, key))
+        elif r:
+            c.execute("UPDATE reassessment SET status='open', satisfied_by=NULL, decided_by=NULL, decided_at=NULL, waive_reason=NULL WHERE reassessment_id=?", (key,))
 
 
 def waiting(cfg: Config, only: str | None = None, private: bool = False) -> dict:
@@ -162,7 +188,7 @@ def waive(cfg: Config, key: str, reason: str) -> dict:
         with db.transaction(c):
             r = c.execute("SELECT * FROM reassessment WHERE reassessment_id=?", (key,)).fetchone()
             if not r or r["status"] != "open":
-                raise BrainError("RECHECK_UNKNOWN", f"No open check {key[:60]}", "List them with: brain learner recheck list", 1 if not r else 4)
+                raise BrainError("RECHECK_UNKNOWN", f"No open check {key[:60]}", "List them with: brain learner due", 1 if not r else 4)
             c.execute("UPDATE reassessment SET status='waived', decided_by='user', decided_at=?, waive_reason=? WHERE reassessment_id=?", (precise(), " ".join(reason.split()), key))
             records.update_level(c, r["competency_id"])
     finally:

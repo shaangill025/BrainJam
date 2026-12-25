@@ -75,7 +75,7 @@ def show(cfg: Config, key: str) -> dict:
                 "attempts": [{**dict(x), "grades": [dict(g) for g in c.execute("SELECT at, outcome, error_kind, basis, reason FROM grade_revision WHERE attempt_id=? ORDER BY at", (x["attempt_id"],))]}
                              for x in c.execute("""SELECT attempt_id, item_id, session_id, at, response, outcome, final_outcome, final_error_kind AS error_kind, assistance, assistance_basis, learner_confidence, grader, purpose, subject_version
                                                    FROM attempt_effective JOIN item USING(item_id) WHERE competency_id=? ORDER BY at, attempt_id""", (key,))],
-                "rechecks": [dict(x) for x in c.execute("SELECT reassessment_id, release_key AS release, target_version, status, created_at AS opened_at, satisfied_by, decided_by, decided_at, waive_reason FROM reassessment WHERE competency_id=? ORDER BY created_at", (key,))],
+                "rechecks": [dict(x) for x in c.execute("SELECT reassessment_id, reason, release_key AS release, target_version, status, created_at AS opened_at, satisfied_by, decided_by, decided_at, waive_reason FROM reassessment WHERE competency_id=? ORDER BY created_at", (key,))],
                 "taught": [dict(x) for x in c.execute("SELECT at, session_id, method, rationale AS reason FROM intervention WHERE competency_id=? ORDER BY at", (key,))],
                 "levels": [{**dict(x), "because": json.loads(x["because"])} for x in c.execute("SELECT at, level, policy_version, because_json AS because FROM mastery_event WHERE competency_id=? ORDER BY at", (key,))]}
     finally:

@@ -69,6 +69,7 @@ brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade 
 brain learner context | plan --minutes N | export | import  (not built)
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
+brain learner due [--days N]
 brain learner recheck list [SKILL] | recheck waive RECHECK --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)

@@ -122,7 +122,7 @@ A verdict from a model is only a proposal. Only a person's verdict opens a reass
 - With a version, old questions about the claim end before it (`<0.28.0`), and `urgency` is `when_relevant`, because `brain` does not read projects yet. Without a version, the old questions are `obsolete`, and `urgency` is `now`.
 - A check closes when each of its claims has a correct answer that is observed, without help, not multiple choice, for this version, and to a question that was written after the verdict. So the key of an old question cannot close it.
 - If the user grades this answer down later, the check is open again. Only the user can waive a check, in a terminal.
-- After the check, `delayed_check_pending` stays true until a correct answer comes at least 24 hours after the teaching. The 7 days of §6 need schedules, which are not built.
+- After the check, `delayed_check_pending` stays true until a correct answer comes at least 24 hours after the teaching. If the learner was taught, the next check is due after 7 days ([13 §6](13-learning-and-assessment.md#6-scheduling)).
 - One trial with a simulated learner on 2026-12-24: an agent asked a probe without a warning, taught only the difference after a wrong answer, and a new question closed the check. The level stayed. The agent used an exact key for an answer in a sentence, so one correct practice answer was stored as wrong; the skill now forbids this. The trial shows that the steps work, not that people learn from them.
 - **Limit:** a source change reaches only skills that name the claim with `--requires`. The list cannot show a skill without this link.
 

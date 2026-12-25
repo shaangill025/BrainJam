@@ -31,7 +31,7 @@ uv run brain work --max-minutes 30                    # download the pages they 
 uv run brain refresh                                  # fetch the cited pages again and show what changed
 ```
 
-`init` refuses a folder that already has files. Then ask your agent to follow [skills/kb-ingest](skills/kb-ingest/SKILL.md) to add a source, [skills/kb-query](skills/kb-query/SKILL.md) to answer a question, or [skills/tutor](skills/tutor/SKILL.md) to teach you a topic, record what you can do, and check it again after a source changed. Run the end-to-end tests with `uv run pytest`. GitHub runs them for each pull request.
+`init` refuses a folder that already has files. Then ask your agent to follow [skills/kb-ingest](skills/kb-ingest/SKILL.md) to add a source, [skills/kb-query](skills/kb-query/SKILL.md) to answer a question, or [skills/tutor](skills/tutor/SKILL.md) to teach you a topic, record what you can do, ask again when it is due, and check it after a source changed. Run the end-to-end tests with `uv run pytest`. GitHub runs them for each pull request.
 
 ## Documents
 
