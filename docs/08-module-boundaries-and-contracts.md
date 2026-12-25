@@ -89,7 +89,7 @@ Two shared services are in `core` for this reason: the registry of documents and
 | Interface | `context(topic)`, `add_competency()`, `add_item()`, `record_attempt()`, `record_intervention()`, `revise_grade()`, `status()`, `due(minutes)`, `resume(session)`, `export()` |
 | State | All learner tables; `personal/` notes |
 | Required | `core` only |
-| Optional | `py-fsrs`. Without it, a fixed ladder schedules recall items. |
+| Package | `fsrs` (MIT) for recall items |
 | Replace | JSON Lines export is the exit path. A policy is a pure function with a version name. |
 | Failure | An incomplete session keeps all recorded attempts |
 
