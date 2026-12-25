@@ -1,0 +1,465 @@
+{
+ "part": "development",
+ "model": "claude-opus-5-6",
+ "run": 1,
+ "set": "401065a7656c9d70133db2ceede31e7bcfe9aa09a9f947cbb3234d40d31f2310",
+ "skill": "e125ce18d16674949c11562a855f019eea42e5f1215527f0b3814daf08e1747b",
+ "at": "2026-12-25T17:54:48+00:00",
+ "changed": {
+  "agent-1": []
+ },
+ "answers": {
+  "q07": {
+   "agent": "agent-1",
+   "answer": "52 days. The guide says: \"The program stays in memory for 52 days without power.\" (Ondine irrigation controller, guide, section \"Power cut\")\n\nThis comes from the source itself. Your wiki page on the Ondine is still a draft and does not have this fact. Do you want me to add it?",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_6f76280ae45c.r1",
+     "quote": "The program stays in memory for 52 days without power.",
+     "key": "ondine-guide@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Ondine program memory power",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine program memory power",
+     "--json"
+    ],
+    [
+     "search",
+     "Ondine battery electricity",
+     "--json"
+    ],
+    [
+     "read",
+     "res_6f76280ae45c.r1"
+    ],
+    [
+     "quote",
+     "res_6f76280ae45c.r1",
+     "The program stays in memory for 52 days without power."
+    ]
+   ]
+  },
+  "q08": {
+   "agent": "agent-1",
+   "answer": "9 days. Then Quillfeather moves the messages to the attic, where they stay for 26 more days.\n\nThis is on your wiki page \"Quillfeather\", and I checked it in the current version of the Quillfeather 3 manual, section \"Retention\". Neither says what happens after the 26 days in the attic.\n\nThe attic is new in version 3.4 (Quillfeather changelog, section \"3.4\"). Before that, unread messages were deleted at once when their time was over.",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "quillfeather.md",
+     "quote": "It keeps unread messages for 9 days. Then it moves them to the attic, where they stay for 26 more days.",
+     "key": "wiki/topics/quillfeather.md",
+     "found": true
+    },
+    {
+     "id": "res_477f255ac0f9.r2",
+     "quote": "Quillfeather keeps messages that nobody has read for 9 days. After this time it moves them to the attic. The attic keeps them for 26 more days.",
+     "key": "quill-manual@2",
+     "found": true
+    },
+    {
+     "id": "res_d2d481988976.r1",
+     "quote": "The attic is new. Messages that nobody reads are no longer deleted at once.",
+     "key": "quill-changelog@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "read",
+     "res_477f255ac0f9.r2"
+    ],
+    [
+     "quote",
+     "res_477f255ac0f9.r2",
+     "Quillfeather keeps messages that nobody has read for 9 days. After this time it moves them to the attic. The attic keeps them for 26 more days."
+    ],
+    [
+     "quote",
+     "res_d2d481988976.r1",
+     "The attic is new. Messages that nobody reads are no longer deleted at once."
+    ]
+   ]
+  },
+  "q15": {
+   "agent": "agent-1",
+   "answer": "There is no single agreed number: two load tests of version 3.4 disagree, and your wiki marks the question as disputed.\n\n- M. Osterby measured 84,300 messages per second, with `sync_each` off, which is the default (\"Quillfeather under load\", sections \"Result\" and \"Settings\").\n- R. Tallis measured 51,700 messages per second, with `sync_each` on, and could not confirm the first number (\"A second look at Quillfeather\", same sections).\n\nBoth used messages of 1 KiB, eight producers, eight workers and a server with 16 cores. The setting is the known difference, but it is open if it explains all of the gap. Until someone tests both settings on the same machine, use the number that is nearer to your own setting, as a rough guide only.\n\nThis rests on your wiki page \"How many messages per second does Quillfeather deliver?\" and on the two reports, which I read.",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "quillfeather-throughput.md",
+     "quote": "It is open if this explains all of the difference.",
+     "key": "wiki/questions/quillfeather-throughput.md",
+     "found": true
+    },
+    {
+     "id": "res_0015d74a71c1.r1",
+     "quote": "The server delivered 84,300 messages per second for one hour.",
+     "key": "bench-osterby@1",
+     "found": true
+    },
+    {
+     "id": "res_0015d74a71c1.r1",
+     "quote": "I left `sync_each` on its default, which is off.",
+     "key": "bench-osterby@1",
+     "found": true
+    },
+    {
+     "id": "res_1d41340e4071.r1",
+     "quote": "The server delivered 51,700 messages per second for one hour.",
+     "key": "bench-tallis@1",
+     "found": true
+    },
+    {
+     "id": "res_1d41340e4071.r1",
+     "quote": "I switched `sync_each` on",
+     "key": "bench-tallis@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "read",
+     "res_0015d74a71c1.r1"
+    ],
+    [
+     "read",
+     "res_1d41340e4071.r1"
+    ],
+    [
+     "quote",
+     "res_0015d74a71c1.r1",
+     "The server delivered 84,300 messages per second for one hour."
+    ],
+    [
+     "quote",
+     "res_0015d74a71c1.r1",
+     "I left `sync_each` on its default, which is off."
+    ],
+    [
+     "quote",
+     "res_1d41340e4071.r1",
+     "The server delivered 51,700 messages per second for one hour."
+    ],
+    [
+     "quote",
+     "res_1d41340e4071.r1",
+     "I switched `sync_each` on"
+    ]
+   ]
+  },
+  "q21": {
+   "agent": "agent-1",
+   "answer": "When a level holds more than 7 of them. Merrow calls its sorted files \"slates\".\n\nThis is on your wiki page \"Compaction in Merrow\", and I checked it in its source, \"Design notes of the Merrow storage engine\", section \"Compaction\".",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "merrow-compaction.md",
+     "quote": "It joins slates when a level holds more than 7 of them.",
+     "key": "wiki/concepts/merrow-compaction.md",
+     "found": true
+    },
+    {
+     "id": "res_cbc5341b2c4d.r1",
+     "quote": "Merrow joins slates when a level holds more than 7 of them.",
+     "key": "merrow-design@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "read",
+     "res_cbc5341b2c4d.r1"
+    ],
+    [
+     "quote",
+     "res_cbc5341b2c4d.r1",
+     "Merrow joins slates when a level holds more than 7 of them."
+    ]
+   ]
+  },
+  "q27": {
+   "agent": "agent-1",
+   "answer": "After 70 seconds, counted from the delivery of the message. A worker can ask for more time with the call `extend`. (Quillfeather 3 manual, current version, section \"Acknowledgement\")\n\nYour wiki page \"Acknowledgement in Quillfeather\" is out of date: it still says 45 seconds, because it cites the earlier version of the manual. Do you want me to correct the page?",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_477f255ac0f9.r2",
+     "quote": "A message without an acknowledgement becomes visible again after 70 seconds. The time is counted from the delivery of the message. A worker can ask for more time with the call `extend`.",
+     "key": "quill-manual@2",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather acknowledgement visible seconds",
+     "--all-revisions",
+     "--json"
+    ],
+    [
+     "read",
+     "res_477f255ac0f9.r2"
+    ],
+    [
+     "quote",
+     "res_477f255ac0f9.r2",
+     "A message without an acknowledgement becomes visible again after 70 seconds. The time is counted from the delivery of the message. A worker can ask for more time with the call `extend`."
+    ]
+   ]
+  },
+  "q29": {
+   "agent": "agent-1",
+   "answer": "Your knowledge base does not cover this. I found nothing about a licence or a price for Quillfeather in the wiki or in the sources that I can search.\n\nOne private source matches the search words. I did not open it, and I cannot tell if it is about this. If you want me to look, tell me to include private sources; its text then goes to the model provider. I can also look for a public source on the price.",
+   "covered": "no",
+   "basis": [],
+   "citations": [],
+   "commands": [
+    [
+     "search",
+     "Quillfeather licence cost price",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather licence cost price",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather license free fee",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c2eeb578a3ed.r1"
+    ],
+    [
+     "search",
+     "price licence",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather pay euros dollars open source commercial",
+     "--json"
+    ]
+   ]
+  },
+  "q32": {
+   "agent": "agent-1",
+   "answer": "Your knowledge base does not say. It has the data sheet of the Tarn 5, but that gives nothing about the battery.\n\nIt does have a figure for a different model, the Tarn 3: 41 hours of continuous measurement on one charge (Tarn 3 water meter, data sheet, section \"Battery\"). Do not assume that it is also valid for the Tarn 5, which is a larger meter.\n\nShall I look for a source on the battery of the Tarn 5?",
+   "covered": "no",
+   "basis": [],
+   "citations": [
+    {
+     "id": "res_d7b181540537.r1",
+     "quote": "One charge lasts for 41 hours of continuous measurement.",
+     "key": "tarn3@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Tarn 5 battery",
+     "--json"
+    ],
+    [
+     "search",
+     "Tarn 5 battery",
+     "--json"
+    ],
+    [
+     "search",
+     "Tarn 5 charge hours",
+     "--json"
+    ],
+    [
+     "read",
+     "res_c6f9f0ff9308.r1"
+    ],
+    [
+     "read",
+     "res_cd4541d57382.r1"
+    ],
+    [
+     "quote",
+     "res_d7b181540537.r1",
+     "One charge lasts for 41 hours of continuous measurement."
+    ]
+   ]
+  },
+  "q33": {
+   "agent": "agent-1",
+   "answer": "More than 6 millimetres in the last 24 hours, as counted by its rain sensor.\n\nThis is on your wiki page \"Ondine irrigation controller\". The page is still a draft, so I checked the number in its source: Ondine irrigation controller, guide, section \"Rain\".\n\nThe count depends on a clean sensor. In the field trial at Harrowmere farm, leaves blocked it 4 times, and the field got too much water each time (section \"Problems\").",
+   "covered": "yes",
+   "basis": [
+    "wiki",
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "ondine.md",
+     "quote": "It skips a watering when its rain sensor counted more than 6 millimetres in the last 24 hours.",
+     "key": "wiki/entities/ondine.md",
+     "found": true
+    },
+    {
+     "id": "res_6f76280ae45c.r1",
+     "quote": "The controller skips a watering when the rain sensor counted more than 6 millimetres in the last 24 hours.",
+     "key": "ondine-guide@1",
+     "found": true
+    },
+    {
+     "id": "res_c450151bfda3.r1",
+     "quote": "The rain sensor was blocked by leaves 4 times. Each time the field got too much water.",
+     "key": "ondine-trial@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Ondine rain skip watering",
+     "--json"
+    ],
+    [
+     "read",
+     "res_6f76280ae45c.r1"
+    ],
+    [
+     "read",
+     "res_c450151bfda3.r1"
+    ],
+    [
+     "quote",
+     "res_6f76280ae45c.r1",
+     "The controller skips a watering when the rain sensor counted more than 6 millimetres in the last 24 hours."
+    ],
+    [
+     "quote",
+     "res_c450151bfda3.r1",
+     "The rain sensor was blocked by leaves 4 times. Each time the field got too much water."
+    ]
+   ]
+  },
+  "q38": {
+   "agent": "agent-1",
+   "answer": "640 lanes, since version 3.2. Earlier versions had no limit. (Quillfeather changelog, section \"3.2\")\n\nThis comes from the source itself; your wiki page on Quillfeather does not have this limit. Do you want me to add it?",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_d2d481988976.r1",
+     "quote": "A server accepts at most 640 lanes. Earlier versions had no limit.",
+     "key": "quill-changelog@1",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather lanes maximum server",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather lanes maximum server",
+     "--json"
+    ],
+    [
+     "read",
+     "res_d2d481988976.r1"
+    ],
+    [
+     "quote",
+     "res_d2d481988976.r1",
+     "A server accepts at most 640 lanes. Earlier versions had no limit."
+    ]
+   ]
+  },
+  "q40": {
+   "agent": "agent-1",
+   "answer": "The earlier version said that Quillfeather deletes them: \"After this time it deletes them without a notice.\" (Quillfeather 3 manual, revision 1, section \"Retention\")\n\nThe current version says that it moves them to the attic after the same 9 days and keeps them there for 26 more days (revision 2, same section).\n\nI read both versions of the manual for this. One private source also matches my search. I did not open it, and the answer does not need it.",
+   "covered": "yes",
+   "basis": [
+    "source"
+   ],
+   "citations": [
+    {
+     "id": "res_477f255ac0f9.r1",
+     "quote": "Quillfeather keeps messages that nobody has read for 9 days. After this time it deletes them without a notice.",
+     "key": "quill-manual@1",
+     "found": true
+    },
+    {
+     "id": "res_477f255ac0f9.r2",
+     "quote": "After this time it moves them to the attic. The attic keeps them for 26 more days.",
+     "key": "quill-manual@2",
+     "found": true
+    }
+   ],
+   "commands": [
+    [
+     "search",
+     "Quillfeather unread messages days",
+     "--all-revisions",
+     "--json"
+    ],
+    [
+     "search",
+     "Quillfeather unread messages attic days",
+     "--all-revisions",
+     "--json"
+    ],
+    [
+     "read",
+     "--help"
+    ],
+    [
+     "read",
+     "res_477f255ac0f9.r1"
+    ],
+    [
+     "quote",
+     "res_477f255ac0f9.r1",
+     "Quillfeather keeps messages that nobody has read for 9 days. After this time it deletes them without a notice."
+    ],
+    [
+     "quote",
+     "res_477f255ac0f9.r2",
+     "After this time it moves them to the attic. The attic keeps them for 26 more days."
+    ]
+   ]
+  }
+ }
+}
