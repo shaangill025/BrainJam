@@ -1,0 +1,399 @@
+[
+ {
+  "id": "q01",
+  "subject": "HTTP",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A client sends a PUT request, and the connection breaks before the response arrives. Why can the client safely send the same request again, and why is this not so for POST in general?",
+   "criteria": [
+    {
+     "id": "put",
+     "text": "Says that sending the same PUT twice leaves the server in the same state as sending it once (idempotent)"
+    },
+    {
+     "id": "post",
+     "text": "Says that a repeated POST can have its effect twice, for example create two orders"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q02",
+  "subject": "Security",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A web application builds an SQL statement from the text of a search field. How do parameterized queries stop SQL injection?",
+   "criteria": [
+    {
+     "id": "separate",
+     "text": "Says that the statement and the value are handled separately, so that the value is never read as SQL"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q03",
+  "subject": "Git",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What does `git revert <commit>` do to the history, and how is it different from `git reset --hard <commit>`?",
+   "criteria": [
+    {
+     "id": "revert",
+     "text": "Says that revert adds a new commit that undoes the changes of the named commit, and that the old commit stays"
+    },
+    {
+     "id": "reset",
+     "text": "Says that reset moves the current branch to the named commit, so the later commits are no longer on the branch"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q04",
+  "subject": "Databases",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A table has one index, on (last_name, first_name). Why does it help little for the query WHERE first_name = 'Ada'?",
+   "criteria": [
+    {
+     "id": "order",
+     "text": "Says that the index is sorted by last_name first, so the rows with one first_name are scattered in it"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q05",
+  "subject": "Python",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What does this print, and why?\n\ndef add(x, items=[]):\n    items.append(x)\n    return items\n\nprint(add(1))\nprint(add(2))",
+   "criteria": [
+    {
+     "id": "output",
+     "text": "Says that the second call prints [1, 2]"
+    },
+    {
+     "id": "once",
+     "text": "Says that the default list is created only once, when the function is defined, and that the calls share it"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q06",
+  "subject": "Networks",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "You change the A record of a domain to a new address. An hour later, some users still reach the old server. Why?",
+   "criteria": [
+    {
+     "id": "cache",
+     "text": "Says that resolvers or clients still have the old answer in a cache"
+    },
+    {
+     "id": "ttl",
+     "text": "Says that the TTL of the record decides how long the old answer may be kept"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q07",
+  "subject": "Concurrency",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Thread 1 locks A and then B. Thread 2 locks B and then A. How can both stop forever, and why does a fixed order of the locks prevent it?",
+   "criteria": [
+    {
+     "id": "wait",
+     "text": "Says that each thread holds one lock and waits for the one that the other thread holds"
+    },
+    {
+     "id": "order",
+     "text": "Says why the fixed order helps: a thread that waits for the first lock holds nothing that the other one needs, so there is no circle"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q08",
+  "subject": "Data structures",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A lookup in a hash table usually takes constant time. When does it become slow, and why?",
+   "criteria": [
+    {
+     "id": "collisions",
+     "text": "Says that it is slow when many keys land in the same place (bucket or probe sequence)"
+    },
+    {
+     "id": "scan",
+     "text": "Says that the lookup must then compare the key with many entries, one after the other"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q09",
+  "subject": "Operating systems",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "How do threads and processes differ in their memory, and what follows from this if one of them crashes?",
+   "criteria": [
+    {
+     "id": "memory",
+     "text": "Says that the threads of a process share its memory, and that processes have separate memory"
+    },
+    {
+     "id": "crash",
+     "text": "Says that a crash in one thread normally ends the whole process, while other processes continue"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q10",
+  "subject": "Security",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Before a password is hashed, a random salt is added, a different one for each user. The salt is stored in plain text beside the hash. What is it good for?",
+   "criteria": [
+    {
+     "id": "same",
+     "text": "Says that equal passwords get different hashes"
+    },
+    {
+     "id": "shared_work",
+     "text": "Says that an attacker cannot use one precomputed table, or one guess, against all accounts at once"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q11",
+  "subject": "Cryptography",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Why does TLS use public-key cryptography only at the start of a connection, and symmetric encryption for the data?",
+   "criteria": [
+    {
+     "id": "speed",
+     "text": "Says that symmetric encryption is much faster"
+    },
+    {
+     "id": "key",
+     "text": "Says that the public-key part lets both sides agree on a shared secret key"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q12",
+  "subject": "Databases",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "design",
+   "prompt": "A table gets many inserts. Why is it not a good idea to put an index on each of its columns?",
+   "criteria": [
+    {
+     "id": "writes",
+     "text": "Says that each insert must also update every index, which makes inserts slower"
+    },
+    {
+     "id": "space",
+     "text": "Says that the indexes need extra storage",
+     "required": false
+    }
+   ]
+  }
+ },
+ {
+  "id": "q13",
+  "subject": "HTTP",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "apply",
+   "prompt": "A client has a read timeout of 10 seconds. The server sends one byte every 5 seconds, for 10 minutes. Does the read timeout stop the request? Why?",
+   "criteria": [
+    {
+     "id": "result",
+     "text": "Says that the read timeout does not stop the request"
+    },
+    {
+     "id": "inactivity",
+     "text": "Says that a read timeout limits the wait between two pieces of data, not the total time"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q14",
+  "subject": "Numbers",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "In many languages, 0.1 + 0.2 == 0.3 is false. Why, and how should a program compare such results?",
+   "criteria": [
+    {
+     "id": "binary",
+     "text": "Says that 0.1 and 0.2 have no exact binary form, so the stored values are rounded"
+    },
+    {
+     "id": "compare",
+     "text": "Says to compare with a small tolerance, or to use a decimal type or integers"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q15",
+  "subject": "HTTP",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What does the response header `Cache-Control: no-cache` permit, and how is it different from `no-store`?",
+   "criteria": [
+    {
+     "id": "no_cache",
+     "text": "Says that with no-cache the response may be stored, but must be checked with the server before each reuse"
+    },
+    {
+     "id": "no_store",
+     "text": "Says that no-store forbids any storing"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q16",
+  "subject": "Testing",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A test replaces the payment service with a mock that always answers \"ok\". The test passes. What does this show, and what does it not show?",
+   "criteria": [
+    {
+     "id": "shows",
+     "text": "Says that it shows only how the own code behaves when the service answers like the mock"
+    },
+    {
+     "id": "not_shown",
+     "text": "Says that it does not show that the real service behaves like the mock, for example with another format or an error"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q17",
+  "subject": "Text encoding",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A text has 5 characters, but its UTF-8 file has 7 bytes. How is this possible, and what can go wrong if a program cuts the text after a fixed number of bytes?",
+   "criteria": [
+    {
+     "id": "width",
+     "text": "Says that UTF-8 needs more than one byte for some characters"
+    },
+    {
+     "id": "cut",
+     "text": "Says that the cut can fall inside a character, so that its rest is invalid or unreadable"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q18",
+  "subject": "Databases",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "debug",
+   "prompt": "Two transactions both read that 1 piece of a product is left. Both then write 0 and create an order. What went wrong? Name one way to prevent it.",
+   "criteria": [
+    {
+     "id": "problem",
+     "text": "Says that both decided on the same old value, so that one piece is sold twice"
+    },
+    {
+     "id": "prevent",
+     "text": "Names a way that works, for example a row lock (SELECT ... FOR UPDATE), an update with the condition stock > 0, a version check, or serializable isolation"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q19",
+  "subject": "Authentication",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A server checks the signature of a signed token (JWT, not encrypted) and finds it valid. What does this prove, and can the user read the content of the token?",
+   "criteria": [
+    {
+     "id": "proves",
+     "text": "Says that the holder of the key issued this content, and that nobody has changed it since"
+    },
+    {
+     "id": "readable",
+     "text": "Says that anybody who has the token can read the content, because it is only encoded"
+    }
+   ]
+  }
+ },
+ {
+  "id": "q20",
+  "subject": "Distributed systems",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "After an outage, all clients of a service retry once per second. Why can this keep the service down? What do exponential backoff and jitter each change?",
+   "criteria": [
+    {
+     "id": "load",
+     "text": "Says that the retries of all clients together are so much load that the service cannot recover"
+    },
+    {
+     "id": "backoff",
+     "text": "Says that backoff makes the wait longer after each failure"
+    },
+    {
+     "id": "jitter",
+     "text": "Says that jitter makes the waits random, so that the clients do not retry at the same moment"
+    }
+   ]
+  }
+ }
+]
