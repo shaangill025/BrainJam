@@ -9,7 +9,8 @@ from ..core.ids import precise
 from . import records, schedule
 from .policy import DAY, hours
 
-WORK = {"source_changed": (15, "relearn"), "forgotten": (5, "drill"), "skill_check": (5, "drill"), "recall": (1, "drill"), "practice": (10, "practice"), "learn": (20, "socratic")}  # minutes, session mode
+WORK = {"source_changed": (15, "relearn"), "forgotten": (5, "drill"), "misconception": (5, "drill"), "skill_check": (5, "drill"), "recall": (1, "drill"), "practice": (10, "practice"), "learn": (20, "socratic")}  # minutes, session mode
+CORRECTION = (10, "socratic")  # a wrong idea that is sure and was not taught since
 QUESTION = 5  # a recheck without the teaching: a correct answer closes it
 LONG = 45  # from here, a goal step comes before the recall questions above their share
 TOPIC = 60  # the most for one topic
@@ -28,16 +29,19 @@ def plan(cfg: Config, minutes: int) -> dict:
     checks.sort(key=lambda w: (w["competency_id"] not in used_by, w["due_at"]))
     chosen, left = [], minutes
 
+    def size(w):
+        return CORRECTION if w["kind"] == "misconception" and w["misconception"]["needs"] == "correction" else WORK[w["kind"]]
+
     def take(kind, x, cost, *why):
         nonlocal left
         left -= cost
         before = used_by.get(x["competency_id"]) if kind != "recall" else None
-        chosen.append({"kind": kind, "mode": WORK[kind][1], "minutes": cost, "competency_id": x["competency_id"], "statement": x["statement"], "item_id": x.get("item_id"),
-                       "reassessment_id": x.get("reassessment_id"), "why": "; ".join(filter(None, [*why, before and f"needed for: {before}"]))})
+        chosen.append({"kind": kind, "mode": size({"misconception": None, **x, "kind": kind})[1], "minutes": cost, "competency_id": x["competency_id"], "statement": x["statement"], "item_id": x.get("item_id"),
+                       "reassessment_id": x.get("reassessment_id"), "misconception": x.get("misconception"), "why": "; ".join(filter(None, [*why, before and f"needed for: {before}"]))})
 
     def review(which):
         for w in which:
-            full = WORK[w["kind"]][0]
+            full = size(w)[0]
             cost = full if left >= full else QUESTION if w["kind"] == "source_changed" else full
             if cost <= left:
                 take(w["kind"], w, cost, w["why"], _late(w), cost < full and f"only the question, because teaching needs {full} minutes")

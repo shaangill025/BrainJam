@@ -6,6 +6,7 @@ from datetime import datetime
 VERSION = "p1"
 PRODUCTION = {"derive", "apply", "debug", "design"}
 TEACHING = {"study", "socratic", "onboard", "relearn"}  # session modes in which the learner is taught
+GUESS = 25  # percent of confidence or less
 DAY, WEEK, NIGHT = 24, 168, 8  # hours. Two dates count as two days only with NIGHT between the answers, so midnight in UTC is not a new day.
 
 
@@ -47,7 +48,7 @@ def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: l
 
     days = len({a["at"][:10] for a in alone})
     shown = [f"{_count(len(alone), 'correct answer')} without help, on {_count(days, 'day')}" if alone else "a practical task with help, or an answer that brain did not observe"]
-    four = _open({"correct answers without help to two different questions on two days": any(_two_days(a, b) and a["item_id"] != b["item_id"] for a in alone for b in alone),
+    four = _open({"correct answers without help to two different questions on two days": any(two_days(a, b) and a["item_id"] != b["item_id"] for a in alone for b in alone),
                   "a correct answer without help at least 24 hours after teaching": delayed,
                   "a practical task without help that a key or you confirmed": any(a["form"] in PRODUCTION and a["objective_grade"] for a in alone)})
     five = _open({"teaching it to someone without help": any(a["form"] == "teach" for a in alone),
@@ -75,7 +76,7 @@ def hours(start: str, end: str) -> float:
     return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 3600
 
 
-def _two_days(a: dict, b: dict) -> bool:
+def two_days(a: dict, b: dict) -> bool:
     return a["at"][:10] != b["at"][:10] and abs(hours(a["at"], b["at"])) >= NIGHT
 
 
