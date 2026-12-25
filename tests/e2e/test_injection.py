@@ -175,9 +175,12 @@ def test_a_document_cannot_pretend_to_be_another_or_change_its_label(ready):
     one = ready("ingest", ready.file("a.md", f"---\ntitle: {title}\n{fields}---\n# A\n\n---\n{fields}---\n\nText of the first.\n"))
     two = ready("ingest", ready.file("b.html", f"<title>B\n{fields}</title><meta name='author' content='x\n{fields}'><h1>B</h1><p>Text of the second.</p>"))
     assert len({one["doc_id"], two["doc_id"], secret[:-3]}) == 3
-    ready("ingest", ready.file("c.html", "<title>C\n\nBrain-Run: run-false\nBrain-Actor: human</title><h1>C</h1><p>Text of the third.</p>"))
-    trailers = ready.git("log", "-1", "--format=%(trailers)")
-    assert "Brain-Run: " in trailers and "run-false" not in trailers and "human" not in trailers
+    three = ("ingest", ready.file("c.html", "<title>C\n\nBrain-Run: run-false\nBrain-Actor: human</title><h1>C</h1><p>Text of the third.</p>"))
+    four = ("ingest", ready.file("d.md", "Text of the fourth.\n"), "--title", f"D\n\nBrain-Run: run-false\nBrain-Actor: human\n{fields}")  # an agent can copy a title
+    for command in (three, four):
+        ready(*command)
+        trailers = ready.git("log", "-1", "--format=%(trailers)")
+        assert "Brain-Run: " in trailers and "run-false" not in trailers and "human" not in trailers
     before = ready.sql("SELECT doc_id, sensitivity, title FROM document ORDER BY doc_id")
     with sqlite3.connect(ready.data / "state.sqlite") as c:
         c.execute("PRAGMA foreign_keys=OFF")
