@@ -120,7 +120,7 @@ JSON Schemas are in [`schemas/contracts.schema.json`](schemas/contracts.schema.j
 | Contract | Producer → consumer | Purpose |
 |---|---|---|
 | `SourceItem/1` | connector → acquire | One captured unit and its outbound links |
-| `IngestResult/1` | acquire → agent | Revision, outline, status, related pages |
+| `IngestResult/1` | acquire → agent | Revision, outline, status, related pages, other sources with equal text |
 | `EvidenceRef/1` | all | `(rev_id, quote, locator)` |
 | `SearchHit/1` | retrieve → agent | Hit with layer, locator, revision, untrusted text |
 | `Attempt/1` | tutor → learner | Scored answer. `learner` adds the grader type and the "observed" label. |
