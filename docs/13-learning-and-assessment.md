@@ -48,7 +48,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 
-**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). Misconceptions, the planner and the export are not. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). The planner is built (§7). Misconceptions and the export are not. Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
 
 ## 4. Mastery policy `p1`
 
@@ -113,6 +113,24 @@ plan(minutes):
   fill: recall up to 25% of the time; one production task if minutes >= 20; one new topic only if minutes >= 45
   output each choice with its reason
 ```
+
+**Working now** (`src/brain/learner/planner.py`): `brain learner plan --minutes N`, from 5 to 480 minutes. Rules choose, no model does, and nothing is stored.
+
+| Work | Minutes (guesses) | Session mode |
+|---|---|---|
+| Recheck after a source change | 15, or 5 for only the question | `relearn` |
+| Failed check, skill check | 5 | `drill` |
+| Recall question | 1 | `drill` |
+| Practical task for a skill at level 2 or higher, below its goal | 10 | `practice` |
+| One topic: a skill at level 1 or lower | 20 to 60 | `socratic` |
+
+1. Urgent work comes first, also if nothing else fits. A recheck without time for teaching is only the question, because a correct answer closes it.
+2. Then recall gets a quarter of the time, and the other checks get the rest: first a skill that another one builds on, then the longest delay.
+3. Free time gives one practical task and one topic. From 45 minutes, the topic comes before more recall. **Changed from the first design:** a topic is also possible in a shorter session if 20 minutes are free after the due work. The first rule left most of a session empty when little was due.
+4. A skill is a topic only if the skills before it have level 3. A practical task needs a day of rest after the last answer.
+5. The plan names the due work that does not fit. If 20 minutes are free and there is no skill to learn, it asks for a new topic.
+
+Project use is not in the order yet, because `brain` does not read projects (BL-24).
 
 | Time | Typical content |
 |---|---|
