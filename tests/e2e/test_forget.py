@@ -151,9 +151,10 @@ def test_a_change_while_the_person_reads(kb):
 def test_the_text_is_nowhere(kb):
     kb("search", "quokkas")
     kb.w.begin()
+    kb.w.edit("concepts/p0.md", page(0, "A draft without the quote."))
+    assert "Secret guide" in Page(kb)()  # now the source waits for the wiki, so the page names it
     kb.w.edit("concepts/p0.md", page(0, claim(kb.w, A, WAIT) + "\n\nA draft."))
     patch = Path(kb.w.run("abort", "--all")["patch"])
-    assert "Secret guide" in Page(kb)()
     (kb.vault / "dashboards/b.md").write_text("nothing about it")
     (kb.vault / "notes/mine.md").write_text(f"I liked this: {WAIT}\n")
     for left in (kb.data / "blobs/aa", kb.data / "restricted"):  # a stop in the middle of a write
