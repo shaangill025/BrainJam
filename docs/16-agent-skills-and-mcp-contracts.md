@@ -70,6 +70,7 @@ brain learner context | export | import  (not built)
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
 brain learner due [--days N]                   brain learner plan --minutes N
+brain learner misconception add FILE | misconception list [SKILL] [--all]
 brain learner recheck list [SKILL] | recheck waive RECHECK --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
