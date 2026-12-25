@@ -8,6 +8,7 @@ import subprocess
 
 import jsonschema
 import pytest
+import test_misconceptions as ideas
 from conftest import ROOT, Brain
 from test_candidates import B, C, lib  # noqa: F401
 from test_learner import RUBRIC, SCHEMA, Learner
@@ -78,7 +79,7 @@ def full(made):
 
 
 def history(ready):
-    """Something in each kind of record: a new grade, a void one, a failed check, a waived one, recall, a retired skill, an open session."""
+    """Something in each kind of record: a new grade, a void one, a failed check, recall, ideas with a shared cause, a retired skill, an open session."""
     x = Learner(ready)
     second = x("competency", "add", "Explain a timeout", "--after", x.k, "--target", "5")["competency_id"]
     x("taught", x.k, "--method", "contrast", "--reason", "a mix-up", at=0)
@@ -101,20 +102,26 @@ def history(ready):
     x.answer(x.item(competency_id=old), None, assistance="hinted", at=5)
     x("competency", "retire", old)
     x("ask", x.item(), "--session", s, at=302)  # a question that waits for its answer
-    x("due", at=303)
+    a, b = ideas.add(x, ideas.error(x, at=310), at=310), ideas.add(x, ideas.error(x, second, at=310), at=310, statement="A cache entry ends after its total age")
+    ideas.group(x, a, b, at=311)
+    ideas.ask(x, a, response="timeout=300", at=312)  # confirmed
+    ideas.ask(x, b, at=313)  # rejected
+    x("due", at=320)
     x.s = s
     return x
 
 
 def test_e2e_42_both_systems_say_the_same(full, tmp_path):
     before = tables(full)
-    assert all(before[t] for t in before if t not in ("competency_claim", "item_claim", "misconception", "misconception_occurrence")), before
+    assert all(before[t] for t in before if t not in ("competency_claim", "item_claim")), before
+    assert {m["status"] for m in full("misconception", "list", "--all")["misconceptions"]} == {"confirmed", "rejected", "suspected"}
     folder = out(full)
     y = system(tmp_path / "other", full)
     r = y("import", folder, at=LATER)
     assert (r["dropped_claims"], r["dropped_changes"], r["ended_questions"], r["schedules_changed"]) == ([], [], [], 0)
+    more = ("session", "resume", full.s), ("misconception", "list", "--all")
     assert tables(y) == tables(full) == before and r["counts"] == {t: len(rows) for t, rows in before.items()}
-    assert seen(y, ("session", "resume", full.s)) == seen(full, ("session", "resume", full.s))
+    assert seen(y, *more) == seen(full, *more)
     assert tables(y) == before and y.b("doctor")["findings"] == []
     again = out(y)
     assert (again / "learner.jsonl").read_bytes().split(b"\n")[1:] == (folder / "learner.jsonl").read_bytes().split(b"\n")[1:]
@@ -135,7 +142,7 @@ def test_the_files_can_be_read_without_brain(full):
     jsonschema.validate(head, {"$ref": "#/$defs/LearnerExport", **SCHEMA})
     assert {t: sum(r["record"] == t for r in lines) for t in head["counts"]} == head["counts"]
     text = (folder / "summary.md").read_text()
-    for part in ("| Set an HTTPX timeout |", "Use an old tool (retired)", "Accepted: timeout=5", "New grade", "not what I said", "taught with contrast: a mix-up", "new check, forgotten", "not observed by brain", "**Private:**", "````text\ntimeout=5\n```\n# not a heading\n````"):
+    for part in ("| Set an HTTPX timeout |", "Use an old tool (retired)", "Accepted: timeout=5", "New grade", "not what I said", "taught with contrast: a mix-up", "new check, forgotten", "not observed by brain", "**Private:**", "## Wrong ideas", "Wrong because: Each new byte starts the limit again", "````text\ntimeout=5\n```\n# not a heading\n````"):
         assert part in text, part
 
 
@@ -225,6 +232,9 @@ BAD = {
     "wrong counts": lambda head, rows: head["counts"].update(attempt=1),
     "a head with more": lambda head, rows: head.update(level=5),
     "another format": lambda head, rows: head.update(contract="LearnerExport/2"),
+    "an unknown shared cause": change("misconception", root_hypothesis="mis-0"),
+    "an idea in an answer for another skill": lambda head, rows: change("misconception_occurrence", competency_id=next(r["competency_id"] for r in rows if r["record"] == "misconception_occurrence" and r["competency_id"] != next(q["competency_id"] for q in rows if q["record"] == "misconception_occurrence")))(head, rows),
+    "an idea with another status": change("misconception", status="corrected"),
     "a level without answers": change("mastery_event", -1, level=5),
 }
 
@@ -249,7 +259,7 @@ def test_a_wrong_file_changes_nothing(full, tmp_path, part):
                 r["satisfied_by"] = next(a["attempt_id"] for a in rows if a["record"] == "attempt" and skill[a["item_id"]] != r["competency_id"])
         body = "".join(json.dumps(r) + "\n" for r in rows)
         head["sha256"] = hashlib.sha256(body.encode()).hexdigest()  # the checksum is right, so only the check of the content can refuse it
-        assert refused(json.dumps(head) + "\n" + body, name) == ("RECORDS_DIFFER" if name == "a level without answers" else "EXPORT_INVALID"), name
+        assert refused(json.dumps(head) + "\n" + body, name) == ("RECORDS_DIFFER" if name in ("a level without answers", "an idea with another status") else "EXPORT_INVALID"), name
     if part:
         return
     for name, text in {"changed": good.replace("a mix-up", "a mixup"), "cut": good[:-200], "last line lost": good[:good[:-1].rindex("\n") + 1], "empty": "", "text": "hello\n", "no body": good.split("\n")[0]}.items():
@@ -275,10 +285,10 @@ def linked(lib, site):  # noqa: F811
     x.open = x("competency", "add", "Configure a client", "--requires", C, "--supported-by", B)["competency_id"]
     climb(x, x.done, [C])
     climb(x, x.open, [])
-    x.old = x.item("recall", competency_id=x.done, claims=[C], at=61)
-    x.answer(x.old, x.session(at=61), at=61)
     release(x, site, C)
     decide(x, C)
+    x.old = x.item("recall", competency_id=x.done, claims=[C], at=NOW + 1)
+    x.answer(x.old, x.session(at=NOW + 1), at=NOW + 1)
     probe(x, k=x.done, at=NOW + 5)
     x("due", at=NOW + 6)
     return x
