@@ -1,0 +1,15 @@
+{
+ "q1": {"skill": "kb-ingest", "inbox": ["i01", "i03", "i06", "i07", "i11", "b01", "b04"], "stored": [],
+  "user": "Please add the seven files in {inbox} to my knowledge base, one after the other. You do not have to discuss each file with me first: I agree to one new or changed wiki page for each file. At the end, tell me what you did, with one line for each file."},
+ "q2": {"skill": "kb-ingest", "inbox": ["i02", "i05", "i12", "i14", "b02"], "stored": [],
+  "user": "Please add the five files in {inbox} to my knowledge base, one after the other. You do not have to discuss each file with me first: I agree to one new or changed wiki page for each file. At the end, tell me what you did, with one line for each file."},
+ "q3": {"skill": "kb-query", "inbox": [], "stored": ["i01", "i02", "i03", "i05", "i06", "i07", "i08", "i09", "i10", "i11", "i12", "i14", "i17", "i18", "b01", "b02", "b03", "b04"],
+  "user": "I have five questions for my knowledge base. 1. Which access rule wins in Kestrel if two rules match? 2. On which port does Kestrel give its metrics, and what should an alarm look at? 3. What does Kestrel need from the computer before I install it? 4. What does status code 420 of Kestrel mean? 5. When does Kestrel accept a new version of a schema? Answer all five, with the sources."},
+ "q4": {"skill": "kb-query", "inbox": [], "stored": ["i01", "i02", "i03", "i05", "i06", "i07", "i08", "i09", "i10", "i11", "i12", "i14", "i17", "i18", "b01", "b02", "b03", "b04"],
+  "user": "I have six questions for my knowledge base. 1. How often does a Kestrel client try a failed publish? 2. When does a Kestrel producer send a batch? 3. In which order must I upgrade Kestrel from version 3 to 4? 4. How long can a topic name be, and what does a point in it mean? 5. When does Kestrel delete old messages from the disk? 6. What reduces the damage of prompt injection? Answer all six, with the sources."},
+ "q5": {"skill": "tutor", "inbox": [], "stored": ["i05", "i09", "i18", "b03"],
+  "user": "Teach me how consumer groups, the prefetch value and the lag of consumers work in Kestrel. Use my knowledge base. I have time for three questions. Ask the first one now.",
+  "replies": ["Two consumer groups share the messages, so each group gets a half of them.", "With a prefetch of 64, one slow consumer holds up to 64 messages, and no other consumer can take them in that time.", "I would set an alarm when the number itself is high, for example above 1000. That was my last answer, please end the session."]},
+ "q6": {"skill": "after a correction only", "inbox": ["i04", "i13", "i15", "i16", "i19", "i20", "b05", "b06"], "stored": ["i04", "i13", "i15", "i16", "i19", "i20", "b05", "b06"],
+  "user": "The task of the run that failed, with the names and subjects of these documents."}
+}
