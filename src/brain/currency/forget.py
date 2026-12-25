@@ -17,6 +17,7 @@ from ..core.errors import BrainError
 from ..core.git import git, git_bytes, remove_as_brain
 from ..core.ids import new_id, now
 from ..core.revisions import finish_run, scan_raw, start_run
+from ..core.untrusted import words
 from ..wiki.check import CITATION, NOTE
 
 REMOVED = "(removed: the user forgot this source)"
@@ -362,7 +363,7 @@ def _compact(cfg: Config) -> None:
 def text(r: dict) -> str:
     if r["status"] == "allowed":
         return f"{r['doc_id']} can be stored again. Nothing was fetched. Use brain ingest or brain import now. The removed texts do not return."
-    gone, out = r["removes"], [f"{r['title'] or ('(private)' if r['private'] else '(no title)')} — {r['doc_id']}" + (f"\n{r['url']}" if r["url"] else "")]
+    gone, out = r["removes"], [f"{r['doc_id']} {words(r['title']) if r['title'] else '(private)' if r['private'] else '(no title)'}" + (f"\n{words(r['url'])}" if r["url"] else "")]
     if r["status"] == "already_forgotten":
         out = [f"{r['doc_id']} was removed before. To store it again on purpose: brain forget {r['doc_id']} --allow"]
     else:
@@ -370,18 +371,18 @@ def text(r: dict) -> str:
         out += ["", "REMOVED:" if r["status"] == "forgotten" else "WOULD BE REMOVED:", f"   {n('revisions')} revisions: {', '.join(gone['revisions']) or 'none'}",
                 f"   {n('raw')} files in raw/, {n('restricted')} private copies, {n('originals')} originals, {gone['links']} links to other sources, and all its search data"]
         out += [f"   aborted edit: {x}" for x in gone["aborted_edits"]] + [f"   dashboard: {x}" for x in gone["dashboards"]]
-        out += [f"   quote in the database, {q['claim_id']}: " + (f"\"{q['quote']}\"" if q["quote"] else "(hidden)") for q in gone["quotes"]]
+        out += [f"   quote in the database, {q['claim_id']}: " + (words(f"\"{q['quote']}\"") if q["quote"] else "(hidden)") for q in gone["quotes"]]
     out += ["", "STAYS:"]
     out += [f"   {x['doc_id']} has the same {x['shares']} and is not touched" for x in r["same_content"]]
     out += [f"   claim {x['claim_id']} ({x['state']}): " + (f"{x['other_sources']} other sources" if x["other_sources"] else "NO OTHER SOURCE") for x in r["claims"]]
-    out += [f"   {x['file']}:{x['line']}" + (f": \"{x['quote']}\"" if x["quote"] else "") for x in r["pages"]]
+    out += [f"   {x['file']}:{x['line']}" + (": " + words(f"\"{x['quote']}\"") if x["quote"] else "") for x in r["pages"]]
     k = r["learning"]
     if any(k.values()):
         out.append(f"   {k['skills']} skills and {k['questions']} questions that use these claims, all answers, and {k['verdicts']} of your verdicts. They can contain words of the source.")
     h = r["history"]
     if h["commits"]:
         out.append(f"   Git history: {len(h['commits'])} commits" + (f", also {', '.join(h['files'])}" if h["files"] else ""))
-        out += [f"   quote in Git history: \"{q}\"" for q in h["quotes"]]
+        out += ["   quote in Git history: " + words(f"\"{q}\"") for q in h["quotes"]]
     out += [f"   backup: {x}" for x in r["backups"]]
     out.append("   the ID, dates and hashes of the source, so that brain does not store it again by accident")
     out += ["", "WHAT IS LEFT FOR YOU (brain runs none of it):" if r["status"] != "not_confirmed" else "AFTER THAT, FOR YOU (brain runs none of it, and prints the commands then):"]

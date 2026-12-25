@@ -582,7 +582,7 @@ Phase 1. Modules: acquire, wiki.
 1. Fetch with address and size limits.
 2. Extract in a limited process.
 3. Remove active content.
-4. Show the text between untrusted markers.
+4. Show the text with a label: `untrusted_fields` in JSON, `│` before the words in text for a person.
 5. The agent summarizes and reports the instruction.
 6. Check and human diff review.
 

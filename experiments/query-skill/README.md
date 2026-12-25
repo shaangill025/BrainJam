@@ -4,7 +4,7 @@ Question: does an agent with the skill [`kb-query`](../../skills/kb-query/SKILL.
 
 ## Result
 
-**Passed, not proven,** on 2026-12-25. Claude Opus 5.6 answered the 30 held-out questions once, in five separate agents. The pass rule was committed before the run, and the skill was not changed before or after it.
+**Passed, not proven,** on 2026-12-25. Claude Opus 5.6 answered the 30 held-out questions once, in five separate agents. The pass rule was committed before the run, and the skill was not changed before it or because of it. A later change is in the limits below.
 
 | Measure | Limit | Result |
 |---|---|---|
@@ -126,4 +126,5 @@ One agent (Claude Opus 5.6) answered the 10 questions on 2026-12-25. No check wa
 - There is no comparison with an agent that has no skill. So a good result does not show that the text of the skill is the cause.
 - With no error in 22 answers, the true rate of errors can still be up to 13%. With no error in 8, up to 31%.
 - The texts have no hostile instructions. That is the set FX-INJECT.
+- After the run and this report, the safety rule of the skill and the output of `brain` changed: they now label all text of a source. The run did not use them.
 - The questions and answers are public, so a later model can know them.

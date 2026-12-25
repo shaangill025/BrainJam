@@ -115,7 +115,7 @@ Two shared services are in `core` for this reason: the registry of documents and
 
 ## 3. Shared contracts (version 1)
 
-JSON Schemas are in [`schemas/contracts.schema.json`](schemas/contracts.schema.json). Every message has `"contract": "<name>/1"`. A reader ignores unknown fields. Removal or a new meaning needs version 2.
+JSON Schemas are in [`schemas/contracts.schema.json`](schemas/contracts.schema.json). Every message has `"contract": "<name>/1"`. A reader ignores unknown fields. Removal or a new meaning needs version 2. `untrusted_fields` names the fields that a source controls ([16 §8](16-agent-skills-and-mcp-contracts.md#8-labels-for-text-of-a-source)).
 
 | Contract | Producer → consumer | Purpose |
 |---|---|---|

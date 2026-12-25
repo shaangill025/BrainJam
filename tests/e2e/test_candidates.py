@@ -65,7 +65,8 @@ def decide(brain, key, verdict, code=0):
 
 
 def test_e2e_15_a_model_compares_and_the_user_decides(lib, site):
-    assert compare(lib) == {"contract": "ComparisonTask/1", "ok": True, "task": None, "about": None, "changes": [], "claims": [], "hidden": [], "other": []}
+    assert compare(lib) == {"contract": "ComparisonTask/1", "ok": True, "task": None, "about": None, "changes": [], "claims": [], "hidden": [], "other": [],
+                            "untrusted_fields": ["title", "section", "url", "quote", "untrusted_old", "untrusted_new"]}
     put(site, NEW, "/CHANGELOG.md")
     x = run(lib, lib.logdoc)["changed"][0]
     log = x["to_rev"]
