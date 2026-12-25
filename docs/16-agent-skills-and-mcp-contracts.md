@@ -58,7 +58,8 @@ All commands accept `--json`.
 brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export | forget <doc>
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--sensitivity L] [--dry-run]
 brain crawl <seed> --scope … [--dry-run]
-brain refresh [SOURCE…] [--all]                brain work [--max-minutes N] [--recheck] [--synthesize]
+brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
+brain schedule list [SOURCE…] [--due] [--private] | set never|on_demand|weekly|monthly SOURCE…
 brain status [--cost]                          brain dashboards
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
@@ -76,6 +77,8 @@ brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add | scan | list
 brain mcp --profile read|author|learn
 ```
+
+`brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
 
 ## 5. MCP server
 

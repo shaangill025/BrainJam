@@ -2,10 +2,11 @@
 import re
 import signal
 import sqlite3
+import threading
 import time
-from collections import deque
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from ..core import db
@@ -14,6 +15,7 @@ from ..core.errors import BrainError
 from ..core.ids import now
 from ..currency import changes
 from .fetch import Fetcher, NotModified, Refused
+from .schedule import fetchable, refuse_unfetchable, standing
 from .store import refuse
 from .web import fetch_and_store
 from .work import SITES
@@ -21,17 +23,16 @@ from .work import SITES
 RECENT_HOURS = 20  # a daily run at about the same time checks each page once
 
 
-def refresh(cfg: Config, sources: list[str] = (), *, everything: bool = False, max_minutes: float = 30, private: bool = False, progress=lambda text: None) -> tuple[dict, int]:
+def refresh(cfg: Config, sources: list[str] = (), *, everything: bool = False, due: bool = False, max_minutes: float = 30, private: bool = False, progress=lambda text: None) -> tuple[dict, int]:
     end, stop = time.monotonic() + max_minutes * 60, []
     c = db.open_state(cfg.state)
     before = {s: signal.signal(s, lambda *_: stop.append(1)) for s in (signal.SIGINT, signal.SIGTERM)}  # finish the pages in progress
     try:
-        todo, skipped = _choose(cfg, c, sources, everything)
-        sites, fetcher, results = {}, Fetcher(cfg), []
-        for d in todo:
-            sites.setdefault(urlsplit(d["url"]).hostname, deque()).append(d)
+        todo, skipped = _choose(cfg, c, sources, everything, due)
+        queue, results = _Queue(todo, lambda: bool(stop) or time.monotonic() >= end), []
+        fetcher = Fetcher(cfg)
         with ThreadPoolExecutor(SITES) as pool:
-            jobs = [pool.submit(_site, cfg, fetcher, queue, lambda: bool(stop) or time.monotonic() >= end, stop, progress) for queue in sites.values()]
+            jobs = [pool.submit(_drain, cfg, fetcher, queue, stop, progress) for _ in range(SITES)]
         for job in jobs:
             results += job.result()  # raises if this computer has a problem, not a page
         new = [r["rev_id"] for _, status, r in results if status == "new_revision"]
@@ -52,39 +53,65 @@ def refresh(cfg: Config, sources: list[str] = (), *, everything: bool = False, m
             signal.signal(number, handler)
 
 
-def _choose(cfg: Config, c, sources: list[str], everything: bool) -> tuple[list[dict], dict]:
-    """Named sources, or all, or by default the ones that the wiki cites. Pages that were checked a short time ago wait."""
-    rows = {r["doc_id"]: dict(r) for r in c.execute("""SELECT doc_id, canonical_url AS url, origin, kind, title, sensitivity, subject, triage, etag, last_modified, last_checked_at FROM document d
+def _choose(cfg: Config, c, sources: list[str], everything: bool, due: bool) -> tuple[list[dict], dict]:
+    """Named sources, or the ones that are due, or all, or by default the ones that the wiki cites. Pages that were checked a short time ago wait."""
+    rows = {r["doc_id"]: dict(r) for r in c.execute("""SELECT doc_id, canonical_url, canonical_url AS url, refresh_policy, origin, kind, title, sensitivity, subject, triage, etag, last_modified, last_checked_at FROM document d
                                                        WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id) ORDER BY last_checked_at, doc_id""")}
-    can = lambda d: d["origin"] == "url" and d["kind"] != "post" and (d["url"] or "").startswith(("http://", "https://"))
     if sources:
         names = list(dict.fromkeys(changes.find(c, s) for s in sources))
         for name in names:
-            if not can(rows[name]):
-                raise BrainError("NOT_REFRESHABLE", f"{name} was not fetched from the web by brain", "Save or export it again, and use: brain ingest or brain import")
+            refuse_unfetchable(rows[name])
         return [rows[n] for n in names], {}
+    if due:
+        planned = [(at or "", d["doc_id"], status) for d in rows.values() for status, at in [standing(d)] if status != "no_schedule"]
+        todo = [rows[key] for _, key, status in sorted(planned) if status != "waiting"]  # the longest overdue first
+        return todo, {"not_due": len(planned) - len(todo), "no_schedule": len(rows) - len(planned)}
     cited = {doc for p in (cfg.vault / "wiki").rglob("*.md") for doc in re.findall(r"\b([a-z]+_[A-Za-z0-9]+)\.r\d+", p.read_text(errors="replace"))}
     wanted = [d for key, d in rows.items() if everything or key in cited]
-    border = (datetime.now(UTC) - timedelta(hours=RECENT_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    fetched = [d for d in wanted if can(d)]
+    border = (datetime.fromisoformat(now()) - timedelta(hours=RECENT_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fetched = [d for d in wanted if fetchable(d)]
     todo = [d for d in fetched if (d["last_checked_at"] or "") < border]
     return todo, {"checked_recently": len(fetched) - len(todo), "not_from_the_web": len(wanted) - len(fetched), "not_cited": len(rows) - len(wanted)}
 
 
-def _site(cfg: Config, fetcher: Fetcher, queue: deque, ended, stop: list, progress) -> list[tuple[dict, str, dict]]:
-    """The pages of one site, one after the other."""
-    done, trouble = [], 0
-    while queue and not ended():
-        d = queue.popleft()
-        if trouble >= 2:
-            done.append((d, "not_checked", {"status": "failed", "reason": "Not requested, because the site has a problem"}))
-            continue
+class _Queue:
+    """The pages in their order. A site gets one request at a time, so a page can wait while a later page of another site starts."""
+
+    def __init__(self, todo: list[dict], ended):
+        self.todo, self.ended, self.busy, self.trouble, self.free = list(todo), ended, set(), Counter(), threading.Condition()
+
+    def take(self) -> tuple[dict, str] | None:
+        with self.free:
+            while self.todo and not self.ended():
+                for i, d in enumerate(self.todo):
+                    if (host := urlsplit(d["url"]).hostname) not in self.busy:
+                        self.busy.add(host)
+                        return self.todo.pop(i), host
+                self.free.wait(0.5)  # also looks if the run has ended
+        return None
+
+    def give_back(self, host: str) -> None:
+        with self.free:
+            self.busy.discard(host)
+            self.free.notify_all()
+
+
+def _drain(cfg: Config, fetcher: Fetcher, queue: _Queue, stop: list, progress) -> list[tuple[dict, str, dict]]:
+    """Several of these run at the same time."""
+    done = []
+    while taken := queue.take():
+        d, host = taken
         try:
+            if queue.trouble[host] >= 2:
+                done.append((d, "not_checked", {"status": "failed", "reason": "Not requested, because the site has a problem"}))
+                continue
             status, r, again = _one(cfg, fetcher, d)
+            queue.trouble[host] = 2 if again and "429" in r["reason"] else queue.trouble[host] + 1 if again else 0
         except BaseException:
             stop.append(1)
             raise
-        trouble = 2 if again and "429" in r["reason"] else trouble + 1 if again else 0
+        finally:
+            queue.give_back(host)
         done.append((d, status, r))
         progress(f"{status.replace('_', ' ')}: {d['url'][:100]}")
     return done
