@@ -59,6 +59,7 @@ def _parser() -> Parser:
     s.add_argument("claim")
     s.add_argument("verdict", choices=["unaffected", "affected", "uncertain"])
     s.add_argument("--reason", required=True)
+    s.add_argument("--since", metavar="VERSION", help="with `affected`: the first version with the new rule, if brain does not find it")
     s = change.add_parser("compare", parents=[common], help="give an agent the changed sections and the claims that they can affect; brain calls no model")
     s.add_argument("source", nargs="?", metavar="PACKAGE|SOURCE", help="for example pkg:pypi/httpx; default: the first that waits")
     s.add_argument("--private", action="store_true", help="also private texts; the agent sends them to its model provider")
@@ -137,6 +138,13 @@ def _parser() -> Parser:
     group = learner.add_parser("attempt", help="answers").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("add", parents=[common], help="store an answer from a file with one Attempt/1 object")
     s.add_argument("file", type=Path)
+    group = learner.add_parser("recheck", help="skills that a source change affects").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("list", parents=[common], help="show the open checks: what changed, and which skill needs a new answer")
+    s.add_argument("competency", nargs="?")
+    s.add_argument("--private", action="store_true", help="also show reasons from private texts")
+    s = group.add_parser("waive", parents=[common], help="the user ends a check without an answer, in a terminal")
+    s.add_argument("recheck")
+    s.add_argument("--reason", required=True)
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
@@ -203,7 +211,7 @@ def _run(a) -> tuple[dict, int]:
     if a.command == "change":
         from .currency import candidates, changes, comparison
         if a.action == "decide":
-            return candidates.decide(load(), a.claim, a.verdict, a.reason), 0
+            return candidates.decide(load(), a.claim, a.verdict, a.reason, a.since), 0
         if a.action == "compare":
             return comparison.task(load(), a.source, a.private), 0
         if a.action == "propose":
@@ -287,8 +295,13 @@ def _learner(cfg: Config, a) -> dict:
         return done(session_id=records.end(cfg, a.session))
     if what == ("session", "resume"):
         return report.resume(cfg, a.session)
+    if a.action == "recheck":
+        from .currency import recheck
+        return recheck.waiting(cfg, a.competency, a.private) if a.verb == "list" else recheck.waive(cfg, a.recheck, a.reason)
     if what == ("attempt", "add"):
+        from .currency import recheck
         attempt, competency = records.answer(cfg, a.file)
+        recheck.settle(cfg)
         return report.status(cfg, competency, attempt=attempt)
     if a.action == "ask":
         if bool(a.item) == bool(a.new):
@@ -297,7 +310,10 @@ def _learner(cfg: Config, a) -> dict:
     if a.action == "taught":
         return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
     if a.action == "grade":
-        return report.status(cfg, records.grade(cfg, a.attempt), attempt=a.attempt)
+        from .currency import recheck
+        competency = records.grade(cfg, a.attempt)
+        recheck.settle(cfg)
+        return report.status(cfg, competency, attempt=a.attempt)
     return report.show(cfg, a.competency) if a.action == "show" else report.status(cfg, a.competency)
 
 
@@ -308,7 +324,21 @@ def _level_text(x: dict) -> list[str]:
     if x["missing"] and (x["demonstrated_level"] or 0) < x["target_level"]:
         out.append(f"   next level needs: {'; '.join(x['missing'])}")
     names = {"needs_recheck": "a source changed: recheck this", "no_known_change": "no known change in its sources", "not_monitored": "no source is checked for changes"}
+    last = x["last_recheck"]
+    if last and last["status"] == "satisfied":
+        out.append(f"   rechecked{' for ' + last['target_version'] if last['target_version'] else ''} on {last['at'][:10]}" + (", a check on a later day is still open" if x["delayed_check_pending"] else ""))
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
+
+
+def _recheck_text(r: dict) -> str:
+    out = []
+    for x in r["rechecks"]:
+        out += [f"{x['reassessment_id']} {x['release']}{', now' if x['urgency'] == 'now' else ', when you use this version'}", *(f"   {line}" for line in _level_text(x["competency"])[:2])]
+        for k in x["claims"]:
+            out.append(f"   {'answered' if k['answered'] else 'CHANGED'}: {k['text'] or k['claim_id']}" + (f" NOW: {k['now']['text']}" if k["now"] else ""))
+            out.append(f"      {k['reason']} ({k['to_rev']}{', ' + k['section'] if k['section'] else ''})")
+        out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
+    return "\n".join(out) or "No skill needs a new check"
 
 
 def _learner_text(r: dict) -> str:
@@ -360,6 +390,8 @@ def _claims_text(r: dict) -> str:
             if "opinion" in w:
                 out.append(f"   {w['opinion']['by']} says {w['opinion']['verdict']}: {w['opinion']['rationale']}")
         out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
+    if i := r.get("impact"):
+        out += [f"   {len(i['opened'])} skills need a new check. See: brain learner recheck list" if i["opened"] else "   no skill needs a new check"] + ([f"   {len(i['questions'])} old questions are not used for the new rule"] if i["questions"] else [])
     if r["to_compare"]:
         out.append(f"{r['to_compare']} claims were not compared with the newest sources yet. Ask your agent to compare them.")
     return "\n".join(out) or "No claims"
@@ -411,6 +443,8 @@ def _text(result: dict) -> str:
         return _task_text(result)
     if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1", "SessionState/1"):
         return _learner_text(result)
+    if result.get("contract") == "RecheckList/1":
+        return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
     if result.get("contract") == "ChangeList/1":
