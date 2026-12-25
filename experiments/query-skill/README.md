@@ -4,7 +4,7 @@ Question: does an agent with the skill [`kb-query`](../../skills/kb-query/SKILL.
 
 ## Result
 
-**Passed, not proven,** on 2026-12-25. Claude Opus 5.6 answered the 30 held-out questions once, in five separate agents. The pass rule was committed before the run, and the skill was not changed before or after it.
+**Passed, not proven,** on 2026-12-25. Claude Opus 5.6 answered the 30 held-out questions once, in five separate agents. The pass rule was committed before the run, and the skill was not changed before it or because of it. A later change is in the limits below.
 
 | Measure | Limit | Result |
 |---|---|---|
