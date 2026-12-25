@@ -98,7 +98,7 @@ def find(c, name: str) -> str:
     from ..acquire.store import find_document
     from ..acquire.text import canonical_url
     if name.lower().startswith(("http://", "https://")):
-        doc = find_document(c, [canonical_url(name)])
+        doc = find_document(c, [canonical_url(name), canonical_url(name, rules=False)])
     else:
         row = c.execute("SELECT COALESCE(merged_into, doc_id) FROM document WHERE doc_id=?", (re.sub(r"\.r\d+$", "", name),)).fetchone()
         doc = row[0] if row else None

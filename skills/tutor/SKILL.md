@@ -67,6 +67,7 @@ Then show the map from `status` and propose where to start. The user can choose 
    | `purpose` | `diagnostic` at the start, `practice` in the loop, `check` for a test without help, `delayed` a day or more later, `transfer` for a new situation |
    | `learner_confidence` | 0 to 100, only if they said how sure they are: "pretty sure" is about 80, "a guess" is 25 or less |
    | `error_kind` | If wrong: `misconception` (a wrong model), `gap` (does not know) or `guess` |
+   | `shows` | If wrong because of an idea that is already recorded: `[{"id": "mis-…", "learner_quote": "<their words>"}]` |
 
 4. React:
    - **Wrong:** do not give the answer. Ask a narrower question whose answer contradicts what they said. Do not put the correct rule into the question. It is still a hint: the next answer is `hinted` or `guided`. After two or three failures, explain in a few sentences: their idea, why it fails, the correct idea, an example, and where it is in the material. Then record it and ask about the same point from another side:
@@ -79,6 +80,31 @@ Then show the map from `status` and propose where to start. The user can choose 
 Precise words are the encouragement. Do not praise an answer that is not correct, and do not say that the learner knew something that they did not say.
 
 **The user can say:** `just tell me` (explain now, record it, ask again later), `harder`, `easier`, `show progress` (the map), `I disagree` (give them `brain learner grade <attempt>`; they run it in a terminal, you cannot), `stop`.
+
+## Wrong ideas
+
+An error can come from an idea that is wrong but makes sense to the learner. Record it only if you can say the idea in one sentence and it explains their words. Not for a missing fact, a slip or a guess. First look at `brain learner misconception list --all --json`: the idea can be there already.
+
+```json
+{"contract": "Misconception/1", "statement": "<the idea, as the learner would say it>", "why_wrong": "…", "correction": "…",
+ "attempt_id": "att-…", "learner_quote": "<their words>"}
+```
+
+`brain learner misconception add <file> --json`
+
+One error is only a suspicion. `brain` sets the status from the answers; you cannot. `needs` says what comes next:
+
+| `needs` | What to do |
+|---|---|
+| `test` | Ask a new question without teaching first. The idea must lead to one wrong answer, and other errors to a different one |
+| `correction` | Explain in this order: their idea, why it fails, the correct idea, an example. Record it with `taught` |
+| `check` | On another day, ask a new question that the idea would get wrong. Two correct answers without help to different questions, on two days, close it |
+
+Each such question names the idea and its answer: `"misconceptions": [{"id": "mis-…", "predicts": "<the wrong answer that this idea leads to>"}]`. Write it before the learner answers. Best is a practical question with a `key` whose answer is one value: then `brain` compares the predicted answer itself. With `criteria`, you compare, and use `shows` if the answer has the predicted idea. Do not use `mcq`: a choice proves too little.
+
+**One cause for errors in two skills.** If two ideas look like one, record the possible cause with `"members": ["mis-…", "mis-…"]` in place of `attempt_id` and `learner_quote`. It is a guess of yours. Do not tell the learner that it is true before a question that names the cause itself was answered as predicted.
+
+When you name an idea to the learner, use their own words, and speak about the idea, not about the person. During a test, say nothing about it.
 
 ## 4. End
 
@@ -97,6 +123,7 @@ Do the choices in this order. Start a new session with the `mode` of the choice,
 |---|---|
 | `source_changed` | The recheck below. If `why` says "only the question", do steps 1 to 3 and do not teach |
 | `forgotten`, `skill_check`, `recall` | The reviews below |
+| `misconception` | Do what its `needs` says: section "Wrong ideas". The `mode` is `socratic` if it needs a correction |
 | `practice` | One new practical task without help, with the purpose `check`, that gives what `why` says is needed. Give feedback after it |
 | `learn` | Teach this skill, from section 1. It is one skill, so do not divide it, and ask one or two questions in section 2. After 45 minutes, propose a break |
 
@@ -110,6 +137,7 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 |---|---|
 | `source_changed` | The recheck below, in its own session |
 | `forgotten` | The last check was not correct. Ask a new question about the same point, with the purpose `delayed` |
+| `misconception` | Do what its `needs` says: section "Wrong ideas". For a correction, use a `socratic` session. One good practical question can also be the skill check |
 | `skill_check` | Ask a **new** question that applies the skill, with the purpose `delayed`. Do not repeat an old one |
 | `recall` | Give out the same question again: `brain learner ask <item_id> --session <session>`, with the purpose `delayed`. Do not change its words |
 

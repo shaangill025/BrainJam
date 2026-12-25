@@ -67,10 +67,12 @@ brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]  
 brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] | competency retire SKILL
 brain learner session start --mode MODE | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION | attempt add FILE
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
-brain learner context | export | import  (not built)
+brain learner export FOLDER                    brain learner import FOLDER [--drop-missing]
+brain learner context  (not built)
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
 brain learner due [--days N]                   brain learner plan --minutes N
+brain learner misconception add FILE | misconception list [SKILL] [--all]
 brain learner recheck list [SKILL] | recheck waive RECHECK --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)

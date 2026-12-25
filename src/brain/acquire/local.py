@@ -4,12 +4,13 @@ from pathlib import Path
 
 from ..core.config import Config
 from ..core.errors import BrainError
+from .address import rule
 from .convert import convert_html, convert_pdf
 from .fetch import Refused
 from .store import store
 from .text import canonical_url
 
-TEXT, HTML, PDF = "text@1", "html@1", "pdf@1"
+TEXT, HTML, PDF, CODE = "text@1", "html@1", "pdf@1", "code@1"
 
 
 def split_properties(text: str) -> tuple[dict, str]:
@@ -35,10 +36,11 @@ def ingest_file(cfg: Config, source: Path, *, url=None, title=None, author=None,
     except Refused as e:
         raise BrainError("FILE_NOT_READABLE", f"{source.name}: {e.reason}", exit_code=2)
     address = url or found.get("url")
+    known = rule(address) if address else None
     meta = {"kind": kind or natural or ("web" if address else "note"), "origin": "file", "canonical_url": canonical_url(address) if address else None,
             "title": title or found.get("title") or source.stem, "author": author or found.get("author"), "published_at": found.get("published_at"),
-            "subject": subject, "subject_version": subject_version, "extractor": extractor}
-    return store(cfg, data, found["body"], meta, sensitivity=sensitivity, contents=found.get("outline"))
+            "subject": subject, "subject_version": subject_version or known and known.version, "extractor": extractor}
+    return store(cfg, data, found["body"], meta, sensitivity=sensitivity, contents=found.get("outline"), asked=address)
 
 
 def _text(data: bytes, cfg, url):

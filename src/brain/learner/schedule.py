@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from ..core import db
 from ..core.config import Config
 from ..core.ids import new_id, precise
+from . import misconceptions
 from .policy import DAY, TEACHING, hours
 
 STEPS = (7, 30, 90)  # days
@@ -119,6 +120,9 @@ def due(cfg: Config, days: int = 0) -> dict:
         today = _time(now).astimezone().replace(hour=23, minute=59, second=59, microsecond=999999)
         until = _text(today + timedelta(days=days))
         out, busy = [], set()
+        ideas = {}
+        for m in misconceptions.active(c):
+            ideas.setdefault(m["competency_id"], m)  # one for each skill, the most urgent
         late = lambda at: max(0, (today.date() - _time(at).astimezone().date()).days)
         for r in c.execute("""SELECT r.*, k.statement FROM reassessment r JOIN competency k USING(competency_id)
                               WHERE r.status='open' AND k.active=1 ORDER BY r.urgency<>'now', r.created_at""").fetchall():
@@ -127,8 +131,13 @@ def due(cfg: Config, days: int = 0) -> dict:
             busy.add(r["competency_id"])
             changed = r["reason"] == "external_change"
             why = f"a source changed: {r['release_key']}" if changed else f"the check on {r['created_at'][:10]} was not correct"
-            out.append({"kind": "source_changed" if changed else "forgotten", "competency_id": r["competency_id"], "statement": r["statement"], "item_id": None, "reassessment_id": r["reassessment_id"],
+            out.append({"kind": "source_changed" if changed else "forgotten", "competency_id": r["competency_id"], "statement": r["statement"], "item_id": None, "reassessment_id": r["reassessment_id"], "misconception": None if changed else _idea(ideas.get(r["competency_id"])),
                         "due_at": r["created_at"], "days_late": late(r["created_at"]), "why": why})
+        for key, m in ideas.items():  # one question can be about the idea and also be the skill check
+            if key not in busy and m["due_at"] <= until:
+                busy.add(key)
+                out.append({"kind": "misconception", "competency_id": key, "statement": m["statement"], "item_id": None, "reassessment_id": None, "misconception": _idea(m),
+                            "due_at": m["due_at"], "days_late": late(m["due_at"]), "why": f"a wrong idea is {m['status']}: {m['because']}"})
         rows = c.execute("""SELECT s.*, k.competency_id AS skill, k.statement FROM review_schedule s LEFT JOIN item i ON i.item_id=s.item_id JOIN competency k ON k.competency_id=COALESCE(s.competency_id, i.competency_id)
                             WHERE k.active=1 ORDER BY s.scheduler<>'ladder', s.due_at, s.schedule_id""").fetchall()
         for r in rows:
@@ -136,12 +145,16 @@ def due(cfg: Config, days: int = 0) -> dict:
             if r["due_at"] > until or r["scheduler"] == "ladder" and r["skill"] in busy:
                 continue
             why = f"check {state['days']} days after {state['since'][:10]}" if r["scheduler"] == "ladder" else f"last answer {state['last'][:10]}"
-            out.append({"kind": "skill_check" if r["scheduler"] == "ladder" else "recall", "competency_id": r["skill"], "statement": r["statement"], "item_id": r["item_id"], "reassessment_id": None,
+            out.append({"kind": "skill_check" if r["scheduler"] == "ladder" else "recall", "competency_id": r["skill"], "statement": r["statement"], "item_id": r["item_id"], "reassessment_id": None, "misconception": None,
                         "due_at": r["due_at"], "days_late": late(r["due_at"]), "why": why})
-        after = [r["due_at"] for r in rows if r["due_at"] > until and not (r["scheduler"] == "ladder" and r["skill"] in busy)]
+        after = [r["due_at"] for r in rows if r["due_at"] > until and not (r["scheduler"] == "ladder" and r["skill"] in busy)] + [m["due_at"] for key, m in ideas.items() if m["due_at"] > until and key not in busy]
         return {"contract": "DueList/1", "until": until, "due": out, "next_due_at": min(after, default=None), "recall_method": "FSRS-6 with default settings"}
     finally:
         c.close()
+
+
+def _idea(m: dict | None) -> dict | None:
+    return m and {k: m[k] for k in ("misconception_id", "idea", "status", "needs")}
 
 
 def _time(text: str) -> datetime:

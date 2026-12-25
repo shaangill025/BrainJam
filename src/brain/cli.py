@@ -151,6 +151,12 @@ def _parser() -> Parser:
     group = learner.add_parser("attempt", help="answers").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("add", parents=[common], help="store an answer from a file with one Attempt/1 object")
     s.add_argument("file", type=Path)
+    group = learner.add_parser("misconception", help="wrong ideas behind errors").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("add", parents=[common], help="record a wrong idea that an answer shows, or a possible shared cause, from a file with one Misconception/1 object")
+    s.add_argument("file", type=Path)
+    s = group.add_parser("list", parents=[common], help="show each wrong idea with its status, its reason and the answers that show it")
+    s.add_argument("competency", nargs="?")
+    s.add_argument("--all", action="store_true", help="also the rejected ones")
     group = learner.add_parser("recheck", help="skills that a source change affects").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("list", parents=[common], help="show the open checks: what changed, and which skill needs a new answer")
     s.add_argument("competency", nargs="?")
@@ -158,6 +164,11 @@ def _parser() -> Parser:
     s = group.add_parser("waive", parents=[common], help="the user ends a check without an answer, in a terminal")
     s.add_argument("recheck")
     s.add_argument("--reason", required=True)
+    s = learner.add_parser("export", parents=[common], help="write all learning records as JSON Lines, with a summary to read, into a new folder; the folder is private")
+    s.add_argument("folder", type=Path)
+    s = learner.add_parser("import", parents=[common], help="read an export into a system that has no learning records")
+    s.add_argument("folder", type=Path, help="the folder of the export")
+    s.add_argument("--drop-missing", action="store_true", help="leave out links to claims and source changes that this system does not have")
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
@@ -311,9 +322,26 @@ def _learner(cfg: Config, a) -> dict:
         return done(session_id=records.end(cfg, a.session))
     if what == ("session", "resume"):
         return report.resume(cfg, a.session)
+    if a.action == "misconception":
+        from .learner import misconceptions
+        if a.verb == "list":
+            return misconceptions.listing(cfg, a.competency, a.all)
+        return done(misconception_id=records.add_misconception(cfg, a.file))
     if a.action == "recheck":
         from .currency import recheck
         return recheck.waiting(cfg, a.competency, a.private) if a.verb == "list" else recheck.waive(cfg, a.recheck, a.reason)
+    if a.action == "export":
+        from .currency import recheck
+        from .learner import exchange
+        recheck.settle(cfg)
+        return exchange.export(cfg, a.folder)
+    if a.action == "import":
+        from .learner import exchange
+        file = exchange.read(a.folder)
+        if file.claims:
+            from .wiki import claims
+            claims.ensure(cfg)
+        return exchange.load(cfg, file, a.drop_missing)
     if what == ("attempt", "add"):
         from .currency import recheck
         attempt, competency = records.answer(cfg, a.file)
@@ -362,7 +390,7 @@ def _level_text(x: dict) -> list[str]:
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
 
 
-WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "practice": "practical task", "learn": "topic"}
+WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "misconception": "WRONG IDEA", "practice": "practical task", "learn": "topic"}
 
 
 def _plan_text(r: dict) -> str:
@@ -376,6 +404,17 @@ def _due_text(r: dict) -> str:
     return "\n".join((out or ["Nothing is due"]) + ([f"After that: {r['next_due_at'][:10]}"] if r["next_due_at"] else []))
 
 
+def _ideas_text(r: dict) -> str:
+    needs = {"test": "a question that it would get wrong", "correction": "an explanation, and then a question that it would get wrong", "check": "a correct answer on another day to a question that it would get wrong"}
+    out = []
+    for x in r["misconceptions"]:
+        out += [f"{x['misconception_id']} {x['statement']}", f"   {x['status']}: {x['because']}", f"   wrong because: {x['why_wrong']}", f"   correct: {x['correction']}"]
+        out += [f"   {len(x['members'])} ideas can have this cause: {', '.join(x['members'])}"] if x["members"] else []
+        out += [f"   {o['at'][:10]} {o['skill']}: \"{' '.join(o['response'].split())[:200]}\"" for o in x["seen"]]
+        out += [f"   needs {needs[x['needs']]}"] if x["needs"] else []
+    return "\n".join(out) or "No wrong idea is recorded"
+
+
 def _recheck_text(r: dict) -> str:
     out = []
     for x in r["rechecks"]:
@@ -385,6 +424,18 @@ def _recheck_text(r: dict) -> str:
             out.append(f"      {k['reason']} ({k['to_rev']}{', ' + k['section'] if k['section'] else ''})")
         out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
     return "\n".join(out) or "No skill needs a new check"
+
+
+def _exchange_text(r: dict) -> str:
+    n = r["counts"]
+    out = [f"{n['competency']} skills, {n['item']} questions, {n['attempt']} answers, {n['misconception']} wrong ideas" + (f" -> {r['folder']}" if "folder" in r else " imported")]
+    if "folder" in r:
+        out += ["The folder has your answers and errors as plain text. Keep it private.", *(f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in r["findings"])]
+    else:
+        out += [f"Left out, because they are not in this system: {title}: {', '.join(r[k])}" for k, title in (("dropped_claims", "links to claims"), ("dropped_changes", "links to source changes")) if r[k]]
+        out += [f"Not asked again, because the wiki had replaced their claims: {', '.join(r['ended_questions'])}"] if r["ended_questions"] else []
+        out += [f"{r['schedules_changed']} dates for the next question are new"] if r["schedules_changed"] else []
+    return "\n".join(out)
 
 
 def _learner_text(r: dict) -> str:
@@ -459,6 +510,14 @@ def _changes_text(changes: list[dict]) -> list[str]:
     return out
 
 
+def _same_text(r: dict) -> list[str]:
+    """brain never merges sources because of their text. The user decides what equal text means."""
+    out = [f"SAME TEXT: {x['doc_id']}{' (' + x['url'] + ')' if x['url'] else ''} has the same text. Both are kept, because equal text does not prove one source." for x in r.get("same_text_as", [])]
+    pairs = r.get("same_text", [])
+    out += [f"SAME TEXT: {x['doc_id']} and {x['same_as']}. Both are kept." for x in pairs[:10]]
+    return out + ([f"SAME TEXT: {len(pairs) - 10} more. See them with --json."] if len(pairs) > 10 else [])
+
+
 def _refresh_text(r: dict) -> str:
     out = _changes_text(r["changed"]) + [f"NOT CHECKED: {x['url']} — {x['status']}: {x['reason']}" for x in r["not_checked"]]
     out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
@@ -466,6 +525,7 @@ def _refresh_text(r: dict) -> str:
              "not_due": "not due yet", "no_schedule": "without a schedule"}
     if any(r["skipped"].values()):
         out.append("Skipped: " + ", ".join(f"{n} {names[k]}" for k, n in r["skipped"].items() if n))
+    out += _same_text(r)
     if r["changed"]:
         out.append("See the text with: brain change show <new revision>")
     return "\n".join(out)
@@ -510,6 +570,10 @@ def _text(result: dict) -> str:
         return _due_text(result)
     if result.get("contract") == "SessionPlan/1":
         return _plan_text(result)
+    if result.get("contract") == "MisconceptionList/1":
+        return _ideas_text(result)
+    if result.get("contract") in ("LearnerExportResult/1", "LearnerImportResult/1"):
+        return _exchange_text(result)
     if result.get("contract") == "RecheckList/1":
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
@@ -527,7 +591,8 @@ def _text(result: dict) -> str:
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
     if result.get("contract") == "RecheckResult/1":
         return "\n".join([f"{result['checked']} pages checked, {len(result['set_aside'])} taken out of the search", *(f"   {x['url'] or x['doc_id']}: {x['reason']}" for x in result["set_aside"])])
-    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims") and v not in (None, [])]
+    lines = [f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
+    lines += _same_text(result)
     lines += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
     lines += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
     return "\n".join(lines + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in result.get("findings", [])])
