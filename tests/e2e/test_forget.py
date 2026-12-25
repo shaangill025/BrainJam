@@ -3,6 +3,7 @@ import json
 import os
 import pty
 import select
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -36,8 +37,8 @@ def forget(brain, name, *args, code=0):
     return r
 
 
-def person(brain, *args, typed="forget", meanwhile=None, env=None):
-    """Type one line at the question. `meanwhile` runs while the person reads."""
+def person(brain, *args, typed="forget", meanwhile=None, env=None, stop=None):
+    """Type one line at the question. `meanwhile` runs while the person reads. `stop`: kill the program so many seconds after the answer."""
     main, side = pty.openpty()
     p = subprocess.Popen([BRAIN, *map(str, args)], stdin=side, stdout=side, stderr=side, env={**brain.env, **(env or {})}, start_new_session=True)
     os.close(side)
@@ -56,6 +57,9 @@ def person(brain, *args, typed="forget", meanwhile=None, env=None):
                 if meanwhile:
                     meanwhile()
                 os.write(main, typed.encode() + b"\n")
+                if stop is not None:
+                    time.sleep(stop)
+                    p.kill()
     except OSError:  # the program closed the terminal
         pass
     os.close(main)
@@ -331,6 +335,49 @@ def test_an_older_backup_with_the_newer_vault(kb):
     assert codes(kb("doctor", "--repair", code=2)) - {"BACKUP_SAME_DISK"} == {"FORGOTTEN_IN_GIT"} and where(kb.data, ONLY)  # a line in Git is not a person
     gone(kb, kb.doc)
     assert where(kb.data, ONLY) == set() and codes(kb("doctor")) - {"BACKUP_SAME_DISK"} == set()
+
+
+# ---- a stop at any moment
+
+@pytest.mark.parametrize("part", range(4))
+def test_a_stop_is_completed(kb, part):
+    """SIGKILL at 16 moments after the confirmation, four in each part. Each one starts from a copy of the same vault."""
+    kb("search", "quokkas")
+    clean = kb.tmp / "clean"
+    shutil.copytree(kb.vault, clean / "vault")
+    shutil.copytree(kb.data, clean / "data")
+    answered = []
+    gone(kb, kb.doc, meanwhile=lambda: answered.append(time.time()))
+    whole, seen = time.time() - answered[0], []
+    for n, i in enumerate([*range(part, 16, 4)] * 3):
+        if n >= 4 and "open" in {s[0] for s in seen}:  # a busy computer can need another round
+            break
+        shutil.rmtree(kb.vault)
+        shutil.rmtree(kb.data)
+        shutil.copytree(clean / "vault", kb.vault)
+        shutil.copytree(clean / "data", kb.data)
+        person(kb, "forget", kb.doc, stop=whole * i / 16)
+        end = time.time() + 10
+        while (kb.vault / ".git/index.lock").exists() and time.time() < end:  # a Git command that was started continues alone
+            time.sleep(0.05)
+        time.sleep(0.3)
+        mark = kb.sql("SELECT json_extract(value, '$.state') FROM meta WHERE key GLOB 'forgotten:*'")
+        seen.append((mark[0][0] if mark else None, kb.git("log", "-1", "--format=%s").startswith("forget"), bool(where(kb.vault, ONLY)), bool(where(kb.data / "blobs", ONLY))))
+        if not mark:  # before the confirmation was recorded: nothing happened
+            assert codes(kb("doctor")) == set() and ONLY in kb("read", kb.w.rev)["untrusted_text"]
+            continue
+        if mark == [("open",)]:
+            assert "FORGET_UNFINISHED" in codes(kb("doctor", code=2)) and fails(kb, "ingest", kb.tmp / "s.md", "--url", "https://e.org/guide") == "FORGET_UNFINISHED"
+            assert fails(kb, "forget", kb.doc, "--allow") == "FORGET_UNFINISHED"
+            if i % 8 < 4:
+                assert codes(kb("doctor", "--repair")) == set()
+            else:
+                gone(kb, kb.doc)
+        assert codes(kb("doctor")) == set(), i
+        assert where(kb.data, ONLY, WAIT, "Secret guide") == set() and where(kb.vault, ONLY) == set() and kb.git("status", "--porcelain") == "", i
+        assert forget(kb, kb.doc)["status"] == "already_forgotten" and kb("quote", kb.other, POOL)["found"]
+    assert "open" in {s[0] for s in seen}, (whole, seen)  # some stops were really in the middle
+    print(whole, *seen, sep="\n")  # state, commit made, raw file there, original there
 
 
 # ---- Git

@@ -114,7 +114,6 @@ The tool for off-machine copies is the user's choice, for example `restic`. The 
 | `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. The import needs a system without learning records, so it does not add to a restored snapshot: choose the newer of the two. Attempts, verdicts and review states after the last backup are lost. |
 | Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
 | New machine | Install → restore data folder → clone vault → run `brain init --existing` to set the hook path → `brain doctor` → rebuild |
-
 | Interrupted `brain forget` | `brain doctor --repair` |
 | `brain forget`, then a restore of an older backup with the present vault | `brain doctor` reports `FORGOTTEN_IN_GIT` → the user runs `brain forget` again |
 
