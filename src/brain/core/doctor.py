@@ -85,7 +85,7 @@ def _state(cfg: Config, add, findings, done, repair) -> None:
                 add("error", "RAW_NOT_REGISTERED", "The file is not in the database. Run: brain doctor --repair", path)
         for extra in CHECKS:
             done += extra(cfg, c, add, repair)
-        _backup_age(c, add)
+        backup_age(c, add)
         for r in c.execute("SELECT rev_id, md_path, blob_sha256, sensitivity FROM revision JOIN document USING(doc_id)"):
             if r["sensitivity"] != "public" and not (cfg.data / "restricted" / f"{r['rev_id']}.md").exists():
                 add("warn", "TEXT_NOT_HERE", "The private text is not present. Restore restricted/ from backup, or ingest the source again.", r["rev_id"])
@@ -97,7 +97,7 @@ def _state(cfg: Config, add, findings, done, repair) -> None:
         c.close()
 
 
-def _backup_age(c, add) -> None:
+def backup_age(c, add) -> None:
     """Warn when 7 days of work have no copy. A new vault gets no warning."""
     row = c.execute("SELECT value FROM meta WHERE key='last_backup'").fetchone()
     last = json.loads(row[0]) if row else None

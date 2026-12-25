@@ -9,6 +9,9 @@ from .core.config import Config, data_dir, load, resolve
 from .core.errors import BrainError
 
 
+DASHBOARDS = ("knowledge",)  # each has a part in `_dashboards`
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise BrainError("USAGE", message, self.format_usage().strip())
@@ -186,6 +189,8 @@ def _parser() -> Parser:
     s.add_argument("--from", dest="start", type=int, default=0, help="continue at this character")
     s.add_argument("--max-chars", type=int, default=20000)
     s.add_argument("--private", action="store_true", help="permit a private text")
+    s = sub.add_parser("dashboards", parents=[common], help="write the generated pages in dashboards/ again; changes nothing else")
+    s.add_argument("name", nargs="?", choices=DASHBOARDS, help="only this page; default: all")
     sub.add_parser("rebuild", parents=[common], help="make the search index again; never necessary in normal use")
     s = sub.add_parser("backup", parents=[common], help="copy the vault and the data folder; each new copy adds only what changed")
     s.add_argument("folder", nargs="?", help="a folder on another disk; default: folder in [backup] of brain.toml, or the data folder")
@@ -250,6 +255,8 @@ def _run(a) -> tuple[dict, int]:
         if a.command == "rebuild":
             return index.rebuild(load(), show), 0
         return search.search(load(), " ".join(a.query), layer=a.layer, kind=a.kind, subject=a.subject, rev=a.rev, all_revisions=a.all_revisions, limit=a.limit, private=a.private, progress=show), 0
+    if a.command == "dashboards":
+        return _dashboards(load(), [a.name] if a.name else DASHBOARDS), 0
     if a.command == "read":
         from .retrieve.search import read
         return read(load(), a.name, start=a.start, limit=a.max_chars, private=a.private), 0
@@ -301,6 +308,21 @@ def _run(a) -> tuple[dict, int]:
         return ingest_url(load(), a.source, **options)
     from .acquire.local import ingest_file
     return ingest_file(load(), Path(a.source), url=a.url, **options), 0
+
+
+def _dashboards(cfg: Config, names) -> dict:
+    from .core import dashboards
+    pages, findings = [], []
+    for name in names:
+        from .currency import knowledge  # one module for each page: collect, render, attention, details
+        data = knowledge.collect(cfg)
+        path, copy = dashboards.write(cfg, name, lambda: knowledge.render(data, dashboards.kept(cfg, name)))
+        pages.append({"name": name, "path": path, "copy": copy, "attention": knowledge.attention(data), "details": knowledge.details(data)})
+        if copy:
+            findings.append({"severity": "warn", "code": "DASHBOARD_EDITED", "target": path, "detail": f"The page was changed by hand. That version is now {copy}. Move your text to notes/: dashboards/ is not in Git or in the backup."})
+        if dashboards.in_git(cfg, path):
+            findings.append({"severity": "warn", "code": "DASHBOARD_IN_GIT", "target": path, "detail": "Git does not ignore this page. Add dashboards/ to .gitignore, and remove the page from Git."})
+    return {"contract": "DashboardResult/1", "ok": True, "pages": pages, "findings": findings}
 
 
 def _learner(cfg: Config, a) -> dict:
@@ -554,6 +576,13 @@ def _change_text(r: dict) -> str:
     return "\n".join(out)
 
 
+def _dashboards_text(r: dict) -> str:
+    out = []
+    for x in r["pages"]:
+        out += [x["path"], *(f"   {i['text']} See: {i['command']}" for i in x["attention"])]
+    return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {f['detail']}" for f in r["findings"]])
+
+
 def _task_text(r: dict) -> str:
     if not r["task"]:
         return "Nothing to compare" + (f". Hidden, because private or not on this computer: {', '.join(r['hidden'])}" if r["hidden"] else "")
@@ -586,6 +615,8 @@ def _text(result: dict) -> str:
         return _claims_text(result)
     if result.get("contract") == "SearchResult/1":
         return _search_text(result)
+    if result.get("contract") == "DashboardResult/1":
+        return _dashboards_text(result)
     if result.get("contract") == "ReadResult/1":
         more = f"\n\n[Continue with --from {result['next']}; {result['chars']} characters in total]" if result["next"] else ""
         return f"{result['title']} — {result['id']}\n\n{result['untrusted_text']}{more}"
