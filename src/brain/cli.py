@@ -78,6 +78,21 @@ def _parser() -> Parser:
     s = change.add_parser("propose", parents=[common], help="store the answers of a model as proposals; the user decides")
     s.add_argument("file", type=Path)
     s.add_argument("--model", metavar="NAME", required=True)
+    project = sub.add_parser("project", help="folders whose lock files say which versions you use; brain never changes them and runs nothing in them").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = project.add_parser("add", parents=[common], help="register one folder and read its uv.lock and package-lock.json")
+    s.add_argument("folder", type=Path)
+    s.add_argument("--name", help="default: the name of the folder")
+    s = project.add_parser("scan", parents=[common], help="read the lock files again; brain never does this by itself")
+    s.add_argument("project", nargs="*", help="name or ID; default: all")
+    s = project.add_parser("list", parents=[common], help="show the registered folders, and what the last scan found")
+    s.add_argument("project", nargs="*", help="name or ID; default: all")
+    s.add_argument("--packages", action="store_true", help="also each package with its versions")
+    s = project.add_parser("remove", parents=[common], help="delete what brain stored about a folder; the folder does not change")
+    s.add_argument("project", help="name or ID")
+    s = project.add_parser("map", parents=[common], help="say which package a source is about, if its subject is not the name of the package")
+    s.add_argument("source", help="a subject exactly as it is stored, or a document ID, revision ID or web address")
+    s.add_argument("package", nargs="?", help="for example pkg:pypi/httpx or pkg:npm/@scope/name")
+    s.add_argument("--remove", action="store_true", help="forget what was said about this source")
     s = sub.add_parser("wiki", help="work with the pages in wiki/").add_subparsers(dest="action", required=True, parser_class=Parser)
     wiki = s
     s = wiki.add_parser("check", parents=[common], help="check quotes, links, IDs, index and claims; changes nothing")
@@ -254,6 +269,21 @@ def _run(a) -> tuple[dict, int]:
         if a.action == "propose":
             return comparison.propose(load(), a.file, a.model), 0
         return changes.list_changes(load(), a.source, a.all, a.private) if a.action == "list" else changes.show(load(), a.revision, a.private), 0
+    if a.command == "project":
+        from .project import registry
+        if a.action == "add":
+            return registry.add(load(), a.folder, a.name), 0
+        if a.action == "scan":
+            return registry.scan(load(), a.project), 0
+        if a.action == "list":
+            return registry.report(load(), a.project, a.packages), 0
+        if a.action == "remove":
+            return registry.remove(load(), a.project), 0
+        from .currency import applicability
+        if bool(a.package) == a.remove:
+            raise BrainError("USAGE", "Name a package, or use --remove")
+        applicability.map_source(load(), a.source, a.package)
+        return registry.report(load()), 0
     if a.command in ("search", "rebuild"):
         from .retrieve import index, search
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
@@ -382,19 +412,19 @@ def _learner(cfg: Config, a) -> dict:
             raise BrainError("USAGE", "Name a question, or use --new with a file")
         return records.add_item(cfg, a.new, a.session) if a.new else records.ask(cfg, a.item, a.session)
     if a.action == "due":
-        from .currency import recheck
+        from .currency import applicability, recheck
         from .learner import schedule
         if not 0 <= a.days <= 365:
             raise BrainError("USAGE", "--days is 0 to 365")
         recheck.settle(cfg)
-        return schedule.due(cfg, a.days)
+        return schedule.due(cfg, a.days, applicability.notes(cfg))
     if a.action == "plan":
-        from .currency import recheck
+        from .currency import applicability, recheck
         from .learner import planner
         if not 5 <= a.minutes <= 480:
             raise BrainError("USAGE", "--minutes is 5 to 480")
         recheck.settle(cfg)
-        return planner.plan(cfg, a.minutes)
+        return planner.plan(cfg, a.minutes, applicability.notes(cfg))
     if a.action == "taught":
         return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
     if a.action == "grade":
@@ -445,13 +475,36 @@ def _ideas_text(r: dict) -> str:
     return "\n".join(out) or "No wrong idea is recorded"
 
 
+URGENCY = {"now": ", now", "before_migration": ", before you upgrade", "when_relevant": ", when you use this version"}
+RESULTS = {"affects_now": "AFFECTED NOW", "affects_upgrade": "with a later upgrade", "unknown": "UNKNOWN", "not_relevant": "not relevant"}
+
+
+def _projects_text(projects: list[dict]) -> list[str]:
+    """One line for each answer, or one for all projects with the same answer."""
+    groups = {}
+    for x in sorted(projects, key=lambda x: list(RESULTS).index(x["result"])):
+        groups.setdefault((x["result"], x["why"]), []).append(f"{x['name']} (read {x['scanned_at'][:10]})")
+    return [f"   {RESULTS[result]}: {', '.join(names)}: {why}" for (result, why), names in groups.items()]
+
+
+def _project_text(r: dict) -> str:
+    out = []
+    for x in r["projects"]:
+        out.append(f"{x['name']} {x['project_id']}: {x['folder']}, read {x['scanned_at'][:10]}" + ("" if x["folder_status"] == "found" else f", FOLDER {x['folder_status'].upper()}"))
+        out += [f"   {f['file']}: " + (f"{f['packages']} packages" if f["status"] == "read" else f["status"].replace("_", " ")) for f in x["files"]]
+        out += [f"      {p['package']} {' '.join(p['versions'])}" for p in x.get("packages", [])]
+    out += [f"{m['source']} is about {m['package']}" for m in r["mappings"]]
+    return "\n".join(out + ([f"Removed: {r['removed']}. The folder did not change."] if "removed" in r else [])) or "No project is registered"
+
+
 def _recheck_text(r: dict) -> str:
     out = []
     for x in r["rechecks"]:
-        out += [f"{x['reassessment_id']} {x['release']}{', now' if x['urgency'] == 'now' else ', when you use this version'}", *(f"   {line}" for line in _level_text(x["competency"])[:2])]
+        out += [f"{x['reassessment_id']} {x['release']}{URGENCY[x['urgency']]}", *(f"   {line}" for line in _level_text(x["competency"])[:2])]
         for k in x["claims"]:
             out.append(f"   {'answered' if k['answered'] else 'CHANGED'}: {k['text'] or k['claim_id']}" + (f" NOW: {k['now']['text']}" if k["now"] else ""))
             out.append(f"      {k['reason']} ({k['to_rev']}{', ' + k['section'] if k['section'] else ''})")
+        out += _projects_text(x["projects"])
         out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
     return "\n".join(out) or "No skill needs a new check"
 
@@ -579,6 +632,9 @@ def _schedule_text(r: dict) -> str:
 
 def _change_text(r: dict) -> str:
     out = _changes_text(r["changes"]) or ["No changes"]
+    for x in r.get("applicability", []):
+        if x["projects"]:
+            out += [f"YOUR PROJECTS, {x['package'] or 'package not known'} {x['version'] or 'version not known'} ({', '.join(x['sections'])}):", *_projects_text(x["projects"])]
     for t in r.get("texts", []):
         out += ["", f"## {t['tier']}: {t['section']}", *(f"- {x}" for x in t["untrusted_old"].split("\n") if x.strip()), *(f"+ {x}" for x in t["untrusted_new"].split("\n") if x.strip())] + (["[cut]"] if t["cut"] else [])
     return "\n".join(out)
@@ -626,6 +682,8 @@ def _text(result: dict) -> str:
     if result.get("contract") == "ForgetResult/1":
         from .currency.forget import text
         return text(result)
+    if result.get("contract") == "ProjectList/1":
+        return _project_text(result)
     if result.get("contract") == "DashboardResult/1":
         return _dashboards_text(result)
     if result.get("contract") == "ReadResult/1":

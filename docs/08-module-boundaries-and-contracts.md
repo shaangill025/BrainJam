@@ -108,8 +108,8 @@ Two shared services are in `core` for this reason: the registry of documents and
 | | |
 |---|---|
 | Responsibility | Read dependency versions |
-| Interface | `register(path)`, `scan()`, `applicability(subject, range)` |
-| State | `project`, `project_dependency` |
+| Interface | `add(path)`, `scan()`, `report()`, `remove()`, `applicability(change)` |
+| State | `project`, `project_dependency`; `project:` and `package:` in `meta` |
 | Side effects | None in the project folder |
 | Failure | An unknown lock format returns `unknown`, never "not affected" |
 

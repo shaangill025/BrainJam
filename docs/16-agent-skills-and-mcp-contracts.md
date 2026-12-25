@@ -77,7 +77,8 @@ brain learner misconception add FILE | misconception list [SKILL] [--all]
 brain learner recheck list [SKILL] | recheck waive RECHECK --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
-brain project add | scan | list
+brain project add FOLDER [--name N] | scan [PROJECT…] | list [PROJECT…] [--packages] | remove PROJECT
+brain project map SOURCE PACKAGE | map SOURCE --remove
 brain mcp --profile read|author|learn
 ```
 
@@ -86,6 +87,8 @@ brain mcp --profile read|author|learn
 `brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
 
 `brain dashboards` is built for `dashboards/knowledge.md`. Its output is `DashboardResult/1`: the path, what needs attention with the command for each entry, and the complete lists of queued and failed sources and open findings. It writes only in `dashboards/`. If `copy` is not null, the user had changed the page: the agent must say so and name the copy. The rules are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
+
+`brain project` is built for `uv.lock` and `package-lock.json`. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
 
 ## 5. MCP server
 

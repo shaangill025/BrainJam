@@ -32,6 +32,7 @@ dependencies = [
     { name = "beautifulsoup4" },
     { name = "fsrs" },
     { name = "markdownify" },
+    { name = "packaging" },
     { name = "pypdfium2" },
 ]
 
@@ -47,6 +48,7 @@ requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12" },
     { name = "fsrs", specifier = ">=6.3.4,<7" },
     { name = "markdownify", specifier = ">=1" },
+    { name = "packaging", specifier = ">=24" },
     { name = "pypdfium2", specifier = ">=4.30" },
 ]
 

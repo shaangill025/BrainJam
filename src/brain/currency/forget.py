@@ -325,6 +325,7 @@ def _rows(c, doc: str, group: list[str]) -> None:
     c.execute(f"DELETE FROM document_link WHERE from_doc IN ({here})", group)
     c.execute(f"DELETE FROM collection_member WHERE doc_id IN ({here})", group)
     c.execute(f"DELETE FROM job WHERE target_id IN ({here})", group)
+    c.executemany("DELETE FROM meta WHERE key='package:'||?", [(d,) for d in group])
     for target in [*group, *revisions, *addresses]:
         c.execute("DELETE FROM finding WHERE target=? OR rule='possible_duplicate' AND detail='The same text as '||?", (target, target))
     c.execute(f"DELETE FROM document_alias WHERE doc_id IN ({here}) AND alias_kind='url' AND alias NOT LIKE 'sha256:%'", group)
