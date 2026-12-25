@@ -91,7 +91,7 @@ impact(change, claim = affected):
   prerequisites: list dependent competencies as "may be affected"; open nothing
 ```
 
-**Working now** (`src/brain/currency/candidates.py`, `comparison.py`): one rule, the comparison by an agent, and the verdicts. `impact` is not built, because there are no competencies yet.
+**Working now** (`src/brain/currency/candidates.py`, `comparison.py`): one rule, the comparison by an agent, and the verdicts. `impact` is not built. Skills can already name the claims that they require (`brain learner competency add --requires`).
 
 The rules for changed sections and changelog names were removed on 2026-12-24. On an independent library they gave 23 false alarms, and a model gave 3 (§4). `brain` itself calls no model.
 

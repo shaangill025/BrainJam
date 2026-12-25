@@ -43,10 +43,12 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 5. An LLM grade alone cannot supply the objective evidence for level 4.
 6. Two calls to one model are not two independent graders (R1-29).
 7. The user can dispute or confirm a grade, or mark an error as a slip. A `grade_revision` row records the result and its basis. The attempt itself never changes.
-8. The application sets the grader type. `tests` and `key` are set only after `brain` ran the check. `human` is set only from a prompt in the user's terminal. All other grades are `llm`. A tutor cannot send these values.
+8. The application sets the grader type. `tests` and `key` are set only after `brain` ran the check. `human` is set only from a prompt in the user's terminal (`brain learner grade`). All other grades are `llm`. A tutor cannot send these values.
 9. Before LLM grades count, compare the model with about 50 answers that the user labels. Repeat this after a model or prompt change. Record false passes separately.
 
-**Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs a correct answer to the same point without help in the same session.
+**Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
+
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The `tutor` skill, schedules, misconceptions, the planner and the export are not built.
 
 ## 4. Mastery policy `p1`
 
@@ -57,7 +59,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 | 1 | Familiar with terms | One correct or partial answer of any form. Multiple choice stops here. |
 | 2 | Follows guided reasoning | One correct free answer, guided or better, not AI-produced |
 | 3 | Performs with assistance | One correct production task (derive, apply, debug, design) with hints or open book, **or** one independent correct free answer |
-| 4 | Independent | Two or more independent correct answers on different items **and** different days; one at least 24 h after teaching; one production task with an objective or human-confirmed grade |
+| 4 | Independent | Two or more independent correct answers on different items **and** different days (dates in UTC, at least 8 hours apart); one at least 24 h after teaching; one production task with an objective or human-confirmed grade |
 | 5 | Teaches and generalizes | Level 4, plus an independent teach-back **and** a transfer task, one of them at least 7 days after teaching |
 
 - `independent` means closed resources, no hint, and observed. The application sets `observed` only for an item that it issued in an open session.
@@ -65,7 +67,8 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 - An independent wrong answer that is not a slip limits the current level to 3. Only an observed, independent, correct production task removes this limit. `highest_level` keeps the earlier result.
 - A wrong answer in a probe for an open `external_change` reassessment does not limit the level. It shows that the old rule is still in use, not that a skill was lost. The reassessment stays open.
 - A self-reported attempt never counts as independent. It can support level 3 at most.
-- The policy is one pure function. Spike S7 checked it with 18 fixed histories and with 300 random assisted-only histories. None of the random histories passed level 3.
+- A question that `brain learner ask` gave out makes **one** answer observed. If the tutor records teaching between the question and the answer, the answer cannot be independent.
+- The policy is one pure function. Spike S7 checked it with 18 fixed histories and with 300 random assisted-only histories. None of the random histories passed level 3. The end-to-end tests repeat the histories through the command line.
 - **Limit:** two passes are weak evidence. With a uniform prior, the 5th percentile of the success rate is only 0.37 (R1, "Not established", item 6). The interface shows the count, for example "level 4, from 2 checks".
 
 This is stricter than the Socratic rubric, which permits level 4 within one session. In a trial with more than 6,000 students, a mastery streak did not by itself improve a test one week later (R1-15).
