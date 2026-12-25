@@ -63,8 +63,10 @@ brain status [--cost]                          brain dashboards
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
-brain learner context | competency add | item add | attempt add | intervention add | grade confirm|dispute
-brain learner status | plan --minutes N | export | import
+brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] | competency retire SKILL
+brain learner session start --mode MODE | session end SESSION | item add FILE | ask ITEM --session SESSION | attempt add FILE
+brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
+brain learner context | plan --minutes N | export | import  (not built)
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT
 brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
