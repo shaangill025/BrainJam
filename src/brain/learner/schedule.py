@@ -109,8 +109,8 @@ def sync(c, competency: str) -> None:
                   (new_id("schedule"), key if method == "fsrs6" else None, key if method == "ladder" else None, method, json.dumps(state), due))
 
 
-def due(cfg: Config, days: int = 0) -> dict:
-    """What to ask until the end of this day, the most urgent first, each with its reason."""
+def due(cfg: Config, days: int = 0, notes: dict | None = None) -> dict:
+    """What to ask until the end of this day, the most urgent first, each with its reason. `notes` says what a check means for the projects of the user."""
     c = db.open_state(cfg.state)
     try:
         with db.transaction(c):
@@ -125,12 +125,14 @@ def due(cfg: Config, days: int = 0) -> dict:
             ideas.setdefault(m["competency_id"], m)  # one for each skill, the most urgent
         late = lambda at: max(0, (today.date() - _time(at).astimezone().date()).days)
         for r in c.execute("""SELECT r.*, k.statement FROM reassessment r JOIN competency k USING(competency_id)
-                              WHERE r.status='open' AND k.active=1 ORDER BY r.urgency<>'now', r.created_at""").fetchall():
+                              WHERE r.status='open' AND k.active=1 ORDER BY CASE r.urgency WHEN 'now' THEN 0 WHEN 'before_migration' THEN 1 ELSE 2 END, r.created_at""").fetchall():
             if r["competency_id"] in busy:
                 continue
             busy.add(r["competency_id"])
             changed = r["reason"] == "external_change"
             why = f"a source changed: {r['release_key']}" if changed else f"the check on {r['created_at'][:10]} was not correct"
+            if note := (notes or {}).get(r["reassessment_id"]):
+                why += f"; {note}"
             out.append({"kind": "source_changed" if changed else "forgotten", "competency_id": r["competency_id"], "statement": r["statement"], "item_id": None, "reassessment_id": r["reassessment_id"], "misconception": None if changed else _idea(ideas.get(r["competency_id"])),
                         "due_at": r["created_at"], "days_late": late(r["created_at"]), "why": why})
         for key, m in ideas.items():  # one question can be about the idea and also be the skill check
