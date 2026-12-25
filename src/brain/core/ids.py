@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 BASE32 = "abcdefghijklmnopqrstuvwxyz234567"
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 SHORT = {"page": "pg-", "claim": "clm-", "competency": "cmp-", "item": "itm-", "misconception": "mis-"}
-LONG = {"attempt": "att-", "change": "chg-", "reassessment": "rea-", "run": "run-", "finding": "fnd-"}
+LONG = {"attempt": "att-", "change": "chg-", "reassessment": "rea-", "run": "run-", "finding": "fnd-", "session": "ses-", "intervention": "int-"}
 
 
 def new_id(kind: str) -> str:
@@ -17,3 +17,8 @@ def new_id(kind: str) -> str:
 
 def now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def precise() -> str:
+    """For records whose order matters within one second."""
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")

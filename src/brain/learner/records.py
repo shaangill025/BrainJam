@@ -1,0 +1,286 @@
+"""Write the learning records. A caller says what happened. Only this code sets the outcome, the grader, "observed" and the level."""
+import json
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+
+from ..core import db
+from ..core.config import Config
+from ..core.errors import BrainError
+from ..core.ids import new_id, precise
+from . import policy
+
+MODES = ("study", "socratic", "drill", "practice", "exam", "onboard", "relearn")
+FORMS = ("mcq", "recall", "explain", "derive", "apply", "debug", "design", "teach", "transfer")
+ASSISTANCE = ("independent", "open_book", "hinted", "guided", "ai_produced")
+PURPOSES = ("diagnostic", "practice", "check", "delayed", "transfer", "reassessment")
+ERRORS = ("misconception", "slip", "gap", "guess")
+OUTCOMES = {"c": "correct", "p": "partial", "i": "incorrect", "s": "incorrect", "v": "void"}
+GUESS = 25  # percent of confidence or less
+
+
+@contextmanager
+def _writing(cfg: Config):
+    c = db.open_state(cfg.state)
+    try:
+        with db.transaction(c):
+            yield c
+    finally:
+        c.close()
+
+
+def find(c, table: str, key: str):
+    row = c.execute(f"SELECT * FROM {table} WHERE {table}_id=?", (key,)).fetchone()
+    if not row:
+        raise BrainError(f"{table.upper()}_UNKNOWN", f"No {table} {key[:60]}", "List the records with: brain learner status")
+    return row
+
+
+def add_competency(cfg: Config, statement: str, *, target: int, required: list[str], supporting: list[str], prerequisites: list[str]) -> str:
+    if not statement.strip():
+        raise BrainError("LEARNER_INPUT", "The statement is empty", 'Say what you can do, for example: "Explain what an HTTPX timeout limits"')
+    with _writing(cfg) as c:
+        same = c.execute("SELECT competency_id FROM competency WHERE active=1 AND lower(statement)=lower(?)", (statement.strip(),)).fetchone()
+        if same:
+            raise BrainError("COMPETENCY_EXISTS", f"This skill is {same[0]}", exit_code=4)
+        key = new_id("competency")
+        c.execute("INSERT INTO competency(competency_id,statement,target_level,created_at) VALUES(?,?,?,?)", (key, statement.strip(), target, precise()))
+        _link_claims(c, "competency_claim(competency_id,claim_id,role)", key, {**dict.fromkeys(supporting, "supporting"), **dict.fromkeys(required, "required")})
+        for other in dict.fromkeys(prerequisites):
+            find(c, "competency", other)
+            c.execute("INSERT INTO competency_prereq VALUES(?,?)", (key, other))
+        return key
+
+
+def retire(cfg: Config, key: str) -> str:
+    """The records stay. The skill leaves the lists."""
+    with _writing(cfg) as c:
+        find(c, "competency", key)
+        c.execute("UPDATE competency SET active=0 WHERE competency_id=?", (key,))
+        return key
+
+
+def _link_claims(c, into: str, key: str, claims: dict[str, str | None]) -> None:
+    for claim, role in claims.items():
+        row = c.execute("SELECT state FROM claim WHERE claim_id=?", (claim,)).fetchone()
+        if not row or row[0] in ("superseded", "retired"):
+            raise BrainError("CLAIM_UNKNOWN", f"{claim[:40]} is not a claim that the wiki makes now", "List them with: brain claim list")
+        values = (key, claim) if role is None else (key, claim, role)
+        c.execute(f"INSERT INTO {into} VALUES({','.join('?' * len(values))})", values)
+
+
+def add_item(cfg: Config, file: Path) -> str:
+    x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list})
+    key, criteria = x.get("key"), x.get("criteria")
+    if bool(key) == bool(criteria):
+        raise BrainError("LEARNER_INPUT", "A question needs `key` or `criteria`, not both", "`key`: the accepted answers, which brain compares itself. `criteria`: what a correct answer must say, one yes-or-no point each")
+    if key and not all(isinstance(k, str) and _plain(k) for k in key):
+        raise BrainError("LEARNER_INPUT", "`key` must be a list of texts")
+    if x["form"] == "mcq" and not key:
+        raise BrainError("LEARNER_INPUT", "A multiple-choice question needs a key")
+    if criteria:
+        for r in criteria:
+            if not isinstance(r, dict) or set(r) - {"id", "text", "required"} or not all(isinstance(r.get(k), str) and r[k].strip() for k in ("id", "text")) or not isinstance(r.get("required", True), bool):
+                raise BrainError("LEARNER_INPUT", "Each criterion needs `id` and `text`, and can have `required`")
+        if len({r["id"] for r in criteria}) < len(criteria) or not any(r.get("required", True) for r in criteria):
+            raise BrainError("LEARNER_INPUT", "The criteria need different IDs, and at least one must be required")
+    claims = x.get("claims", [])
+    if not all(isinstance(k, str) for k in claims):
+        raise BrainError("LEARNER_INPUT", "`claims` must be a list of claim IDs")
+    rubric = {"key": key} if key else {"criteria": [{"id": r["id"], "text": r["text"], "required": r.get("required", True)} for r in criteria]}
+    with _writing(cfg) as c:
+        find(c, "competency", x["competency_id"])
+        item = new_id("item")
+        c.execute("INSERT INTO item(item_id,competency_id,form,prompt,rubric,validator,applies,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                  (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
+        _link_claims(c, "item_claim(item_id,claim_id)", item, dict.fromkeys(claims))
+        return item
+
+
+def start(cfg: Config, mode: str, goal: str | None, minutes: int | None) -> str:
+    with _writing(cfg) as c:
+        key = new_id("session")
+        c.execute("INSERT INTO session(session_id,mode,goal,minutes_planned,started_at,resume_json) VALUES(?,?,?,?,?,?)", (key, mode, goal, minutes, precise(), '{"asked": {}}'))
+        return key
+
+
+def end(cfg: Config, key: str) -> str:
+    with _writing(cfg) as c:
+        _open_session(c, key)
+        c.execute("UPDATE session SET ended_at=? WHERE session_id=?", (precise(), key))
+        return key
+
+
+def _open_session(c, key: str):
+    row = find(c, "session", key)
+    if row["ended_at"]:
+        raise BrainError("SESSION_ENDED", f"{key} ended at {row['ended_at'][:19]}Z", "Start a new one with: brain learner session start --mode MODE", 4)
+    return row
+
+
+def ask(cfg: Config, item: str, session: str) -> dict:
+    """Give out a question. Only the next answer to it in this session can count as observed."""
+    with _writing(cfg) as c:
+        state = json.loads(_open_session(c, session)["resume_json"])
+        row = find(c, "item", item)
+        if row["validity"] != "usable":
+            raise BrainError("ITEM_NOT_USABLE", f"{item} is {row['validity']}", exit_code=4)
+        state["asked"][item] = precise()
+        c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
+        rubric = json.loads(row["rubric"])
+        return {"contract": "Question/1", "item_id": item, "session_id": session, "competency_id": row["competency_id"], "form": row["form"], "prompt": row["prompt"],
+                "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", [])}  # the key itself is never shown here
+
+
+def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str) -> str:
+    with _writing(cfg) as c:
+        find(c, "competency", competency)
+        if session:
+            _open_session(c, session)
+        key = new_id("intervention")
+        c.execute("INSERT INTO intervention(intervention_id,competency_id,session_id,method,rationale,at) VALUES(?,?,?,?,?,?)", (key, competency, session, method, reason, precise()))
+        update_level(c, competency)
+        return key
+
+
+def answer(cfg: Config, file: Path) -> tuple[str, str]:
+    """Store one answer. Returns (attempt, competency)."""
+    x = _message(file, "Attempt/1", {"item_id": str, "response": str, "assistance": ASSISTANCE, "purpose": PURPOSES},
+                 {"session_id": str, "criteria": list, "learner_confidence": int, "error_kind": ERRORS, "grader_model": str, "subject_version": str, "seconds": int})
+    if not 0 <= x.get("learner_confidence", 0) <= 100 or x.get("seconds", 0) < 0:
+        raise BrainError("LEARNER_INPUT", "`learner_confidence` is 0 to 100 and `seconds` is not negative")
+    with _writing(cfg) as c:
+        item, observed, at = find(c, "item", x["item_id"]), False, precise()
+        if session := x.get("session_id"):
+            state = json.loads(_open_session(c, session)["resume_json"])
+            asked = state["asked"].pop(item["item_id"], None)
+            observed = asked is not None
+            if observed and x["assistance"] == "independent" and c.execute("SELECT 1 FROM intervention WHERE competency_id=? AND at>=?", (item["competency_id"], asked)).fetchone():
+                raise BrainError("NOT_INDEPENDENT", "The learner was taught this skill after the question", "Record the answer as guided, or ask again", 4)
+            c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
+        rubric = json.loads(item["rubric"])
+        if "key" in rubric:
+            if "criteria" in x:
+                raise BrainError("LEARNER_INPUT", "This question has a key. Send no criteria: brain compares the answer itself")
+            met = _plain(x["response"], item["form"]) in [_plain(k, item["form"]) for k in rubric["key"]]
+            outcome, criteria, grader = "correct" if met else "incorrect", [{"id": "key", "met": met}], "key"
+        else:
+            criteria, grader = _judged(rubric["criteria"], x), "llm"
+            outcome = _outcome(rubric["criteria"], {r["id"]: r["met"] for r in criteria})
+        kind = x.get("error_kind")
+        if kind == "slip" and not c.execute("""SELECT 1 FROM attempt_effective WHERE session_id=? AND item_id=? AND final_outcome='correct' AND assistance='independent' AND assistance_basis='observed'""",
+                                            (session, item["item_id"])).fetchone():
+            raise BrainError("NOT_A_SLIP", "A slip needs a correct answer to the same question without help in the same session", "Leave error_kind out. The user can mark a slip with: brain learner grade", 4)
+        if outcome == "correct":
+            kind = "guess" if kind == "guess" or x.get("learner_confidence", 100) <= GUESS else None
+        key = new_id("attempt")
+        c.execute("""INSERT INTO attempt(attempt_id,session_id,item_id,item_version,response,criteria_json,outcome,assistance,assistance_basis,error_kind,learner_confidence,grader,grader_model,purpose,subject_version,seconds,at)
+                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                  (key, session, item["item_id"], item["version"], x["response"], json.dumps(criteria, ensure_ascii=False), outcome, x["assistance"], "observed" if observed else "self_report", kind,
+                   x.get("learner_confidence"), grader, x.get("grader_model") if grader == "llm" else None, x["purpose"], x.get("subject_version"), x.get("seconds"), at))
+        update_level(c, item["competency_id"])
+        return key, item["competency_id"]
+
+
+def _judged(rubric: list[dict], x: dict) -> list[dict]:
+    """The model says yes, no or "cannot judge" for each criterion. A yes needs the learner's own words."""
+    given, response = x.get("criteria") or [], " ".join(x["response"].split())
+    for r in given:
+        if not isinstance(r, dict) or set(r) - {"id", "met", "learner_quote"} or r.get("met", 0) not in (True, False, None) or isinstance(r.get("met", 0), int) and not isinstance(r.get("met", 0), bool):
+            raise BrainError("LEARNER_INPUT", "Each criterion needs `id` and `met` (true, false, or null for: cannot judge), and can have `learner_quote`")
+    if sorted(str(r.get("id")) for r in given) != sorted(r["id"] for r in rubric):
+        raise BrainError("LEARNER_INPUT", f"Judge each criterion once: {', '.join(r['id'] for r in rubric)}")
+    for r in given:
+        quote = r.get("learner_quote")
+        if r["met"] and not (isinstance(quote, str) and quote.strip() and " ".join(quote.split()) in response):
+            raise BrainError("QUOTE_NOT_IN_ANSWER", f"Criterion {r['id']} is met, but `learner_quote` is not in the answer", "Copy the words of the learner exactly", 2)
+    return given
+
+
+def _outcome(rubric: list[dict], met: dict) -> str:
+    required = [met[r["id"]] for r in rubric if r["required"]]
+    if None in required:
+        return "void"  # until a person decides
+    return "correct" if all(required) else "partial" if any(met.values()) else "incorrect"
+
+
+def _plain(text: str, form: str = "") -> str:
+    """Spaces at the end of a line and around the answer do not count. Case counts, except for the letter of a choice."""
+    lines = "\n".join(line.rstrip() for line in text.strip().splitlines())
+    return lines.casefold() if form == "mcq" else lines
+
+
+def grade(cfg: Config, key: str) -> str:
+    """The judgment of a person. It needs a terminal, so a tutor cannot send it."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise BrainError("NEEDS_A_PERSON", "Only the user can grade, in a terminal", f"Ask the user to run: brain learner grade {key[:60]}", 4)
+    c = db.open_state(cfg.state)
+    try:
+        find(c, "attempt", key)
+        a = c.execute("SELECT a.*, i.prompt, i.rubric, i.competency_id FROM attempt_effective a JOIN item i USING(item_id) WHERE attempt_id=?", (key,)).fetchone()
+        rubric = json.loads(a["rubric"])
+        judged = {r["id"]: r for r in json.loads(a["criteria_json"])}
+        print(f"Question: {a['prompt']}\n\nYour answer: {a['response']}\n")
+        for r in rubric.get("criteria", []):
+            print(f"  {({True: 'yes', False: 'no', None: '?'})[judged[r['id']]['met']]:3} {r['text']}")
+        if "key" in rubric:
+            print(f"  Accepted: {' | '.join(rubric['key'])}")
+        print(f"\nGrade now: {a['final_outcome']}")
+        choice = input("The answer is [c]orrect, [p]artly correct, [i]ncorrect, a [s]lip, or [v]oid (bad question). Enter: no change. ").strip().lower()[:1]
+        if choice not in OUTCOMES:
+            raise BrainError("NOT_GRADED", "Nothing was changed", exit_code=4)
+        reason = input("Reason (Enter: none): ").strip() or "judged by the user"
+        with db.transaction(c):
+            c.execute("INSERT INTO grade_revision(attempt_id,outcome,error_kind,basis,reason,by,at) VALUES(?,?,?,'human',?,'user',?)", (key, OUTCOMES[choice], "slip" if choice == "s" else None, reason, precise()))
+            update_level(c, a["competency_id"])
+        return a["competency_id"]
+    except EOFError:
+        raise BrainError("NOT_GRADED", "Nothing was changed", exit_code=4)
+    finally:
+        c.close()
+
+
+def measure(c, competency: str) -> policy.Level:
+    answers = [dict(r) for r in c.execute("""SELECT a.*, i.form, s.mode FROM attempt_effective a JOIN item i USING(item_id) LEFT JOIN session s USING(session_id)
+                                             WHERE i.competency_id=? AND a.final_outcome<>'void' AND i.validity<>'invalid' ORDER BY a.at, a.attempt_id""", (competency,))]
+    taught = [tuple(r) for r in c.execute("SELECT at, session_id FROM intervention WHERE competency_id=?", (competency,))]
+    changes = [r[0] for r in c.execute("SELECT created_at FROM reassessment WHERE competency_id=? AND reason='external_change'", (competency,))]
+    return policy.assess(answers, taught, changes)
+
+
+def stored_level(c, competency: str) -> int | None:
+    row = c.execute("SELECT level FROM mastery_event WHERE competency_id=? ORDER BY at DESC LIMIT 1", (competency,)).fetchone()
+    return row[0] if row else None
+
+
+def update_level(c, competency: str) -> bool:
+    """Add an event if the level is not the last one. Old events stay."""
+    new = measure(c, competency)
+    if new.level is None or new.level == stored_level(c, competency):  # void answers alone cannot take a level away without a new answer
+        return False
+    c.execute("INSERT INTO mastery_event VALUES(?,?,?,?,?)", (competency, precise(), new.level, policy.VERSION, json.dumps(new.because)))
+    return True
+
+
+def _message(file: Path, contract: str, required: dict, optional: dict) -> dict:
+    """Read one JSON object and refuse everything that the contract does not name, for example a grader or a level."""
+    try:
+        x = json.loads(file.read_text())
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise BrainError("LEARNER_INPUT", f"{file.name} is not JSON: {e}")
+    if not isinstance(x, dict) or x.get("contract") != contract:
+        raise BrainError("LEARNER_INPUT", f"{file.name} needs one object with \"contract\": \"{contract}\"")
+    if set(x) & {"grader", "assistance_basis", "outcome", "level"}:
+        raise BrainError("SET_BY_BRAIN", "Only brain sets the outcome, the grader, the basis and the level", "Remove these fields")
+    if unknown := set(x) - {"contract"} - set(required) - set(optional):
+        raise BrainError("LEARNER_INPUT", f"Unknown field: {', '.join(sorted(unknown))}")
+    for name, kind in {**required, **optional}.items():
+        if name not in x:
+            if name in required:
+                raise BrainError("LEARNER_INPUT", f"`{name}` is missing")
+        elif isinstance(kind, tuple):
+            if x[name] not in kind:
+                raise BrainError("LEARNER_INPUT", f"`{name}` must be one of: {', '.join(kind)}")
+        elif not isinstance(x[name], kind) or isinstance(x[name], bool) or name in required and not x[name].strip():
+            raise BrainError("LEARNER_INPUT", f"`{name}` is empty or has the wrong type")
+    return x

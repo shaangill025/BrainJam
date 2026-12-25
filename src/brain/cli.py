@@ -97,6 +97,43 @@ def _parser() -> Parser:
     s = claim.add_parser("set", parents=[common], help="put a claim under review, end the review, or confirm that it was removed")
     s.add_argument("claim")
     s.add_argument("state", choices=["under_review", "current", "retired"])
+    learner = sub.add_parser("learner", help="skills, questions, answers and levels").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = learner.add_parser("status", parents=[common], help="show each skill with its level, the reasons and what is missing")
+    s.add_argument("competency", nargs="?")
+    s = learner.add_parser("show", parents=[common], help="show one skill with its questions, answers and level history")
+    s.add_argument("competency")
+    s = learner.add_parser("grade", parents=[common], help="the user judges an answer, in a terminal")
+    s.add_argument("attempt")
+    s = learner.add_parser("ask", parents=[common], help="give out a question in an open session")
+    s.add_argument("item")
+    s.add_argument("--session", required=True)
+    s = learner.add_parser("taught", parents=[common], help="record that a skill was explained or practised with help")
+    s.add_argument("competency")
+    s.add_argument("--session")
+    s.add_argument("--method", required=True, help="for example: worked example, contrast, explanation")
+    s.add_argument("--reason", required=True)
+    group = learner.add_parser("competency", help="skills").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("add", parents=[common], help="add something that a person can do")
+    s.add_argument("statement")
+    s.add_argument("--target", type=int, choices=range(1, 6), default=4, help="the level to reach")
+    s.add_argument("--requires", action="append", default=[], metavar="CLAIM", help="a claim of the wiki that must stay true; can be repeated")
+    s.add_argument("--supported-by", action="append", default=[], metavar="CLAIM")
+    s.add_argument("--after", action="append", default=[], metavar="COMPETENCY", help="a skill to learn first")
+    s = group.add_parser("retire", parents=[common], help="take a skill out of the lists; its records stay")
+    s.add_argument("competency")
+    group = learner.add_parser("item", help="questions").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("add", parents=[common], help="add a question from a file with one Item/1 object")
+    s.add_argument("file", type=Path)
+    group = learner.add_parser("session", help="study sessions").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("start", parents=[common])
+    s.add_argument("--mode", required=True, choices=["study", "socratic", "drill", "practice", "exam", "onboard", "relearn"])
+    s.add_argument("--goal")
+    s.add_argument("--minutes", type=int)
+    s = group.add_parser("end", parents=[common])
+    s.add_argument("session")
+    group = learner.add_parser("attempt", help="answers").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("add", parents=[common], help="store an answer from a file with one Attempt/1 object")
+    s.add_argument("file", type=Path)
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
@@ -132,8 +169,9 @@ def _parser() -> Parser:
 
 def _run(a) -> tuple[dict, int]:
     if a.command in ("doctor", "restore"):
+        from .learner import report
         from .wiki import claims, run
-        doctor.CHECKS[:] = [run.diagnose, claims.diagnose]
+        doctor.CHECKS[:] = [run.diagnose, claims.diagnose, report.diagnose]
     if a.command == "init":
         from .wiki.setup import init
         return init(resolve(a.vault, a.data_dir), a.existing), 0
@@ -211,6 +249,8 @@ def _run(a) -> tuple[dict, int]:
         if a.action == "list":
             return claims.report(load(), state=a.state, source=a.source, recheck=a.recheck, private=a.private), 0
         return claims.report(load(), only=a.claim) if a.action == "show" else claims.set_state(load(), a.claim, a.state), 0
+    if a.command == "learner":
+        return _learner(load(), a), 0
     if a.command == "quote":
         from .core.quotes import verify
         found = verify(load(), a.revision, a.text)
@@ -223,6 +263,60 @@ def _run(a) -> tuple[dict, int]:
         return ingest_url(load(), a.source, **options)
     from .acquire.local import ingest_file
     return ingest_file(load(), Path(a.source), url=a.url, **options), 0
+
+
+def _learner(cfg: Config, a) -> dict:
+    from .learner import records, report
+    done = lambda **ids: {"contract": "LearnerRecord/1", **ids}
+    what = (a.action, getattr(a, "verb", None))
+    if what == ("competency", "add"):
+        if a.requires or a.supported_by:
+            from .wiki import claims
+            claims.ensure(cfg)
+        return done(competency_id=records.add_competency(cfg, a.statement, target=a.target, required=a.requires, supporting=a.supported_by, prerequisites=a.after))
+    if what == ("competency", "retire"):
+        return done(competency_id=records.retire(cfg, a.competency))
+    if what == ("item", "add"):
+        return done(item_id=records.add_item(cfg, a.file))
+    if what == ("session", "start"):
+        return done(session_id=records.start(cfg, a.mode, a.goal, a.minutes))
+    if what == ("session", "end"):
+        return done(session_id=records.end(cfg, a.session))
+    if what == ("attempt", "add"):
+        attempt, competency = records.answer(cfg, a.file)
+        return report.status(cfg, competency, attempt=attempt)
+    if a.action == "ask":
+        return records.ask(cfg, a.item, a.session)
+    if a.action == "taught":
+        return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
+    if a.action == "grade":
+        return report.status(cfg, records.grade(cfg, a.attempt), attempt=a.attempt)
+    return report.show(cfg, a.competency) if a.action == "show" else report.status(cfg, a.competency)
+
+
+def _level_text(x: dict) -> list[str]:
+    level = "not assessed" if x["demonstrated_level"] is None else f"level {x['demonstrated_level']} of 5"
+    earlier = f" (was {x['highest_level']})" if (x["highest_level"] or 0) > (x["demonstrated_level"] or 0) else ""
+    out = [f"{x['competency_id']} {x['statement']}", f"   {level}{earlier}, goal {x['target_level']}: {'; '.join(x['because'])}"]
+    if x["missing"] and (x["demonstrated_level"] or 0) < x["target_level"]:
+        out.append(f"   next level needs: {'; '.join(x['missing'])}")
+    names = {"needs_recheck": "a source changed: recheck this", "no_known_change": "no known change in its sources", "not_monitored": "no source is checked for changes"}
+    return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
+
+
+def _learner_text(r: dict) -> str:
+    if r["contract"] == "Question/1":
+        return r["prompt"]
+    if r["contract"] == "LearnerStatus/1":
+        a = r.get("attempt")
+        out = [f"{a['attempt_id']}: {a['outcome']}, {a['assistance'].replace('_', ' ')}{'' if a['assistance_basis'] == 'observed' else ' (not observed by brain)'}"] if a else []
+        return "\n".join(out + [line for x in r["competencies"] for line in _level_text(x)]) or "No skills yet"
+    out = _level_text(r["status"]) if r["status"] else [f"{r['competency_id']} {r['statement']}", "   retired"]
+    questions = {x["item_id"]: x for x in r["items"]}
+    out += [f"   question {x['item_id']} ({x['form']}{'' if x['validity'] == 'usable' else ', ' + x['validity']}): {x['prompt']}" for x in r["items"]]
+    out += [f"   {x['at'][:10]} {x['attempt_id']} {x['final_outcome']}{', ' + x['error_kind'] if x['error_kind'] else ''}, {questions[x['item_id']]['form']}, {x['assistance'].replace('_', ' ')}: {' '.join(x['response'].split())[:200]}" for x in r["attempts"]]
+    out += [f"   {x['at'][:10]} taught: {x['method']} ({x['reason']})" for x in r["taught"]]
+    return "\n".join(out + [f"   {x['at'][:10]} level {x['level']}: {'; '.join(x['because'])}" for x in r["levels"]])
 
 
 def _search_text(r: dict) -> str:
@@ -306,6 +400,8 @@ def _task_text(r: dict) -> str:
 def _text(result: dict) -> str:
     if result.get("contract") == "ComparisonTask/1":
         return _task_text(result)
+    if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1"):
+        return _learner_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
     if result.get("contract") == "ChangeList/1":
