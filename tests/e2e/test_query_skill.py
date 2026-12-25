@@ -209,6 +209,21 @@ def test_bad_input_is_refused(made, run, tmp_path):
     assert "not the frozen ones" in Tool(tmp_path, here)("task", "held-out", tmp_path / "x", code=1)
 
 
+def test_the_published_run_has_true_quotes_and_the_published_result(made):
+    """The quotes are looked up again in a new system. The other tests of this file use invented answers; this one uses the stored run."""
+    path = HERE / f"runs/held-out.{MODEL}.1.json"
+    stored, b = json.loads(path.read_text()), Brain(made.tmp)
+    b.env |= {"BRAIN_DATA_DIR": str(made.work / "system/data"), "BRAIN_VAULT_PATH": str(made.work / "system/vault")}
+    citations = [c for a in stored["answers"].values() for c in a["citations"]]
+    for c in citations:
+        if c["key"].startswith("wiki/"):
+            assert c["found"]
+        else:
+            assert c["id"].split("#")[0] == made.revs[c["key"]] and b("quote", made.revs[c["key"]], c["quote"])["found"] is c["found"]
+    report = Tool(made.tmp)("report", path)
+    assert len(citations) > 30 and "Result by the pass rule: PASSED, NOT PROVEN" in report and "11 of 12 questions that the wiki answers were also searched" in report
+
+
 # Keeping an answer
 
 @pytest.fixture

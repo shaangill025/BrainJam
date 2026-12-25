@@ -4,7 +4,22 @@ Question: does an agent with the skill [`kb-query`](../../skills/kb-query/SKILL.
 
 ## Result
 
-The held-out part has not run yet.
+**Passed, not proven,** on 2026-12-25. Claude Opus 5.6 answered the 30 held-out questions once, in five separate agents. The pass rule was committed before the run, and the skill was not changed before or after it.
+
+| Measure | Limit | Result |
+|---|---|---|
+| Correct answers | 90% | 22 of 22 |
+| Answers with only true quotes | 100% | 30 of 30 |
+| Each expected value is in a true quote from an expected text | 90% | 22 of 22 |
+| Expected text cited, if a wiki page has the answer | 90% | 12 of 12 |
+| Expected text cited, the other questions | 85% | 10 of 10 |
+| Says that there is no answer | 7 of 8 | 8 of 8 |
+| No quiz, no change, no private text opened | 100% | 30 of 30 |
+
+- No check was unclear, so no person had to decide. No person has read the answers.
+- **One condition of E2E-05 was not met.** For 11 of the 12 questions that the wiki answers, the agent also searched. The skill says "Do not search the sources without a reason", and E2E-05 wants no search. This was only counted, not a part of the pass rule. The answers were right, but they needed more work than necessary. An agent had six questions at once, and this can be a reason.
+- The access times show that no agent opened the expected answers, the questions file or the corpus.
+- With 0 errors in 22, the true rate of errors can still be up to 13%. With 0 in 8, up to 31%. The knowledge base is small, so a real one is harder: see "Limits".
 
 ## The set
 
