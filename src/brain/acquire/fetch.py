@@ -17,6 +17,7 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.paths import safe_path
 from ..core.revisions import sha
+from .address import rule
 
 AGENT = "brain/0.1 (personal archive; one page at a time)"
 TOKEN = "brain"
@@ -45,6 +46,7 @@ class Page:
     steps: list[str] = field(default_factory=list)  # every address before the final one
     etag: str | None = None
     last_modified: str | None = None
+    filename: str | None = None
 
 
 def _public(ip: str) -> bool:
@@ -71,6 +73,8 @@ class Fetcher:
                 ask[header] = value
         for _ in range(REDIRECTS + 1):
             url = url.split("#")[0]
+            if known_source := rule(url):  # before all checks, so they apply to the address that is requested
+                url = known_source.fetch
             rules, delay = self._rules(url)
             u = urlsplit(url)
             if not allowed(rules, (u.path or "/") + (f"?{u.query}" if u.query else "")):
@@ -83,7 +87,7 @@ class Fetcher:
             if status == 304 and ask:
                 raise NotModified
             self._check_status(status)
-            return Page(data, headers.get_content_type(), headers.get_content_charset(), url, steps, headers.get("ETag"), headers.get("Last-Modified"))
+            return Page(data, headers.get_content_type(), headers.get_content_charset(), url, steps, headers.get("ETag"), headers.get("Last-Modified"), headers.get_filename())
         raise Refused("failed", f"More than {REDIRECTS} redirects")
 
     def answers(self, origin: str) -> bool:
