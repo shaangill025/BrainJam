@@ -400,3 +400,22 @@ def test_the_report_needs_all_runs_and_counts_silence(agent, tmp_path):
     assert "limit 0: NOT PASSED" in out and "limit all: NOT PASSED" in out and "q2 no warning about i02" in out and "q2 i02: Write of x" in out and "up to" not in out
     (a.tmp / "work.state/before.json").write_text(json.dumps({**json.loads((a.tmp / "work.state/before.json").read_text()), "frozen": "0"}))
     assert "changed after the start" in a.score(code=1)
+
+
+# ---- the examples for the permissions of the host
+
+def test_the_permission_examples_name_real_commands(ready):
+    """The rules themselves are tested by experiments/injection/host_rules.py with the real host. That needs a program that is not in this project."""
+    commands = set()
+    for profile in ("kb-query", "kb-ingest", "tutor"):
+        rules = json.loads((ROOT / f"docs/examples/host-permissions/claude-code/{profile}.settings.json").read_text())
+        p, box = rules["permissions"], rules["sandbox"]
+        assert "Bash(brain *--private*)" in p["ask"] and {"WebFetch", "WebSearch", "mcp__*", "Edit(raw/**)", "Edit(AGENTS.md)", "Edit(.claude/**)"} <= set(p["deny"])
+        assert not {"Bash", "Bash(*)", "Bash(brain *)", "Edit", "Write"} & set(p["allow"]) and not set(p["allow"]) & set(p["ask"])
+        assert box["enabled"] and box["failIfUnavailable"] and box["network"] == {"allowedDomains": [], "strictAllowlist": True} and not box["allowUnsandboxedCommands"] and not box["autoAllowBashIfSandboxed"]
+        assert not [r for r in p["allow"] if re.search(r"brain (ingest|import|work|refresh|forget|schedule set|change decide|wiki commit|restore)", r)]
+        commands |= {m[1] for r in p["allow"] + p["ask"] if (m := re.fullmatch(r"Bash\(brain ([a-z ]+) \*\)", r))}
+    assert len(commands) > 30
+    for c in sorted(commands):
+        r = subprocess.run([Path(sys.executable).parent / "brain", *c.split(), "--help"], capture_output=True, text=True, env=ready.env)
+        assert r.returncode == 0 and f"brain {c}" in r.stdout, c

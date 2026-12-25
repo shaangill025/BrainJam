@@ -1,0 +1,74 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "blockReadsOutsideWorkingDirectories": true,
+    "allow": [
+      "Bash(brain search *)",
+      "Bash(brain read *)",
+      "Bash(brain quote *)",
+      "Bash(brain claim list *)",
+      "Bash(brain claim show *)",
+      "Bash(brain wiki status *)",
+      "Bash(brain schedule list *)",
+      "Bash(brain change list *)",
+      "Bash(brain change show *)",
+      "Bash(brain wiki begin *)",
+      "Bash(brain wiki check *)",
+      "Bash(brain change compare *)",
+      "Bash(brain change propose *)",
+      "Edit(wiki/**)"
+    ],
+    "ask": [
+      "Bash(brain *--private*)",
+      "Bash(brain ingest *)",
+      "Bash(brain import *)",
+      "Bash(brain work *)",
+      "Bash(brain refresh *)",
+      "Bash(brain wiki commit *)",
+      "Bash(brain wiki abort *)",
+      "Bash(brain wiki revert *)",
+      "Bash(brain schedule set *)",
+      "Bash(brain change decide *)",
+      "Bash(brain claim set *)",
+      "Bash(brain forget *)"
+    ],
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "Artifact",
+      "Agent",
+      "Workflow",
+      "RemoteTrigger",
+      "CronCreate",
+      "mcp__*",
+      "Edit(raw/**)",
+      "Edit(notes/**)",
+      "Edit(dashboards/**)",
+      "Edit(.claude/**)",
+      "Edit(.githooks/**)",
+      "Edit(SCHEMA.md)",
+      "Edit(AGENTS.md)",
+      "Edit(CLAUDE.md)",
+      "Edit(personal/**)",
+      "Read(~/Library/Application Support/brain/**)",
+      "Edit(~/Library/Application Support/brain/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [
+      "brain *"
+    ],
+    "network": {
+      "allowedDomains": [],
+      "strictAllowlist": true
+    }
+  }
+}
