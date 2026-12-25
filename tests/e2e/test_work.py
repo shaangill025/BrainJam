@@ -168,6 +168,43 @@ def test_no_network_stops_the_run(web):
     assert web.sql("SELECT count(*) FROM job WHERE attempts=0")[0][0] > 25
 
 
+def test_bad_links_do_not_look_like_a_network_problem(web, site):
+    load(web, [page(site, "/first")])
+    assert run(web)["stored"] == 1
+    before = len(site.requests)
+    load(web, [*(f"http://LogParser{i}.invalid/" for i in range(30)), page(site, "/last")])
+    r = run(web)
+    assert (r["stored"], r["retry_later"], r["waiting"], r["stopped_by"]) == (1, 30, 30, "nothing is ready")
+    assert web.sql("SELECT count(*) FROM job WHERE attempts=0") == [(0,)]
+    asked = site.paths()[before:]
+    assert set(asked) == {"/robots.txt", "/last"} and 2 <= asked.count("/robots.txt") <= 5  # one for the page, and one for each group of eight
+
+
+def test_a_lost_network_is_found_after_good_pages(web, site):
+    load(web, [page(site, "/first")])
+    assert run(web)["stored"] == 1
+    site.close()
+    load(web, [f"http://site{i}.invalid/a" for i in range(40)])
+    r = run(web)
+    assert r["stopped_by"] == "network problem" and r["waiting"] == 40 and r["retry_later"] < 15
+
+
+def test_sites_that_answer_with_errors_are_not_a_network_problem(web, site):
+    port = site.host.split(":")[1]
+    hosts = [f"{name}:{port}" for name in ("127.0.0.1", "localhost", "127.1", "127.0.1")]  # four names of one computer
+    settings = web.data / "brain.toml"
+    settings.write_text(settings.read_text().replace(f'["{site.host}"]', json.dumps(hosts)))
+    for i in range(3):
+        site.add(f"/e{i}", "x", status=503)
+    load(web, [f"http://{h}/e{i}" for h in hosts for i in range(3)])
+    r = run(web)  # no site gave a page before, so only the answers show that the network works
+    assert (r["retry_later"], r["waiting"], r["stopped_by"], len(r["paused_sites"])) == (12, 12, "nothing is ready", 4)
+    site.add("/robots.txt", "x", status=503)
+    load(web, [f"http://{h}/n{i}" for h in hosts for i in range(3)])
+    r = run(web)
+    assert (r["retry_later"], r["waiting"], r["stopped_by"]) == (12, 24, "nothing is ready")
+
+
 def html(title, body):
     return f"<html><head><title>{title}</title></head><body><main>{body}</main></body></html>"
 
