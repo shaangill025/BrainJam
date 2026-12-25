@@ -31,6 +31,7 @@ Required: `id`, `type`, `title`, `summary`, `domain`, `status`, `updated`. Optio
 - A footnote gives a revision link and an exact quote: `[^1]: [[res_….r1|Title]] — "exact words"`.
 - A quote has at least 25 characters and 5 words, unless it is a code span.
 - Do not cite a wiki page, a model answer or a personal note as evidence.
+- A new statement without a footnote gives a warning. It does not stop a commit.
 
 ## 5. Tracked claims
 

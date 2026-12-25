@@ -118,13 +118,18 @@ These rules stop direct loops. They do not stop an external website that repeats
 | L11 High-value source not synthesized for 30 days | deterministic | info |
 | L12 Learner data in `wiki/` (forbidden keys) | deterministic | error |
 | L13 Monitored document not checked in time | deterministic | warn |
+| L14 Statement without a footnote and without a class | deterministic | warn if it is new or changed, otherwise info |
 | S01 Contradiction between pages | llm | warn |
 | S02 Conclusion not supported by its citation | llm | warn |
 | S03 Duplicate concept. S04 Inconsistent terminology. | llm | info |
 | S05 Missing prerequisite or link | llm | info |
 | S06 Learning material uses a superseded claim | deterministic if linked, otherwise llm | warn |
 
-**Working now:** `brain wiki check` tests L01 to L10 and L12, page fields, claim classes, footnotes, the form of the log, and secrets. Each problem has its own code, for example `QUOTE_NOT_FOUND`, and a file and line. `--staged` tests only what the next commit contains; the Git hook of the vault uses it. L11 and L13 are not built.
+**Working now:** `brain wiki check` tests L01 to L10, L12 and L14, page fields, claim classes, footnotes, the form of the log, and secrets. Each problem has its own code, for example `QUOTE_NOT_FOUND`, and a file and line. `--staged` tests only what the next commit contains; the Git hook of the vault uses it. L11 and L13 are not built.
+
+**Statements without a source** (L14, code `NO_SOURCE`). The rule compares the pages with the last commit, so an agent sees the warning before it commits. Each page gets one warning for its new or changed statements and one note for the old ones. A statement that lost its footnote is new. It never stops a commit. A footnote or a class anywhere in a paragraph, list item or table is sufficient. A footnote in the sentence that introduces a list, or in the parent item, also counts for the items below it. Headings, questions, links alone and text of less than 25 characters are not reported.
+
+The rule sees only the form. It also reports introductions and conclusions that need no source. It does not see a second sentence without a source beside a sentence that has one, and it does not know if a quote supports the statement (S02).
 
 **How a quote is compared** (`src/brain/core/quotes.py`). The text of the revision must equal its recorded hash. Then the words must be there in the same order, with the same letters and punctuation. Only spacing, link targets, bold marks, code marks and the `>` at a line start may differ. If the words are not there, the check shows the closest passage, but never from a private source. `brain quote REVISION "TEXT"` tests one quote and gives its page or section. The check shows that a quote is real. It does not show that the quote supports the statement (S02).
 

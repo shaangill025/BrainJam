@@ -22,6 +22,7 @@ WIKILINK = re.compile(r"\[\[([^\]\|#\n]*)(#[^\]\|\n]*)?(?:\|[^\]\n]*)?\]\]")
 FOOTNOTE = re.compile(r"\[\^([^\]\s]+)\](?!:)")
 NOTE = re.compile(r"^\[\^([^\]\s]+)\]:\s*(.*)$")
 CITATION = re.compile(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]\s*[—–-]+\s*[\"“](.+)[\"”]\.?", re.S)
+ITEM = re.compile(r"(\s*)(?:[-*+]|\d+[.)])\s")
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}|\bgithub_pat_\w{50}|\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32}|\bxox[abprs]-[A-Za-z0-9-]{20}|\bAIza[\w-]{35}")
 
 
@@ -106,6 +107,49 @@ def claim_text(line: str) -> str:
     return " ".join(re.sub(r"\[\^[^\]\s]+\]|\[\w+::[^\]]*\]|\^clm-\S*\s*$|^\s*(?:[-*+]|\d+\.)\s+", " ", line).split())
 
 
+def without_source(page: str) -> list[tuple[int, str]]:
+    """The paragraphs, list items and tables of a page that have no footnote and no class: (first line number, the text).
+
+    Not reported: headings, questions, a sentence that only introduces a list, text shorter than a quote must be, and a list or table whose
+    introduction or parent item has a source. This looks at the form only. It cannot know if a sentence needs a source."""
+    head = re.match(r"---\n.*?\n---\n", page, re.S)
+    lines = [(i, "" if code else line) for i, (line, code) in enumerate(fences(page[head.end():] if head else page), head.group(0).count("\n") + 1 if head else 1)]
+    notes = {i for line, note in _Check._notes(lines).values() for i in range(line, line + note.count("\n") + 1)}
+    blocks, kind = [], None
+    for i, line in lines:
+        if i in notes:
+            continue
+        text, item = line.strip(), ITEM.match(line)
+        if not text or re.match(r"#{1,6}\s|<!--|([-*_])(\s*\1){2,}$", text):
+            kind = None if not text else "end"
+            if kind:
+                blocks.append((i, "end", 0, []))
+            continue
+        if not item and kind is None and line[:1].isspace() and blocks and blocks[-1][1] == "item":  # one more paragraph of the same item
+            item = re.match(r"(\s*)", line)
+        now = "item" if item else "table" if text.startswith("|") else kind if kind == "item" else "text"
+        if item or now != kind:
+            blocks.append((i, now, len(item[1].expandtabs(4)) if item else 0, []))
+        blocks[-1][3].append(text)
+        kind = now
+    out, led, parents = [], False, []
+    for i, kind, indent, texts in blocks:
+        whole = CODE_SPAN.sub("`x`", " ".join(texts))
+        proved = bool(FOOTNOTE.search(whole) or "[class::" in whole)
+        plain = FOOTNOTE.sub("", whole).rstrip("*_ ")
+        if kind == "item":
+            parents = [(n, ok) for n, ok in parents if n < indent]
+            proved = proved or led or any(ok for _, ok in parents)
+            parents.append((indent, proved))
+        else:
+            proved, parents = proved or kind == "table" and led, []
+            led = kind == "text" and proved and plain.endswith(":")
+        size = len(re.sub(r"[\s|:-]+", " ", WIKILINK.sub("", FOOTNOTE.sub("", " ".join(texts)))).strip())
+        if not proved and size >= 25 and not plain.endswith((":", "?")):
+            out.append((i, " ".join(" ".join(texts).split())))
+    return out
+
+
 class _Check:
     def __init__(self, cfg: Config, files, quotes: bool = True):
         self.cfg, self.files, self.findings, self.verified, self.quotes, self.claims = cfg, files, [], 0, quotes, []
@@ -123,7 +167,7 @@ class _Check:
             doc, _, seq = rev.rpartition(".r")
             if seq.isdigit():
                 self.newest[doc] = max(self.newest.get(doc, 0), int(seq))
-        self.sources, self.ids, self.linked, self.properties = {}, {}, defaultdict(set), {}
+        self.sources, self.ids, self.linked, self.properties, self.open = {}, {}, defaultdict(set), {}, {}
 
     def add(self, severity: str, code: str, target: str, detail: str, line: int | None = None, link: str = ""):
         self.findings.append({"severity": severity, "code": code, "target": f"{target}:{line}" if line else target, "detail": detail, "link": link})
@@ -153,6 +197,8 @@ class _Check:
         if not isinstance(self.files, Staged):
             for rev in self.raw:
                 self._source(rev)
+            rows = git_bytes(self.files.vault, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--", "wiki", check=False).decode(errors="surrogateescape").split("\0")
+            self._statements([r[3:] for r in rows if r], "HEAD")
             for name in texts:
                 if not self.linked[name]:
                     self.add("warn", "PAGE_ORPHAN", name, "No other page links here")
@@ -187,10 +233,27 @@ class _Check:
                 if key not in notes:
                     self.add("error", "FOOTNOTE_MISSING", name, f"[^{key}] has no text", i)
             claims += self._claim(name, i, line, bare, [good[k] for k in marks if good.get(k)], superseded, page_id)
+        self.open[name] = without_source(text)
         for key in notes.keys() - used:
             self.add("warn", "FOOTNOTE_UNUSED", name, f"[^{key}] is not used", notes[key][0])
         if claims > 5:
             self.add("warn", "CLAIMS_MANY", name, f"{claims} tracked claims; the limit is 5")
+
+    def _statements(self, changed: list[str], before: str) -> None:
+        """Statements without a source: a warning if they are new, changed or lost their source since the commit `before`, else only information. A text that only moved is not new."""
+        old = [git_bytes(self.files.vault, "cat-file", "blob", f"{before}:{n}", check=False).decode(errors="replace").replace("\r\n", "\n") for n in changed if before and n.startswith("wiki/") and n.endswith(".md")]
+        known = {statement for page in old for _, statement in without_source(page)}
+        for name, found in self.open.items():
+            new = [x for x in found if name in changed and x[1] not in known]
+            self._no_source("warn", name, new)
+            self._no_source("info", name, [x for x in found if x not in new])
+
+    def _no_source(self, severity: str, name: str, found: list) -> None:
+        """One finding for each page, so that a long page does not hide the others."""
+        if found:
+            numbers = ", ".join(str(i) for i, _ in found[:12]) + (f" and {len(found) - 12} more" if len(found) > 12 else "")
+            self.add(severity, "NO_SOURCE", name, f"{len(found)} {'new or changed ' if severity == 'warn' else ''}{'statement has' if len(found) == 1 else 'statements have'} no source, at line {numbers}. "
+                     "Add a footnote with a quote, or tell the user that no source supports it.", found[0][0])
 
     def _frontmatter(self, name: str, head: str | None) -> None:
         if head is None:
@@ -369,6 +432,7 @@ class _Check:
             elif how != "D" and name not in self.pages and name in files.names and SECRET.search(files.read(name).decode(errors="replace")):
                 self.add("error", "SECRET", name, "This looks like a key or token. Remove it and replace the key.")
         pages = [n for n, how in files.changes.items() if n in self.pages]
+        self._statements(list(files.changes), files.before)
         old = git_bytes(files.vault, "cat-file", "blob", f"{files.before}:wiki/log.md", check=False) if files.before else b""
         if "wiki/log.md" in files.changes and old.strip() and (files.changes["wiki/log.md"] == "D" or not files.read("wiki/log.md").startswith(old.rstrip())):
             self.add("error", "LOG_CHANGED", "wiki/log.md", "Only add entries at the end")
