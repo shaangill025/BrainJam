@@ -45,7 +45,8 @@ def refresh(cfg: Config, sources: list[str] = (), *, everything: bool = False, m
         checked = len(results) - len(failed)
         other = sum(cause == "reextracted" for cause in causes.values())
         return {"contract": "RefreshResult/1", "ok": not failed, "checked": checked, "unchanged": checked - len(new), "cosmetic": len(new) - other - len(changed), "reextracted": other, "changed": changed, "not_checked": failed,
-                "skipped": skipped, "left": len(todo) - len(results), "stopped_by": "interrupted" if stop else "time" if len(results) < len(todo) else "done"}, 3 if failed and not checked else 0
+                "skipped": skipped, "left": len(todo) - len(results),
+                "same_text": [{"doc_id": r["doc_id"], "same_as": r["same_text_as"][0]["doc_id"]} for _, status, r in results if status == "new_revision" and r["same_text_as"]], "stopped_by": "interrupted" if stop else "time" if len(results) < len(todo) else "done"}, 3 if failed and not checked else 0
     finally:
         c.close()
         for number, handler in before.items():

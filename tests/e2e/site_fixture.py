@@ -1,5 +1,6 @@
 """A local web site (fixture FX-SITE). It is the only fake at the network edge."""
 import gzip
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,15 +21,17 @@ ARTICLE = f"""<!doctype html><html><head><title>Timeouts | Docs</title><meta pro
 
 
 class Site:
-    def __init__(self):
-        self.pages, self.requests, site = {}, [], self
+    def __init__(self, tls=None):
+        """With `tls` (certificate, key) one server plays several real hosts, and a page is named "host/path"."""
+        self.pages, self.requests, self.tls, site = {}, [], tls, self
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
 
             def do_GET(self):
-                site.requests.append((time.time(), self.path, dict(self.headers)))
-                page = site.pages.get(self.path) or site.pages.get(self.path.split("?")[0], (b"not here", "text/html", 404, {}))
+                name = self.headers["Host"] + self.path if tls else self.path
+                site.requests.append((time.time(), name, dict(self.headers)))
+                page = site.pages.get(name) or site.pages.get(name.split("?")[0], (b"not here", "text/html", 404, {}))
                 if callable(page):
                     return page(self)
                 body, kind, status, headers = page
@@ -42,6 +45,10 @@ class Site:
                 pass
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        if tls:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(*tls)
+            self.server.socket = context.wrap_socket(self.server.socket, server_side=True, do_handshake_on_connect=False)
         self.server.daemon_threads = True
         self.server.handle_error = lambda *args: None  # the client closes early on purpose
         self.host = f"127.0.0.1:{self.server.server_port}"
@@ -50,7 +57,7 @@ class Site:
     def add(self, path, body, kind=HTML[0], status=200, **headers):
         data = body.encode() if isinstance(body, str) else body
         self.pages[path] = (data, kind, status, {k.replace("_", "-"): v for k, v in headers.items()})
-        return f"http://{self.host}{path}"
+        return f"https://{path}" if self.tls else f"http://{self.host}{path}"
 
     def redirect(self, path, to, status=302):
         return self.add(path, "", status=status, Location=to)

@@ -53,16 +53,70 @@ There is no shell. The tool gets only `PATH`, `HOME`, `LANG` and `TMPDIR`. It ha
 canonical(url):
   lower-case scheme and host; remove default port, fragment and known tracking parameters
   keep all other query parameters, sorted                      # corrects F2
-  apply resolver rule: arXiv abs/pdf -> one ID; GitHub blob -> repo, path, ref; youtu.be -> watch
+  apply resolver rule: arXiv abs/pdf/html -> one ID; GitHub blob/raw -> repo, path, ref   # youtu.be: not built (BL-31)
   follow redirects (public addresses only); every step becomes an alias
 document = alias lookup, else new
 ```
 
 File names use `rev_id`, so two URLs can never write to one file (F2, F3).
 
-Equal bodies at different URLs create a `possible_duplicate` finding. They do not merge (ADR-0005).
+### Working now: arXiv and GitHub rules (`src/brain/acquire/address.py`)
 
-arXiv abstract and PDF URLs are one document. `v1` and `v2` are revisions with a `subject_version`.
+`ingest`, `import`, `work`, `refresh` and `--url` use the same rules. A rule reads only the address. It gives the name of the source and the address to request.
+
+| Source | Addresses that are one document | Name | What is requested |
+|---|---|---|---|
+| arXiv paper | `/abs/`, `/pdf/` and `/html/` on `arxiv.org`, `www.` and `export.`, with or without a version or `.pdf`. Old numbers too: `math.GT/0309136` is `math/0309136`. | `https://arxiv.org/abs/<number>` | The PDF from `arxiv.org` |
+| GitHub file | `/blob/` and `/raw/` on `github.com`, and `raw.githubusercontent.com`, also with `refs/heads/` or `refs/tags/`. Upper and lower case in owner and repository are equal. | `https://github.com/<owner>/<repo>/blob/<ref>/<path>` | The file from `raw.githubusercontent.com` |
+
+The new address replaces the old one before the network checks, also after a redirect. So robots.txt, the private address check, the rate and the size limit apply to the address that is really requested.
+
+**arXiv versions.** Only the PDF is requested, because the abstract, the HTML and the PDF have different texts, and one document needs one kind of text. A version is a revision with a `subject_version`. Without a version in the address, arXiv gives the newest PDF, and `brain` reads the version from its file name.
+
+- `refresh` always asks for the newest version, also if you stored `v1`.
+- If you store an old version after a newer one, the old one becomes a revision, and the newer text is written once more after it. The newer text so stays the present one for search and claims, and no change is reported. `newest_rev` in the result names it.
+
+**GitHub refs.** A different ref is a different document.
+
+| Ref | Behaviour |
+|---|---|
+| Branch | The text can change. `refresh` stores a new revision. |
+| Tag | The same as a branch, because a tag can be moved |
+| Full commit hash | The text cannot change |
+
+A file with code is stored as one code block, so its spaces and comments stay as they are. A token in the query of a raw address is not stored or sent.
+
+**Documents from before these rules** keep their ID, address and stored files. The new name becomes an alias.
+
+- If a paper or file was stored twice before, both documents stay. Each old address finds its own document.
+- Linked pages without a text are joined.
+- If the abstract page or the GitHub page was stored, the next fetch adds the PDF or the file as a revision with the cause `reextracted`. This is not reported as a change of the source.
+
+**Limits**
+
+- A bookmark that links to a version of a paper gives the newest version, because `import` stores only the name of the paper.
+- If an old document has no version and you ask for a version of that paper, `brain` cannot know which one is newer. The version that you asked for becomes the present text until the next refresh.
+- The first fetch after a change from a web page to a PDF or file can hide a real change at the same moment.
+- A paper without a PDF, or with a scanned PDF, is refused with a reason.
+- arXiv asks for 15 seconds between requests, so the first paper of a run takes at least that long.
+- For a branch or tag, the commit is not known. A short commit hash is treated like a branch name.
+- If a branch and a tag have the same name, they are one document here.
+- Private repositories cannot be read. Save the file and ingest it.
+- Gists, wiki pages, issues, folders and the start page of a repository have no rule. DOI links work only through their redirect to arXiv.
+
+### Working now: equal text at two addresses
+
+Equal bodies at different URLs do not merge (ADR-0005). Both sources are stored, and the user is told:
+
+| Command | JSON | Text |
+|---|---|---|
+| `ingest` | `same_text_as`: up to 10 other sources | One line `SAME TEXT` for each |
+| `import`, `work`, `refresh` | `same_text`: one pair for each new text | The first 10 pairs |
+
+- A `possible_duplicate` finding is also stored, one for each later source. It is closed when the texts differ again. There is no command that lists the findings yet.
+- Only the newest text of each source is compared, and only exactly equal text counts.
+- Posts are left out, because two people often write the same few words.
+- The address of a source that is not public is not shown.
 
 ## 4. Extraction
 
@@ -109,7 +163,7 @@ Rules come first. The model cost is zero until a document is `queued`.
 
 | Policy | Use |
 |---|---|
-| `never` | Posts, books, fixed paper versions |
+| `never` | Posts, books, files at a commit |
 | `weekly`, `monthly` | Documentation, changelogs and standards pages that support tracked claims |
 | `on_demand` | Other web documents, when the user chooses it |
 
