@@ -9,9 +9,9 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, precise
 from ..learner import records, report, schedule
+from . import applicability
 
 ENOUGH = 2  # a skill below this level is still being learned, so new material is sufficient
-LOG = re.compile(r"change-?log|release|history|changes|what.?s.?new", re.I)
 # the claim, and the claims that it replaced: a skill or a question can still name an old one
 BEFORE = "WITH RECURSIVE f(id) AS (SELECT ? UNION SELECT claim_id FROM claim JOIN f ON successor_id=f.id)"
 AFTER = "WITH RECURSIVE f(id) AS (SELECT ? UNION SELECT successor_id FROM claim JOIN f ON claim_id=f.id WHERE successor_id IS NOT NULL)"
@@ -27,7 +27,7 @@ def opened_by(c, claim: str, change_id: str, at: str) -> dict:
             out["too_low"].append(key)
             continue
         if not c.execute("SELECT 1 FROM reassessment WHERE competency_id=? AND reason='external_change' AND release_key=? AND status='open'", (key, release)).fetchone():
-            # without a version the new text is the only one that applies; with one, only a project can say if it matters now
+            # without a version the new text is the only one that applies; with one, the projects say if it matters now: see applicability.set_urgency
             c.execute("INSERT INTO reassessment(reassessment_id,competency_id,reason,change_id,release_key,target_version,urgency,created_at) VALUES(?,?,'external_change',?,?,?,?,?)",
                       (new_id("reassessment"), key, change_id, release, version, "when_relevant" if version else "now", at))
         out["opened"].append(key)
@@ -48,10 +48,9 @@ def opened_by(c, claim: str, change_id: str, at: str) -> dict:
 
 def release_of(c, change_id: str) -> tuple[str, str | None]:
     """(what groups the changes of one release, the first version with the new rule). The user, the source or the heading of a changelog names the version."""
-    r = c.execute("""SELECT e.*, d.subject, d.kind, d.title, d.canonical_url, n.subject_version AS new, o.subject_version AS old FROM change_event e JOIN document d USING(doc_id)
-                     JOIN revision n ON n.rev_id=e.to_rev LEFT JOIN revision o ON o.rev_id=e.from_rev WHERE change_id=?""", (change_id,)).fetchone()
+    r = applicability.event(c, change_id)
     version = r["effective_version"] or (r["new"] if r["new"] != r["old"] else None)
-    if not version and (r["kind"] == "changelog" or LOG.search(f"{r['title'] or ''} {r['canonical_url'] or ''}")):
+    if not version and applicability.is_log(r):
         found = re.match(r"\W*v?(\d+(?:\.\d+)+)", r["section"] or "", re.I)
         version = found[1] if found else None
     return (f"{r['subject']}@{version}" if version and r["subject"] else r["to_rev"]), version
@@ -108,7 +107,7 @@ def _answered(c, r, claim: str):
 
 
 def settle(cfg: Config) -> None:
-    """Close each check that the answers satisfy, and open it again if the user graded such an answer down. Repeating it changes nothing."""
+    """Close each check that the answers satisfy, and open it again if the user graded such an answer down. The projects set the urgency. Repeating it changes nothing."""
     c = db.open_state(cfg.state)
     try:
         with db.transaction(c):
@@ -124,6 +123,7 @@ def settle(cfg: Config) -> None:
                 records.update_level(c, r["competency_id"])
             for key, in c.execute("SELECT competency_id FROM competency WHERE active=1").fetchall():
                 _forgotten(c, key)
+            applicability.set_urgency(c)
     finally:
         c.close()
 
@@ -162,7 +162,7 @@ def waiting(cfg: Config, only: str | None = None, private: bool = False) -> dict
         texts = {f["claim_id"]: f["text"] for f in claims.read(cfg, claims.synced(c), quotes=False)}
         out = []
         for r in c.execute("""SELECT r.* FROM reassessment r JOIN competency k USING(competency_id) WHERE r.status='open' AND r.reason='external_change' AND k.active=1 AND (?1 IS NULL OR r.competency_id=?1)
-                              ORDER BY r.urgency<>'now', r.created_at, r.reassessment_id""", (only,)).fetchall():
+                              ORDER BY CASE r.urgency WHEN 'now' THEN 0 WHEN 'before_migration' THEN 1 ELSE 2 END, r.created_at, r.reassessment_id""", (only,)).fetchall():
             about = []
             for x in _claims(c, r):
                 hidden = x["sensitivity"] == "private" and not private
@@ -171,6 +171,7 @@ def waiting(cfg: Config, only: str | None = None, private: bool = False) -> dict
                               "now": {"claim_id": new[0], "text": texts.get(new[0])} if new else None, "from_rev": x["from_rev"], "to_rev": x["to_rev"], "section": "(hidden)" if hidden else x["section"],
                               "reason": "(hidden)" if hidden else x["rationale"], "answered": _answered(c, r, x["claim_id"]) is not None})
             out.append({"reassessment_id": r["reassessment_id"], "competency": report.one(c, r["competency_id"]), "release": r["release_key"], "target_version": r["target_version"], "urgency": r["urgency"], "opened_at": r["created_at"], "claims": about,
+                        "projects": applicability.answers(c, applicability.change_of(c, r["change_id"])),
                         "may_be_affected": [dict(x) for x in c.execute("SELECT k.competency_id, k.statement FROM competency_prereq p JOIN competency k USING(competency_id) WHERE p.prereq_id=? AND k.active=1 ORDER BY k.statement", (r["competency_id"],))]})
         return {"contract": "RecheckList/1", "rechecks": out}
     finally:

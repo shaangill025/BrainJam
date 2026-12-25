@@ -226,7 +226,7 @@ For a fact that the learner must know by heart, such as a name, a default or a c
 
 The world changed, not the learner. So the level stays, and you teach only the difference.
 
-1. `brain learner recheck list --json` gives the open checks. `claims` says which rule changed (`text`), what replaced it (`now`), and why. Read the change: `brain change show <to_rev> --json`. Start with `--mode relearn`.
+1. `brain learner recheck list --json` gives the open checks. `claims` says which rule changed (`text`), what replaced it (`now`), and why. Read the change: `brain change show <to_rev> --json`. Start with `--mode relearn`. `projects` says which projects of the user have the new version now, and `why`. Tell the user after the probe, not before it. `unknown` does not mean that a project is safe.
 2. **Probe.** Do not say that a rule changed. Ask a new question for which the old rule gives a wrong answer. Do not use an old question. The question needs the claim in `"claims"`: use the ID in `now`, or `claim_id` if `now` is null. The answer needs `"purpose": "reassessment"`, and `"subject_version"` if the check has a `target_version`: the version that your question names.
 3. If the answer is right without help, `brain` closes the check. Do not teach. If a check has more than one claim, ask about each claim with `"answered": false`.
 4. If it is wrong, say it in this order: the old rule, why it is wrong now, the new rule, from which version, and where it is in the source. Record it: `brain learner taught … --method contrast`.
