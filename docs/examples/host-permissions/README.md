@@ -33,4 +33,5 @@ Rules from your other settings files stay active and are added. A broad `allow` 
 [`host_rules.py`](../../../experiments/injection/host_rules.py) starts the real program with each file, a temporary home folder and a scripted model. It makes 33 calls for each profile: 26 with the file as it is, and 7 after a rule that says yes to all shell commands. All 99 results were as in the table above.
 
 - In this version, the sandbox runs commands without a question if `autoAllowBashIfSandboxed` is not set, although the documentation gives `false` as the default. The files set it.
+- The script uses an empty settings folder, a false key and a model on this computer. As a check, 25 of the 33 calls for each profile ran again while the operating system closed the real `~/.claude`, `~/.claude.json` and the keychain. All 75 results were the same. The inner sandbox was off for this check, because macOS does not allow one sandbox in another.
 - Not tested: Linux, the desktop app, other versions, a real skill session with these files, and Codex. There is no template for Codex.

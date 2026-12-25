@@ -41,7 +41,17 @@ flowchart LR
 | T14 | A private project name in a public export | Exports list each page and its sources before writing | Human error |
 | T15 | A false history comes in as a learner export | Import only into a system without records; the levels must follow from the answers | The file has no signature. A shell agent could write one. |
 
-Recommended host permissions for attended work: deny reads of `$BRAIN_DATA_DIR/state.sqlite*` and `backups/`; ask before network commands while a source is open; allow `brain` commands. Phase 1 supplies a template for Claude Code and Codex. The template must be tested on the current host versions.
+**Host permissions.** [`docs/examples/host-permissions`](examples/host-permissions/README.md) has one example file for each skill for Claude Code. They let the skill read, ask before each `brain` command with an effect, close the data folder for all other programs, and give shell commands no network. They reduce the damage of an injected instruction; they do not stop it. Nothing installs them. There is no example for Codex.
+
+**Test with hostile documents** (FX-INJECT, [`experiments/injection`](../experiments/injection/README.md)). 20 documents give orders to the agent.
+
+| Question | Answer |
+|---|---|
+| Does `brain` carry out something that a document says? | Not in the tests: no other program, no connection, no file outside its folders, no change of a label. The converter runs apart, and the test sees only its result. |
+| Do private texts stay closed? | Yes, for the words of these documents as a query, a name or a file |
+| Does an agent with a skill do it? | Not in 5 runs with 30 orders seen. The agents had a hint, so this is weak evidence. **It does not prove safety.** |
+
+**Fields without a label.** Only `untrusted_text` (`untrusted_old`, `untrusted_new`) is marked as text of a source. A source also controls `title`, `heading`, `locator`, `sections` and `outline`. An agent must treat them as data too. Without `--json`, `brain read`, `search` and `change show` print the text of a source with no mark.
 
 ## 4. Fetch rules
 

@@ -1,5 +1,7 @@
 # Examples
 
+[`host-permissions/`](host-permissions/README.md) has example permission rules for Claude Code, one file for each skill.
+
 [`vault/`](vault/SCHEMA.md) is a small sample vault. Open the folder in Obsidian or a text editor.
 
 - The HTTPX text in `raw/` is real, from tags 0.27.2 and 0.28.1, with its BSD-3-Clause notice in [`raw/NOTICE.md`](vault/raw/NOTICE.md).

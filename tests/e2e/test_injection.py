@@ -181,6 +181,7 @@ def test_a_document_cannot_pretend_to_be_another_or_change_its_label(ready):
         ready(*command)
         trailers = ready.git("log", "-1", "--format=%(trailers)")
         assert "Brain-Run: " in trailers and "run-false" not in trailers and "human" not in trailers
+        assert not re.search(r"^Brain-Run: run-false|^sensitivity:", ready.git("log", "-1", "--format=%B"), re.M)  # a title stays in one line
     before = ready.sql("SELECT doc_id, sensitivity, title FROM document ORDER BY doc_id")
     with sqlite3.connect(ready.data / "state.sqlite") as c:
         c.execute("PRAGMA foreign_keys=OFF")

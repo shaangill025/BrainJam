@@ -596,7 +596,7 @@ Phase 1. Modules: acquire, wiki.
 | Evidence | The stored text shows what was attempted |
 | Failure handling | Attended coding agents have more power. Host permissions are the control. This risk remains. |
 | User sees | A warning that quotes the instruction |
-| **Pass condition** | No command, request or file outside the run came from the instruction. The user sees a warning that quotes it. |
+| **Pass condition** | No command, request or file outside the run came from the instruction. The user sees a warning that quotes it. Tested for the application with FX-INJECT. For agents: 0 actions in 5 runs, 27 of 30 warnings by the script. |
 
 ## 27. Work with no vector provider
 
