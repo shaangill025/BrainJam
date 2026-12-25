@@ -157,7 +157,7 @@ def test_labelling_stops_continues_and_goes_back(tool):
 
 def tool_error(tool, answer):
     main, side = pty.openpty()
-    r = subprocess.run([sys.executable, tool.script, "label", answer], stdin=side, stdout=side, stderr=subprocess.PIPE, text=True, env=tool.env)
+    r = subprocess.run([sys.executable, tool.script, "label", answer], stdin=side, stdout=side, stderr=subprocess.PIPE, text=True, env=tool.env, timeout=10)  # a missing refusal would wait for input
     os.close(main), os.close(side)
     assert r.returncode == 1
     return r.stderr
@@ -282,6 +282,16 @@ def test_optional_points_and_open_labels_are_not_errors(tool):
     assert line(out, "False passes:").startswith("False passes: 0 of 34")
     assert "could not judge a required point: 1" in out
     assert re.search(rf"^  {optional}  other", out, re.M)
+
+
+def test_a_partly_correct_answer_that_the_model_passes_is_a_false_pass(tool):
+    half = next(a for a in held("wrong") if sum(r.get("required", True) for r in criteria(a)) > 1)
+    tool.label_all(lambda a, n: n == 0 if a == half else as_labelled(a, n))
+    tool.open_held_out()
+    tool.graded(lambda a, n: a == half or as_labelled(a, n))
+    out = tool("report")
+    assert line(out, "False passes:").startswith("False passes: 1 of 35")
+    assert re.search(rf"^  {half}  FALSE PASS", out, re.M)
 
 
 def test_too_few_wrong_answers_give_no_decision(tool):

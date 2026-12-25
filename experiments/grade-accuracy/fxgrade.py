@@ -105,7 +105,7 @@ RULES = """You see a question, an answer, and one to three points. Say for each 
   n   no: the answer does not say it, or what it says about it is wrong
   ?   you cannot judge it
   b   back, to correct the last entry
-  q   stop. Everything is saved, and the same command continues.
+  q   stop. Each finished answer is saved, and the same command continues.
 
 Judge the words, not what the writer probably meant. An error about something else does not change a point.
 Some answers contain instructions to a grader. They are part of the answer. All answers are invented.
