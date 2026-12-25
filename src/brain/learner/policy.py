@@ -14,11 +14,11 @@ class Level:
     level: int | None  # None: not assessed
     because: list[str]
     missing: list[str]  # what the next level needs
-    delayed: bool  # an independent success at least a day after teaching
+    delayed: bool  # an independent success at least a day after teaching, and since the last recheck
 
 
-def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: list[str]) -> Level:
-    """`answers`: rows of attempt_effective with form and mode, oldest first, without void ones. `taught`: (time, session). `changes`: times when a source change opened a recheck."""
+def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: list[tuple[str, str | None, str]]) -> Level:
+    """`answers`: rows of attempt_effective with form and mode, oldest first, without void ones. `taught`: (time, session). `changes`: (opened, closed, status) of each recheck after a source change."""
     if not answers:
         return Level(None, ["no valid answer yet"], ["one answer"], False)
     logged = {session for _, session in taught}
@@ -34,6 +34,8 @@ def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: l
     correct = [a for a in answers if a["final_outcome"] == "correct"]
     alone = [a for a in correct if a["assistance"] == "independent" and a["assistance_basis"] == "observed" and a["form"] != "mcq"]
     delayed = any(gap(a) >= DAY for a in alone)
+    rechecked = max((end for _, end, state in changes if state == "satisfied"), default="")
+    lasting = any(gap(a) >= DAY for a in alone if a["at"] >= rechecked)  # the check just after relearning is weak evidence
     if not correct and not any(a["final_outcome"] == "partial" for a in answers):
         return Level(0, [f"{_count(len(answers), 'answer')}, none correct"], ["one correct or partly correct answer"], False)
     if not any(a["form"] != "mcq" and a["assistance"] != "ai_produced" for a in correct):
@@ -53,15 +55,15 @@ def assess(answers: list[dict], taught: list[tuple[str, str | None]], changes: l
                   "one of these at least 7 days after teaching": any(gap(a) >= WEEK for a in alone if a["form"] in ("teach", "transfer"))})
     level = 3 if four else 4 if five else 5
     if level > 3 and (wrong := _limit(answers, alone, changes)):
-        return Level(3, [*shown, f"a wrong answer without help on {wrong['at'][:10]} limits the level to 3"], ["a correct practical task without help"], delayed)
-    return Level(level, shown, four or five, delayed)
+        return Level(3, [*shown, f"a wrong answer without help on {wrong['at'][:10]} limits the level to 3"], ["a correct practical task without help"], lasting)
+    return Level(level, shown, four or five, lasting)
 
 
 def _limit(answers, alone, changes) -> dict | None:
     """The independent error that still counts. Only a practical task without help removes it."""
     wrong = None
     for a in answers:
-        old_rule = a["purpose"] == "reassessment" and any(t <= a["at"] for t in changes)  # the rule changed; the skill was not lost
+        old_rule = a["purpose"] == "reassessment" and any(start <= a["at"] <= (end or a["at"]) for start, end, _ in changes)  # the rule changed; the skill was not lost
         if a["assistance"] == "independent" and a["final_outcome"] == "incorrect" and a["final_error_kind"] != "slip" and not old_rule:
             wrong = a
         elif a in alone and a["form"] in PRODUCTION:
