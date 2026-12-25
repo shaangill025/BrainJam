@@ -17,6 +17,7 @@ from conftest import codes
 from test_backup import tree
 from test_candidates import A, B, C, GONE, PROXY, claim, lib, waiting  # noqa: F401
 from test_claims import claims
+from test_dashboards import Page
 from test_learner import CLOCK
 from test_recheck import NOW, RELEASE, decide, probe, rechecks, release, status, x  # noqa: F401
 from test_refresh import POOL, WAIT, put, run
@@ -152,8 +153,7 @@ def test_the_text_is_nowhere(kb):
     kb.w.begin()
     kb.w.edit("concepts/p0.md", page(0, claim(kb.w, A, WAIT) + "\n\nA draft."))
     patch = Path(kb.w.run("abort", "--all")["patch"])
-    (kb.vault / "dashboards").mkdir(exist_ok=True)
-    (kb.vault / "dashboards/a.md").write_text(f"{kb.doc} is due")
+    assert "Secret guide" in Page(kb)()
     (kb.vault / "dashboards/b.md").write_text("nothing about it")
     (kb.vault / "notes/mine.md").write_text(f"I liked this: {WAIT}\n")
     for left in (kb.data / "blobs/aa", kb.data / "restricted"):  # a stop in the middle of a write
@@ -267,6 +267,65 @@ def test_private_source(ready):
     assert forget(ready, rev, "--private")["title"] == "Salary talk"
     assert "Salary talk" in gone(ready, rev)
     assert where(ready.data, ONLY, "Salary talk") == where(ready.vault, ONLY, "Salary talk") == set() and codes(ready("doctor")) == set()
+
+
+# ---- dashboards
+
+def test_dashboards(lib, site):  # noqa: F811
+    """Generated pages go, pages with the user's text stay. A removed source is not counted until it comes back."""
+    dash, bad = Page(lib), site.add("/lost_page", "x", status=404)
+    load(lib, [bad])
+    lib("work")
+    lost = lib.sql("SELECT doc_id FROM document WHERE canonical_url=?", bad)[0][0]
+    put(site, {"Timeouts": "Now it waits nine seconds.", "Pools": POOL, "Proxies": PROXY})
+    lib("ingest", lib.url)
+    dash()
+    states = dash.numbers("Sources by state")
+    assert states["failed"] == 1 and dash.todo()["unread_versions"][0] == 1 and lib.doc in json.dumps(dash.result)
+    assert "lost_page" in dash.text and bad not in dash.text  # the page writes an address in other characters
+    r = forget(lib, bad)
+    assert r["removes"]["dashboards"] == ["dashboards/knowledge.md"] and r["pages"] == []
+    gone(lib, bad)
+    assert not dash.path.exists()
+    dash()
+    assert dash.numbers("Sources by state") == states | {"failed": 0} and "lost_page" not in json.dumps(dash.result) + dash.text and lost not in json.dumps(dash.result)
+    states["failed"] = 0
+
+    # one page that the user changed, a copy of one, and a generated page
+    mine = dash.text.replace("## Backup", f"I must read {lib.doc} again\n\n## Backup")
+    dash.path.write_text(mine)
+    copy = (dash(), dash.one["copy"])[1]
+    old = lib.vault / "dashboards/knowledge.edited-20260101T000000Z.md"
+    old.write_text(dash.text)  # the name says that it is a copy of the user, although its text is as generated
+    r = forget(lib, lib.doc)
+    assert r["removes"]["dashboards"] == ["dashboards/knowledge.md"]
+    assert {p["file"] for p in r["pages"] if p["file"].startswith("dashboards/")} == {copy, "dashboards/" + old.name}
+    line = mine.split("\n").index(f"I must read {lib.doc} again") + 1
+    assert {"file": copy, "line": line, "quote": None} in r["pages"] and any("dashboards/" in s["step"] for s in r["next"])
+    dash.path.write_text(mine)  # not a copy yet, but it has the user's text too
+    r = forget(lib, lib.doc)
+    assert r["removes"]["dashboards"] == [] and "dashboards/knowledge.md" in {p["file"] for p in r["pages"]}
+    out = gone(lib, lib.doc)
+    assert f"{copy}:{line}" in out and (lib.vault / copy).read_text() == dash.path.read_text() == mine and old.exists()
+    assert forget(lib, lib.doc)["status"] == "already_forgotten"
+    for p in (lib.vault / "dashboards").iterdir():
+        p.unlink()
+
+    dash()
+    now = dash.numbers("Sources by state")
+    assert sum(now.values()) == sum(states.values()) - 1 and "unread_versions" not in dash.todo()
+    assert lib.doc not in dash.text + json.dumps(dash.result)
+    assert "**Monitored:** 0 of 4 active claims" in dash.text and "old_claims" not in dash.todo() and "removed_claims" not in dash.todo()
+    forget(lib, lib.doc, "--allow")
+    dash()
+    assert dash.numbers("Sources by state") == now  # permitted, but not stored
+    assert lib("ingest", lib.url)["rev_id"] == f"{lib.doc}.r3"
+    dash()
+    assert sum(dash.numbers("Sources by state").values()) == sum(states.values()) and f"{lib.doc}.r3" in dash.text and "unread_versions" not in dash.todo()
+    put(site, {"Timeouts": "Now it waits ten seconds.", "Pools": POOL, "Proxies": PROXY})
+    lib("ingest", lib.url)
+    dash()
+    assert dash.todo()["unread_versions"][0] == 1
 
 
 # ---- it does not come back

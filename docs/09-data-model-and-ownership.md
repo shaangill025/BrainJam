@@ -117,7 +117,9 @@ Foreign keys have no cascade. A delete of evidence that something cites must fai
 | `restricted/` copies | Deleted |
 | `blobs/` | An original is deleted if no other document uses it. Other documents with the same original or the same text are listed and not touched. |
 | `index.sqlite` | Deleted as a whole. The next search makes it again. |
-| `aborted/` patches and `dashboards/` files that name or quote the document | Deleted. They are in the list first. |
+| `aborted/` patches that name or quote the document | Deleted. They are in the list first. |
+| Generated pages in `dashboards/` that name or quote the document | Deleted. They are in the list first. `brain dashboards` makes them again, and a removed source is not counted there. |
+| Pages in `dashboards/` that you changed by hand, and their copies `<name>.edited-<time>.md` | Not changed, because they have your text. The command lists each line that names or quotes the document. |
 | `wiki/`, `notes/`, `learning/`, `personal/` | Not changed. The command lists each line that names or quotes the document. `brain wiki check` reports `SOURCE_FORGOTTEN` for wiki pages until the user edits them. |
 
 **Tables.** The schema does not change. After the last change, `VACUUM` writes `state.sqlite` again, because SQLite keeps deleted text in free pages.

@@ -44,7 +44,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 6. Two calls to one model are not two independent graders (R1-29).
 7. The user can dispute or confirm a grade, or mark an error as a slip. A `grade_revision` row records the result and its basis. The attempt itself never changes.
 8. The application sets the grader type. `tests` and `key` are set only after `brain` ran the check. `human` is set only from a prompt in the user's terminal (`brain learner grade`). All other grades are `llm`. A tutor cannot send these values.
-9. Before LLM grades count, compare the model with about 50 answers that the user labels. Repeat this after a model or prompt change. Record false passes separately.
+9. Before LLM grades count, compare the model with about 50 answers that the user labels. Repeat this after a model or prompt change. Record false passes separately. **Prepared, no result yet:** 60 invented answers, a tool to label them, and a pass rule are in [`experiments/grade-accuracy`](../experiments/grade-accuracy/README.md). The user has not labelled them, so nobody knows how often a model passes a wrong answer. `brain` does not enforce this rule: `llm` grades count now, up to the limits of §4.
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 

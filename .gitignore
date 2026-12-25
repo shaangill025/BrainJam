@@ -5,3 +5,5 @@ __pycache__/
 .DS_Store
 # The vault is a separate Git repository with private notes
 knowledge/
+# The labels of the user and the grades of the accuracy test
+experiments/grade-accuracy/private/
