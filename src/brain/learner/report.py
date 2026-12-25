@@ -4,7 +4,7 @@ import json
 from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
-from . import records
+from . import misconceptions, records
 
 
 def status(cfg: Config, only: str | None = None, *, attempt: str | None = None) -> dict:
@@ -55,8 +55,9 @@ def resume(cfg: Config, key: str | None = None) -> dict:
         low = min(below, key=lambda x: x["demonstrated_level"] or 0, default=None)
         changed = next((x for x in skills if x["currency"] == "needs_recheck"), None)
         focus = f"Give out the waiting question again: {waiting}" if waiting else f"Recheck after a source change: {changed['competency_id']}. See: brain learner recheck list" if changed else f"{low['competency_id']} {low['statement']}: {'; '.join(low['missing'])}" if low else "Choose the first skill" if not skills else "A question that needs several of these skills"
+        ideas = [{k: m[k] for k in ("misconception_id", "idea", "status", "needs", "competency_id")} for m in misconceptions.active(c) if m["competency_id"] in touched]
         return {"contract": "SessionState/1", "session_id": key, "mode": s["mode"], "goal": s["goal"], "started_at": s["started_at"], "competencies": skills, "asked_item_ids": sorted({r["item_id"] for r in attempts} | set(asked)),
-                "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "next_focus": focus,
+                "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "misconceptions": ideas, "next_focus": focus,
                 "evidence_note": "Levels are derived from recorded attempts. A model must not change them."}
     finally:
         c.close()
@@ -95,4 +96,11 @@ def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
                     done.append(f"computed the level of {key} again")
         else:
             add("warn", "LEVEL_DIFFERS", "The stored level does not follow from the answers. Run: brain doctor --repair", key)
+    for key, status in c.execute("SELECT misconception_id, status FROM misconception ORDER BY 1").fetchall():
+        if misconceptions.state(c, key).status != status:
+            if not repair:
+                add("warn", "MISCONCEPTION_DIFFERS", "The stored status does not follow from the answers. Run: brain doctor --repair", key)
+            else:
+                with db.transaction(c):
+                    done += [f"computed the status of {k} again" for k in misconceptions.sync(c)]
     return done
