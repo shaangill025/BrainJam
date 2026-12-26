@@ -463,7 +463,11 @@ def _learner(cfg: Config, a) -> dict:
         competency = records.grade(cfg, a.attempt)
         recheck.settle(cfg)
         return report.status(cfg, competency, attempt=a.attempt)
-    return report.show(cfg, a.competency) if a.action == "show" else report.status(cfg, a.competency)
+    from .currency import states
+    return states.add(cfg, report.show(cfg, a.competency) if a.action == "show" else report.status(cfg, a.competency))
+
+
+STATES = {"never_assessed": "NOT ASKED YET", "forgotten": "FORGOTTEN", "misunderstood": "WRONG IDEA", "claim_changed": "THE RULE CHANGED, not you", "claim_not_applicable": "NOT FOR YOUR PROJECTS", "item_obsolete": "OLD QUESTION"}
 
 
 def _level_text(x: dict) -> list[str]:
@@ -478,7 +482,8 @@ def _level_text(x: dict) -> list[str]:
         out.append(f"   rechecked{' for ' + last['target_version'] if last['target_version'] else ''} on {last['at'][:10]}" + (", a check on a later day is still open" if x["delayed_check_pending"] else ""))
     if x["review_due_at"]:
         out.append(f"   next question due on {x['review_due_at'][:10]}")
-    return out + ([f"   {names[x['currency']]}"] if x["currency"] in names else [])
+    out += [f"   {'' if s['certain'] else 'POSSIBLE '}{STATES[s['state']]}: {s['text']}" for s in x.get("states", [])]
+    return out + ([f"   {names[x['currency']]}"] if x["currency"] in names and not any(s["state"] == "claim_changed" for s in x.get("states", [])) else [])
 
 
 WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "misconception": "WRONG IDEA", "practice": "practical task", "learn": "topic"}

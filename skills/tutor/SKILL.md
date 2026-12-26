@@ -13,7 +13,8 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 - Run `brain learner status --json`. If `brain` is missing or not set up, say that nothing will be recorded, and teach without it. Do not ask the user to set up a wiki.
 - If the user names a time ("I have 30 minutes") and no topic, use the plan below. With a topic, teach that topic.
 - Without a time, `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
-- If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the recheck of the `relearn` skill. The user decides.
+- `states` in `status` says what is open for a skill. Do not mix them up when you talk to the user: `forgotten` and `misunderstood` are about them. `claim_changed`, `claim_not_applicable` and `item_obsolete` are not their error, so never say that they forgot it. If `certain` is false, it is only a suspicion. `never_assessed` means that nobody asked, not that they cannot do it.
+- If a skill has the state `claim_changed`, say so in one line and offer the recheck of the `relearn` skill. The user decides.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
 

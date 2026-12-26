@@ -69,3 +69,17 @@ def _one(change: Change, locked: str) -> tuple[str, str]:
     if change.snapshots and not (before and mine[0] <= before[0]):
         return "unknown", f"uses {locked}; the change came {f'after {change.before} and ' if before else ''}at the latest in {change.since}"
     return "affects_upgrade", f"uses {locked}, and the change comes with {change.since}"
+
+
+def within(package: str, applies: str, version: str) -> bool | None:
+    """Is this version in the range, for example `>=0.18,<0.28`? None if a part of the range or the version is not clear."""
+    ecosystem = package[4:].partition("/")[0]
+    mine, out = key(ecosystem, version), True
+    for part in applies.split(","):
+        m = re.fullmatch(r"\s*(<=|>=|==|<|>)\s*(\S+)\s*", part)
+        limit = key(ecosystem, m[2]) if m else None
+        if not mine or not limit or mine[1] == limit[0]:  # a pre-release of the limit can have either rule
+            return None
+        a, b = mine[0], limit[0]
+        out = out and {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "==": a == b}[m[1]]
+    return out
