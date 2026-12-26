@@ -160,6 +160,8 @@ Lessons:
 
 The sample is small, and the person who labelled the claims knew the release. Do not use these figures as expected accuracy.
 
+**Second independent test, 2026-12-26.** The present program found 25 of 25 affected claims of Pydantic. Of the 20 alarms in "read later", none was correct; with Uvicorn, 2 of 29. The task had 843,000 characters for 26 pages, which is too long for a reader with a small context: [`PYDANTIC.md`](../experiments/claim-rules/PYDANTIC.md).
+
 **Larger test, 2026-12-24.** On the independent library Uvicorn, the three rules found 17 of 24 affected claims, with 23 false alarms in 48. That is below the 85% limit of [20 §2](20-architecture-4-validation-experiment.md). All 7 missed claims have their quote in the changelog. Method, limits and data: [`experiments/claim-rules`](../experiments/claim-rules/README.md). A model that read the same documents and claims found 17 (small model) and 20 (large model) of the 24, with 2 and 3 false alarms ([result](../experiments/claim-rules/MODEL.md)). A claim without an alarm is therefore not proved to be correct, with either method.
 
 ## 5. Rules and models

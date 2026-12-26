@@ -52,7 +52,7 @@ Probability (P) and effect (E): L, M, H.
 
 | Statement | Status |
 |---|---|
-| Claim-level tracing gives fewer false alarms at equal recall | Not confirmed. On the Uvicorn holdout, the rules found 17 of 24 affected claims with 23 false alarms in 48. A flag on the section found 14 with 16. A large model that read both releases found 20 with 3. |
+| Claim-level tracing gives fewer false alarms at equal recall | Not confirmed. On the Uvicorn holdout, the rules found 17 of 24 affected claims with 23 false alarms in 48. A flag on the section found 14 with 16. A large model that read both releases found 20 with 3. On Pydantic, the model with the task of the program found 25 of 25 with 7 in 74, and lost quotes alone found 16 with 26. |
 | Targeted relearning is more efficient | Hypothesis. No direct study was found. |
 | Assistance labels improve prediction of later performance | Hypothesis (H4) |
 | No current product traces a source revision to a demonstrated personal competency | Our search found none. This is absence of evidence. |

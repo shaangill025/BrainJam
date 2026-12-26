@@ -18,6 +18,8 @@ Result, 2026-12-24: **the rules fail the limit of the design on the independent 
 | Baseline: any change in the page | 24 of 24 | 45 of 48 |
 | Baseline: the section changed | 14 of 24 | 16 of 48 |
 
+A second test with the present program and another library is in [PYDANTIC.md](PYDANTIC.md): it found 25 of 25.
+
 ## What it shows
 
 These points were seen after the run. They are ideas for new rules, not tested results.

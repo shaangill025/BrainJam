@@ -21,6 +21,8 @@ Build Phase 7, in this order:
 
 **Checkpoint after step 1.** If the new test finds fewer than 75% of the affected claims, stop and ask the user before step 2.
 
+**Result of the checkpoint, 2026-12-26:** 25 of 25 affected claims of Pydantic were found ([data and limits](../../experiments/claim-rules/PYDANTIC.md)). Step 2 can start.
+
 A person still gives each verdict, and `brain` starts no check by itself.
 
 ## Consequences

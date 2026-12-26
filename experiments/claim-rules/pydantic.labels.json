@@ -1,0 +1,406 @@
+{
+ "V01": {
+  "label": "unaffected",
+  "reason": "_internal/_fields.py, `takes_validated_data_argument`, and with_default.rs `default_value` still pass the data validated so far to a one-argument factory."
+ },
+ "V02": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/with_default.rs, `default_value`, still calls copy.deepcopy on defaults that need a copy."
+ },
+ "V03": {
+  "label": "unaffected",
+  "reason": "fields.py, `computed_field`, still only wraps the property for serialization, without validation or cache invalidation."
+ },
+ "V04": {
+  "label": "unaffected",
+  "reason": "main.py `__pydantic_extra__` and _generate_schema.py near line 957 still store the extras and use the annotation to validate the values."
+ },
+ "V05": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/model.rs, `Revalidate::from_str`, still maps a missing value to `Never`, and config.py `revalidate_instances` still offers 'always'."
+ },
+ "V06": {
+  "label": "unaffected",
+  "reason": "main.py, `BaseModel.model_construct`, still creates the instance with `cls.__new__(cls)` and never calls `__init__`."
+ },
+ "V07": {
+  "label": "unaffected",
+  "reason": "main.py, `create_model`, still sets `__module__` from the argument, and docs/concepts/models.md lines 1499-1500 keep both conditions for pickling."
+ },
+ "V08": {
+  "label": "unaffected",
+  "reason": "_internal/_fields.py, `_apply_alias_generator_to_field_info`, still overrides the aliases only when alias_priority is 1 (explicit aliases get 2 in fields.py `FieldInfo.__init__`)."
+ },
+ "V09": {
+  "label": "unaffected",
+  "reason": "fields.py, `Field`, still types alias and serialization_alias as str and checks validation_alias for str, AliasChoices or AliasPath."
+ },
+ "V10": {
+  "label": "unaffected",
+  "reason": "docs/concepts/config.md, 'Configuration propagation', still states that config is not propagated to other models, and `_model_schema` uses each model's own config."
+ },
+ "V11": {
+  "label": "unaffected",
+  "reason": "_internal/_config.py, `ConfigWrapper.for_model`, still merges the configuration of the bases with that of the subclass."
+ },
+ "V12": {
+  "label": "unaffected",
+  "reason": "_internal/_generate_schema.py line 228 still applies a decorator to every field when '*' is in its fields."
+ },
+ "V13": {
+  "label": "unaffected",
+  "reason": "docs/concepts/validators.md line 729 keeps this order, and _generate_schema.py `_apply_annotations` still wraps the schema annotation by annotation."
+ },
+ "V14": {
+  "label": "unaffected",
+  "reason": "main.py, `BaseModel.__init__`, still takes only `**data` and passes no context, as docs/concepts/validators.md line 669 confirms."
+ },
+ "V15": {
+  "label": "unaffected",
+  "reason": "docs/concepts/validators.md still states that assert statements are skipped with -O, which is Python behaviour that Pydantic does not change."
+ },
+ "V16": {
+  "label": "unaffected",
+  "reason": "main.py, `BaseModel.model_dump`, still has mode 'python' by default and accepts 'json'."
+ },
+ "V17": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/serializers/filter.rs still handles '__all__', as docs/concepts/serialization.md line 918 confirms."
+ },
+ "V18": {
+  "label": "unaffected",
+  "reason": "main.py, `BaseModel.__iter__`, still yields the raw field values from `__dict__`."
+ },
+ "V19": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/serializers/type_serializers/union.rs line 257 still calls the discriminator function with the value during serialization."
+ },
+ "V20": {
+  "label": "unaffected",
+  "reason": "fields.py `Field(union_mode=...)` is still there, and validators/union.rs still uses smart mode by default."
+ },
+ "V21": {
+  "label": "unaffected",
+  "reason": "docs/concepts/json.md still documents `from_json(..., allow_partial=True)` with a default of False that raises a parsing error."
+ },
+ "V22": {
+  "label": "unaffected",
+  "reason": "docs/concepts/json.md line 223 still says that only strings with len(string) < 64 are cached."
+ },
+ "V23": {
+  "label": "unaffected",
+  "reason": "type_adapter.py `dump_json` still returns bytes and main.py `model_dump_json` still returns str."
+ },
+ "V24": {
+  "label": "unaffected",
+  "reason": "type_adapter.py, `_init_core_attrs` and `rebuild`, still set mocks when defer_build is true and build on first use or on rebuild()."
+ },
+ "V25": {
+  "label": "unaffected",
+  "reason": "_internal/_generate_schema.py, `_dataclass_schema`, still applies 'inner' (before) validators inside and 'outer' validators around the dataclass schema whose validator calls `__post_init__`."
+ },
+ "V26": {
+  "label": "unaffected",
+  "reason": "dataclasses.py still builds on the stdlib `dataclasses.dataclass` and still provides `is_pydantic_dataclass`."
+ },
+ "V27": {
+  "label": "unaffected",
+  "reason": "docs/concepts/config.md, 'Configuration propagation', and _generate_schema.py `_model_schema` still give each nested model its own configuration, strict included."
+ },
+ "V28": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/uuid.rs, `UuidValidator.validate`, still rejects non-UUID input in strict mode only if the input type is Python."
+ },
+ "V29": {
+  "label": "unaffected",
+  "reason": "validate_call_decorator.py, `validate_call`, still has `validate_return: bool = False`."
+ },
+ "V30": {
+  "label": "unaffected",
+  "reason": "_internal/_validate_call.py, `ValidateCallWrapper.__call__`, still passes all arguments to the validator, so a missing argument is a ValidationError."
+ },
+ "V31": {
+  "label": "unaffected",
+  "reason": "types.py, `FailFast`, and docs/concepts/types.md still state that validation stops at the first invalid item."
+ },
+ "V32": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/serializers/extra.rs line 98 still raises ValueError 'Circular reference detected (id repeated)'."
+ },
+ "V33": {
+  "label": "unaffected",
+  "reason": "main.py `model_json_schema` and json_schema.py still default to mode 'validation' and accept 'serialization'."
+ },
+ "V34": {
+  "label": "unaffected",
+  "reason": "json_schema.py, `WithJsonSchema.__get_pydantic_json_schema__`, still returns the given dictionary in place of the generated schema."
+ },
+ "V35": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/input/input_python.rs, `validate_int`, still rejects bool in strict mode and upcasts other int subclasses."
+ },
+ "V36": {
+  "label": "unaffected",
+  "reason": "_generate_schema.py, `_apply_single_annotation`, still ignores alias, default and deprecated there (it now also warns with UnsupportedFieldAttributeWarning)."
+ },
+ "V37": {
+  "label": "unaffected",
+  "reason": "type_adapter.py, `validate_python`, `validate_json` and `validate_strings`, still have `experimental_allow_partial` with default False."
+ },
+ "V38": {
+  "label": "unaffected",
+  "reason": "_internal/_validators.py, `sequence_validator`, still raises 'sequence_str' for str and bytes instances."
+ },
+ "V39": {
+  "label": "unaffected",
+  "reason": "_generate_schema.py, `_iterable_schema`, still uses a generator schema, and validators/generator.rs `ValidatorIterator.__next__` still validates items when they are yielded."
+ },
+ "V40": {
+  "label": "unaffected",
+  "reason": "pyproject.toml line 58 still defines the `email` extra with email-validator>=2.0.0."
+ },
+ "V41": {
+  "label": "unaffected",
+  "reason": "docs/version-policy.md line 23 still says msg, ctx and loc may change in minor releases and that `type` is stable."
+ },
+ "V42": {
+  "label": "unaffected",
+  "reason": "mypy.py line 951 still takes `typed` from `init_typed` (or strict), and otherwise uses Any for the annotations."
+ },
+ "V43": {
+  "label": "unaffected",
+  "reason": "fields.py, `FieldInfo.is_required` and `from_annotation`, still give no implicit default to Optional annotations."
+ },
+ "V44": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/date.rs, `date_from_datetime`, still gives date_from_datetime_inexact for a nonzero time."
+ },
+ "V45": {
+  "label": "unaffected",
+  "reason": "type_adapter.py, `TypeAdapter.__init__` and `_type_has_config`, still raise 'type-adapter-config-unused' for these types."
+ },
+ "V46": {
+  "label": "unaffected",
+  "reason": "main.py, `create_model`, sets `model_config` from `__config__` also when `__base__` is given and has no check that forbids both."
+ },
+ "V47": {
+  "label": "unaffected",
+  "reason": "_internal/_validate_call.py line 87 still checks `config_wrapper.defer_build`."
+ },
+ "V48": {
+  "label": "unaffected",
+  "reason": "main.py, `model_fields` and `model_computed_fields` use `_utils.deprecated_instance_property`, which still warns with PydanticDeprecatedSince211 on instance access."
+ },
+ "V49": {
+  "label": "unaffected",
+  "reason": "_internal/_config.py, `_build_effective_config`, still sets validate_by_name to True when validate_by_alias is False and validate_by_name is not set."
+ },
+ "V50": {
+  "label": "unaffected",
+  "reason": "pyproject.toml requires-python is '>=3.10', so Python 3.8 is still unsupported from 2.11 on and needs an earlier release."
+ },
+ "T01": {
+  "label": "affected",
+  "reason": "HISTORY.md 2.13.0b1 and docs/version-policy.md 'Tagging conventions' say that pydantic-core was merged into the pydantic repository."
+ },
+ "T02": {
+  "label": "affected",
+  "reason": "pyproject.toml pins pydantic-core==2.50.5, also in version.py `_COMPATIBLE_PYDANTIC_CORE_VERSION`, so it is no longer the 2.33 series."
+ },
+ "T03": {
+  "label": "unaffected",
+  "reason": "config.py `val_temporal_unit` defaults to 'infer' and validators/config.rs maps this to `TimestampUnit::Infer`, so the default rule for seconds and milliseconds is kept."
+ },
+ "T04": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/serializers/fields.rs, `prepare_value`, still drops a field that is excluded in the schema before it looks at include and exclude."
+ },
+ "T05": {
+  "label": "affected",
+  "reason": "functional_validators.py, `field_validator`, line 483 now raises the code 'decorator-missing-arguments' in place of 'validator-no-fields'."
+ },
+ "T06": {
+  "label": "unaffected",
+  "reason": "new/pydantic/functional_serializers.py, field_serializer still exists and a serializer that returns dt.timestamp() still gives a number; ISO is still the default (new/pydantic/_internal/_config.py, ser_json_temporal='iso8601'). The new setting ConfigDict.ser_json_temporal (2.12, new/pydantic/config.py) is an additional option, and the statement does not say or clearly imply that a serializer is the only way (rule 4).",
+  "disputed": "first unaffected, second affected"
+ },
+ "T07": {
+  "label": "affected",
+  "reason": "functional_validators.py, `field_validator`, line 500 now raises the code 'decorator-invalid-fields' in place of 'validator-invalid-fields'."
+ },
+ "T08": {
+  "label": "affected",
+  "reason": "pydantic-core/src/validators/named_tuple.rs line 140 now raises `NamedTupleType` (error type named_tuple_type) in place of arguments_type."
+ },
+ "T09": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/url.rs, `get_preserve_empty_path`, and config.py `url_preserve_empty_path` default to False, so the slash is still added by default."
+ },
+ "T10": {
+  "label": "affected",
+  "reason": "pydantic-core/python/pydantic_core/core_schema.py, `with_info_after_validator_function`, now emits a DeprecationWarning for `field_name`, which is passed through the validation state."
+ },
+ "T11": {
+  "label": "unaffected",
+  "reason": "main.py has no allow_partial argument in any BaseModel method; only type_adapter.py has `experimental_allow_partial`."
+ },
+ "T12": {
+  "label": "unaffected",
+  "reason": "_internal/_config.py, `ConfigWrapper.for_model`, still updates the configuration base by base in order, and docs/concepts/config.md line 182 still says that the MRO is not followed."
+ },
+ "T13": {
+  "label": "affected",
+  "reason": "_internal/_signature.py, `_field_name_for_signature`, now uses the alias only if `validate_by_alias` is true, otherwise the field name."
+ },
+ "T14": {
+  "label": "unaffected",
+  "reason": "_internal/_known_annotated_metadata.py, `apply_known_metadata`, can still raise for constraints on compound types, and the handling of nullable schemas in `_apply_single_annotation` is the same as before."
+ },
+ "T15": {
+  "label": "affected",
+  "reason": "HISTORY.md 2.14.0a1 removes support for `eval_type_backport`, and no reference to it is left in pydantic/_internal/_typing_extra.py."
+ },
+ "T16": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/union.rs, `validate_smart`, still compares fields_set_count first and then exactness."
+ },
+ "T17": {
+  "label": "affected",
+  "reason": "config.py, `ser_json_timedelta`, says that `ser_json_temporal` is now the recommended setting and that ser_json_timedelta will be deprecated in v3."
+ },
+ "T18": {
+  "label": "affected",
+  "reason": "new/pydantic/config.py, ConfigDict.polymorphic_serialization, and the `polymorphic_serialization` argument of model_dump() in new/pydantic/main.py (2.13) are a third way to dump subclass fields, and docs/concepts/serialization.md recommends it over 'serialize as any' in most cases. Rule 4, exception: 'use either ... or ...' gives a closed list of two ways, which is now incomplete.",
+  "disputed": "first unaffected, second affected"
+ },
+ "T19": {
+  "label": "affected",
+  "reason": "main.py, `BaseModel.model_validate`, now has an `extra` argument that overrides the configuration value for one validation call."
+ },
+ "T20": {
+  "label": "unaffected",
+  "reason": "fields.py, `FieldInfo._construct`, still warns that composing dict and callable json_schema_extra is not supported and ignores the callable."
+ },
+ "T21": {
+  "label": "unaffected",
+  "reason": "_generate_schema.py line 1523 (`_typed_dict_schema`) still reads the config from `__pydantic_config__`, including extra='forbid'."
+ },
+ "T22": {
+  "label": "affected",
+  "reason": "pydantic-core/src/validators/fraction.rs `create_fraction` now rejects string exponents above 4300 without calling Fraction(), and input_json.rs `validate_fraction` converts JSON floats to a string first."
+ },
+ "T23": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/recursion_guard.rs and validators/definitions.rs still turn a cyclic reference into a validation error (recursion_loop)."
+ },
+ "T24": {
+  "label": "affected",
+  "reason": "mypy.py now uses `AnyType(TypeOfAny.special_form)` in place of `TypeOfAny.explicit` for the synthesized `__init__`, so disallow_any_explicit no longer reports it."
+ },
+ "T25": {
+  "label": "unaffected",
+  "reason": "docs/version-policy.md line 92 still has the condition of less than 5% of downloads."
+ },
+ "T26": {
+  "label": "affected",
+  "reason": "json_schema.py, `GenerateJsonSchema`, now has by_alias None by default and uses field names in validation mode also when the config has validate_by_alias=False."
+ },
+ "T27": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/uuid.rs, `From<u8> for Version`, still accepts 6, 7 and 8, and types.py still exports UUID6, UUID7 and UUID8."
+ },
+ "T28": {
+  "label": "affected",
+  "reason": "pydantic/v1/version.py now has VERSION '1.10.27' in place of '1.10.21'."
+ },
+ "T29": {
+  "label": "unaffected",
+  "reason": "docs/version-policy.md line 15 still says that deprecated functionality is not removed until V3."
+ },
+ "T30": {
+  "label": "affected",
+  "reason": "_internal/_discriminated_union.py, `_infer_discriminator_values_for_inner_schema`, now also accepts a RootModel with a Literal root and a bare None annotation."
+ },
+ "T31": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/validators/config.rs lines 18-22 still use `DecodePaddingMode::Indifferent` for base64 decoding."
+ },
+ "T32": {
+  "label": "affected",
+  "reason": "pydantic-core/src/input/datetime.rs, `TzInfo.__repr__`, now prints the offset in seconds, so the repr is TzInfo(9000)."
+ },
+ "T33": {
+  "label": "unaffected",
+  "reason": "pydantic-core/src/serializers/type_serializers/complex.rs, `ComplexSerializer`, still writes complex values with `complex_to_str` in JSON mode."
+ },
+ "T34": {
+  "label": "affected",
+  "reason": "docs/concepts/forward_annotations.md and _internal/_typing_extra.py now support Python 3.14 and newer, where a later class can be referenced without quotes or the future import."
+ },
+ "T35": {
+  "label": "unaffected",
+  "reason": "config.py `polymorphic_serialization` defaults to False, so a plain model_dump() still uses the schema of the annotated parent model."
+ },
+ "T36": {
+  "label": "uncertain",
+  "reason": "new/docs/version-policy.md, 'Pydantic V3 and beyond': the sentence about a major release roughly once a year was removed, and no text in the new sources confirms the plan, cancels it or gives another frequency. Removed text alone does not make a statement affected (definition of `unaffected`), and code cannot decide a plan (rule 2), so the sources do not permit a decision (definition of `uncertain`).",
+  "disputed": "first affected, second uncertain"
+ },
+ "T37": {
+  "label": "affected",
+  "reason": "pyproject.toml classifiers now include Python 3.14 and 3.15, and HISTORY.md 2.14.0 adds support for 3.15."
+ },
+ "T38": {
+  "label": "unaffected",
+  "reason": "main.py, `model_dump` and `model_dump_json`, still accept `serialize_as_any`, so the overriding base class still works; `polymorphic_serialization` is an additional option."
+ },
+ "T39": {
+  "label": "unaffected",
+  "reason": "config.py, `with_config`, still accepts `**kwargs` as configuration values."
+ },
+ "T40": {
+  "label": "unaffected",
+  "reason": "_internal/_config.py, `config_defaults`, still has serialize_by_alias False."
+ },
+ "T41": {
+  "label": "unaffected",
+  "reason": "json_schema.py, `GenerateJsonSchema.sort` and `_sort_recursive`, still sort keys except below 'properties' (and 'default', as before)."
+ },
+ "T42": {
+  "label": "affected",
+  "reason": "pydantic-core/src/input/input_python.rs, `validate_decimal`, now also accepts a three-item tuple and passes it directly to Decimal(), not as a string."
+ },
+ "T43": {
+  "label": "affected",
+  "reason": "docs/integrations/mypy.md line 54 now says that the plugin is tested against the latest mypy version only (HISTORY.md 2.12.0a1), not six months of releases."
+ },
+ "T44": {
+  "label": "unaffected",
+  "reason": "_internal/_fields.py, `collect_model_fields`, still warns with PydanticDeprecatedSince211 for a final field with a default."
+ },
+ "T45": {
+  "label": "affected",
+  "reason": "pydantic/experimental/__init__.py, pipeline.py and arguments_schema.py no longer emit a warning on import (HISTORY.md 2.12.0b1 removes the runtime warning)."
+ },
+ "T46": {
+  "label": "affected",
+  "reason": "pyproject.toml has requires-python '>=3.10', so Python 3.9 is no longer sufficient."
+ },
+ "T47": {
+  "label": "unaffected",
+  "reason": "_internal/_decorators.py, `DecoratorInfos.build`, still keys model validators by attribute name, so a redefinition in a subclass replaces the parent's."
+ },
+ "T48": {
+  "label": "affected",
+  "reason": "fields.py, `PrivateAttr` and `ModelPrivateAttr.default_factory_takes_validated_data`, now also accept a factory with one argument that receives the validated data."
+ },
+ "T49": {
+  "label": "unaffected",
+  "reason": "new/pydantic/main.py, create_model(): `__validators__` is still a parameter and is merged into the class namespace with no deprecation warning; the docstring only recommends the new `__namespace__` (2.14) and says `__validators__` 'will be deprecated in v3', so it is not deprecated now. Rule 4: a new additional option does not affect a statement that does not say or clearly imply that it is the only way (also rule 2).",
+  "disputed": "first unaffected, second affected"
+ },
+ "T50": {
+  "label": "affected",
+  "reason": "fields.py, `Field`, now has an `exclude_if` callable, so exclusion at field level can depend on the value."
+ }
+}

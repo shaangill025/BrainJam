@@ -65,13 +65,18 @@ def _lost(cfg: Config, c, r, known: list[dict]) -> list[tuple[str, str, str, str
         ids.setdefault((x["section"], x["tier"]), x["change_id"])
     out = []
     for claim, quotes in cites.items():
-        gone = []
+        gone, form = [], None
         for quote in quotes:
             if before.find(quote) is not None and after.find(quote) is None:  # else it was lost in an earlier revision
                 change = next((x for x, text in parts if text.find(quote) is not None), None)
-                if not (change and change.tier == "cosmetic"):
+                if change and change.tier == "cosmetic":
+                    form = quote
+                else:
                     gone.append((ids.get((change.section, change.tier)) if change else None, f"quote_gone: the words \"{quote[:200]}\" are not in the new text"))
-        if gone and not c.execute("SELECT 1 FROM claim_impact i JOIN change_event e USING(change_id) WHERE i.claim_id=? AND e.to_rev=? AND i.basis='rule'", (claim, r["rev_id"])).fetchone():
+        known_already = c.execute("SELECT 1 FROM claim_impact i JOIN change_event e USING(change_id) WHERE i.claim_id=? AND e.to_rev=? AND i.basis='rule'", (claim, r["rev_id"])).fetchone()
+        if form and not gone and not known_already:  # without this, a real change in another section would make it look as if nobody had compared the quote
+            out.append((next(iter(ids.values())), claim, "unaffected", f"only the form of the words \"{form[:200]}\" changed"))
+        if gone and not known_already:
             out.append((gone[0][0] or next(iter(ids.values())), claim, "candidate", "\n".join(dict.fromkeys(text for _, text in gone))))
         if all(after.find(q) is not None for q in quotes):
             for i in c.execute("""SELECT i.change_id FROM claim_impact i JOIN change_event e USING(change_id) JOIN revision v ON v.rev_id=e.to_rev WHERE i.claim_id=? AND v.doc_id=? AND v.seq<?
