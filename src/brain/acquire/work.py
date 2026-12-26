@@ -16,7 +16,6 @@ from ..core.errors import BrainError
 from ..core.ids import now
 from ..core.revisions import read_revision
 from .fetch import Fetcher, Refused
-from .local import HTML
 from .store import refuse
 from .useful import problem, video
 from .web import fetch_and_store
@@ -101,9 +100,9 @@ def recheck(cfg: Config) -> tuple[dict, int]:
     c, checked, aside = db.open_state(cfg.state), 0, []
     try:
         rows = c.execute("""SELECT d.doc_id, d.title, d.canonical_url AS url, d.sensitivity, r.rev_id FROM document d JOIN revision r USING(doc_id)
-                            WHERE d.triage='indexed' AND r.extractor=? AND r.seq=(SELECT max(seq) FROM revision x WHERE x.doc_id=d.doc_id)
+                            WHERE d.triage='indexed' AND r.extractor LIKE 'html@%' AND r.seq=(SELECT max(seq) FROM revision x WHERE x.doc_id=d.doc_id)
                             AND EXISTS (SELECT 1 FROM job j JOIN document t ON t.doc_id=j.target_id WHERE j.stage='fetch' AND j.status='done' AND d.doc_id IN (t.doc_id, t.merged_into))
-                            ORDER BY r.rowid""", (HTML,)).fetchall()
+                            ORDER BY r.rowid""").fetchall()
         for r in rows:
             try:
                 text = read_revision(cfg.vault, cfg.data, r["rev_id"])[1]

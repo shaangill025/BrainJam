@@ -7,7 +7,7 @@ from ..core.config import Config
 from .address import code_language, rule
 from .convert import convert_html, convert_pdf
 from .fetch import Fetcher, Refused
-from .local import CODE, HTML, PDF, TEXT, split_properties
+from .local import CODE, PDF, TEXT, split_properties
 from .store import find_document, refuse, store
 from .text import canonical_url
 from .useful import problem, video
@@ -73,7 +73,7 @@ def _owner(cfg: Config, url: str) -> str | None:
 def _is_html(cfg: Config, doc_id: str) -> bool:
     c = db.open_state(cfg.state)
     try:
-        return c.execute("SELECT extractor FROM revision WHERE doc_id=? ORDER BY seq DESC LIMIT 1", (doc_id,)).fetchone()[0] == HTML
+        return c.execute("SELECT extractor FROM revision WHERE doc_id=? ORDER BY seq DESC LIMIT 1", (doc_id,)).fetchone()[0].startswith("html@")
     finally:
         c.close()
 
@@ -93,7 +93,7 @@ def _read(page, cfg: Config) -> tuple[dict, str, str]:
         found = convert_html(page.data, page.url, page.charset)
         if reason := problem(found["title"], found["body"]):
             raise Refused("failed", reason)
-        return found, HTML, natural
+        return found, found["extractor"], natural
     if page.content_type in ("text/markdown", "text/plain", "text/x-markdown"):
         try:
             own, body = split_properties(page.data.decode(page.charset or "utf-8").replace("\r\n", "\n"))

@@ -10,6 +10,8 @@ from ..core.ids import new_id, now
 from ..core.paths import write_atomic
 from ..core.revisions import finish_run, read_revision, register_revision, render_raw, scan_raw, sha, start_run
 from .address import paper_version, rule
+from .convert import convert_html
+from .fetch import Refused
 from .text import canonical_url, normalize, outline
 
 
@@ -106,11 +108,12 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         cause = ("first_capture" if not last or older else "reextracted" if other_format or last["blob_sha256"] == blob and last["extractor"] != meta["extractor"] else "source_changed")
         # The newer text first: after a stop between the two files, the last one is still the newer text
         after = [_newest_again(cfg, last, meta["observed_at"])] if older else []
-        revisions = [_write_revision(cfg, {**meta, "seq": seq + 1, "cause": cause}, body, data), *after]
+        again = _read_again(cfg, last, meta) if cause == "source_changed" else []
+        revisions = [*again, _write_revision(cfg, {**meta, "seq": seq + 1 + len(again), "cause": cause}, body, data), *after]
         for m, p in revisions:
             register_revision(c, m, p)
             paths.append(p)
-        rev_id, path = revisions[0][0]["rev_id"], paths[0]
+        rev_id, path = revisions[len(again)][0]["rev_id"], paths[len(again)]
         c.execute("UPDATE document SET triage=? WHERE doc_id=?", (triage, doc_id))
     c.execute("UPDATE document SET triage=? WHERE doc_id=? AND triage='skipped'", (triage, doc_id))  # it is wanted after all
     if not older:
@@ -154,6 +157,24 @@ def _newest_again(cfg: Config, last, at: str) -> tuple[dict, str]:
     before, body = read_revision(cfg.vault, cfg.data, last["rev_id"])
     data = (cfg.data / f"blobs/{last['blob_sha256'][:2]}/{last['blob_sha256']}").read_bytes()
     return _write_revision(cfg, {**before, "observed_at": at, "seq": last["seq"] + 2, "cause": "reextracted"}, body, data)
+
+
+def _read_again(cfg: Config, last, meta: dict) -> list[tuple[dict, str]]:
+    """The page changed, and `brain` also reads it in a better way now. Without the old page in the new form, each part that only the better
+    reading adds would look like a change of the source."""
+    kept = cfg.data / f"blobs/{last['blob_sha256'][:2]}/{last['blob_sha256']}"
+    if last["extractor"] == meta["extractor"] or not (last["extractor"].startswith("html@") and meta["extractor"].startswith("html@")) or not kept.is_file():
+        return []
+    data = kept.read_bytes()
+    try:
+        found = convert_html(data, last["canonical_url"] or "")
+    except Refused:
+        return []
+    if found["extractor"] == last["extractor"]:
+        return []  # the page itself is different
+    before = read_revision(cfg.vault, cfg.data, last["rev_id"])[0]
+    body = normalize(found["body"])
+    return [_write_revision(cfg, {**before, "observed_at": meta["observed_at"], "seq": last["seq"] + 1, "cause": "reextracted", "extractor": found["extractor"], "body_sha256": sha(body)}, body, data)]
 
 
 SAME = "The same text as "

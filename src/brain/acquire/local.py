@@ -10,7 +10,7 @@ from .fetch import Refused
 from .store import store
 from .text import canonical_url
 
-TEXT, HTML, PDF, CODE = "text@1", "html@1", "pdf@1", "code@1"
+TEXT, PDF, CODE = "text@1", "pdf@1", "code@1"
 
 
 def split_properties(text: str) -> tuple[dict, str]:
@@ -56,7 +56,8 @@ def _text(data: bytes, cfg, url):
 def _html(data: bytes, cfg, url):
     saved = re.search(rb"<!-- saved from url=\(\d+\)(https?://[^\s>]+)", data[:2000])  # Chrome writes this
     address = url or saved and saved.group(1).decode(errors="replace") or ""
-    return {**convert_html(data, address), "url": address or None}, HTML, "web"
+    found = convert_html(data, address)
+    return {**found, "url": address or None}, found["extractor"], "web"
 
 
 def _pdf(data: bytes, cfg, url):
