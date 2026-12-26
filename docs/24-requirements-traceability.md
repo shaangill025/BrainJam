@@ -62,7 +62,7 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | CUR-03 | Record an interpreted class and verdict with its basis | `currency` | E2E-15 | 2 |
 | CUR-04 | Create a reassessment only for competencies that require an affected claim and have a level of 2 or more | `currency` | E2E-15 | 2 |
 | CUR-05 | Keep attempts, levels and old evidence unchanged | `currency` | E2E-17 | 2 |
-| CUR-06 | List affected pages, learning files and items | `currency` | E2E-15 | 7 |
+| CUR-06 | List affected pages, learning files and items | `currency` | E2E-15 | 7 (built) |
 | CUR-07 | Propose a targeted relearning session for the affected claims only | `relearn` | E2E-16 | 2 |
 | CUR-08 | Close a reassessment only with an observed, independent, correct attempt for the same competency and the new version, or a user waiver with a reason | `currency` | E2E-17 | 2 |
 | CUR-09 | Separate the six states: claim changed, claim not applicable, forgotten, misunderstood, never assessed, item obsolete | `currency` | E2E-44 | 7 |

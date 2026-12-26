@@ -75,6 +75,8 @@ def _parser() -> Parser:
     s.add_argument("verdict", choices=["unaffected", "affected", "uncertain"])
     s.add_argument("--reason", required=True)
     s.add_argument("--since", metavar="VERSION", help="with `affected`: the first version with the new rule, if brain does not find it")
+    s = change.add_parser("effect", parents=[common], help="the pages, study files, questions and skills that use an affected claim")
+    s.add_argument("claim", nargs="?", help="only this claim, also before a verdict; default: all that you called affected and that still leave work")
     s = change.add_parser("compare", parents=[common], help="give an agent the changed sections and the claims that they can affect; brain calls no model")
     s.add_argument("source", nargs="?", metavar="PACKAGE|SOURCE", help="for example pkg:pypi/httpx; default: the first that waits")
     s.add_argument("--private", action="store_true", help="also private texts; the agent sends them to its model provider")
@@ -270,6 +272,9 @@ def _run(a) -> tuple[dict, int]:
         from .currency import candidates, changes, comparison
         if a.action == "decide":
             return candidates.decide(load(), a.claim, a.verdict, a.reason, a.since), 0
+        if a.action == "effect":
+            from .currency import effect
+            return effect.report(load(), a.claim), 0
         if a.action == "compare":
             return comparison.task(load(), a.source, a.private), 0
         if a.action == "propose":
@@ -583,9 +588,23 @@ def _claims_text(r: dict) -> str:
         out += [f"   {h['at'][:19]}Z {h['old_state'] or 'new'} -> {h['new_state']} ({h['run_id'] or h['by']})" for h in x.get("history", [])]
     if i := r.get("impact"):
         out += [f"   {len(i['opened'])} skills need a new check. See: brain learner recheck list" if i["opened"] else "   no skill needs a new check"] + ([f"   {len(i['questions'])} old questions are not used for the new rule"] if i["questions"] else [])
+        out.append(f"   Pages and study files that use it: brain change effect {r['claims'][0]['claim_id']}")
     if r["to_compare"]:
         out.append(f"{r['to_compare']} claims were not compared with the newest sources yet. Ask your agent to compare them.")
     return "\n".join(out) or "No claims"
+
+
+def _effect_text(r: dict) -> str:
+    out, how = [], {"claim": "CORRECT the claim", "link": "CHECK this line, it names the claim", "page": "maybe: this study file links the page"}
+    states = {"in_use": "IN USE, check it", "old_versions": "only for old versions", "obsolete": "not used any more"}
+    for x in r["claims"]:
+        out.append(f"{x['claim_id']} {x['state']}: {x['text'] or '(its text is gone)'}" + (f" -> {x['successor_id']}" if x["successor_id"] else ""))
+        out += [f"   {p['path']}:{p['line']} {how[p['how']]}" for p in x["places"]]
+        out += [f"   question {q['item_id']}: {states[q['state']]}{'' if q['names_the_claim'] else '. It names no claim, but its skill needs this one'}" for q in x["questions"]]
+        out += [f"   skill {s['competency_id']} {s['statement']}: {'needs a new check' if s['currency'] == 'needs_recheck' else 'no open check'}" for s in x["skills"]]
+        if not (x["places"] or x["questions"] or x["skills"]):
+            out.append("   nothing else uses it")
+    return "\n".join(out) or "No affected claim leaves work"
 
 
 def _changes_text(changes: list[dict]) -> list[str]:
@@ -706,6 +725,8 @@ def _text(result: dict) -> str:
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
+    if result.get("contract") == "EffectReport/1":
+        return _effect_text(result)
     if result.get("contract") == "CoverageReport/1":
         return _coverage_text(result)
     if result.get("contract") == "ScheduleList/1":
