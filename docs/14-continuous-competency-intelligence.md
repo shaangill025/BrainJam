@@ -62,7 +62,7 @@ A punctuation change can matter, for example in a version number or an operator.
 - A section with a new heading and a changed value keeps the tier `signal`. `moved` means that only the place or the heading changed.
 - A shell prompt (`$ `) before a command and a new link target are cosmetic.
 - If more than half of the old words are in removed sections, the result has `review_page`. It can be a rewrite, or an error page that looks like success.
-- A new version of the extractor of `brain` is not a source change.
+- A new version of the extractor of `brain` is not a source change, also if the page changed at the same time: the old page is read again first ([11](11-ingestion-and-retrieval.md)).
 - If a rule is not sure, it chooses the stronger tier.
 
 On the httpx documentation 0.27.2 to 0.28.1, the program reports 6 `signal`, 6 `added` and 6 `removed` sections, and 8 cosmetic ones that it does not show. It counts 185 old sections; S3 counted 198, also empty parts. Two rules were corrected after this test, so it is not an independent result.

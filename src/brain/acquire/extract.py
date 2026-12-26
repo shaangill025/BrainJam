@@ -10,6 +10,9 @@ from ..core.markdown import fences
 DROP = ["script", "style", "nav", "noscript", "template", "svg", "button", "iframe", "object", "embed", "form", "dialog"]
 
 
+HEADINGS = [f"h{n}" for n in range(1, 7)]
+
+
 def words(node) -> str:
     return " ".join(node.get_text(" ").split())
 
@@ -42,6 +45,18 @@ def squeeze(text: str) -> str:
     return "\n".join(out)
 
 
+def release_labels(soup) -> bool:
+    """Some changelogs (Mintlify) show the version of each release in a button. It is the heading of that release, so the headings inside go below it."""
+    labels = [b for b in soup.select('button[data-component-part="update-label"]') if words(b)]
+    for b in labels:
+        inside = block.find_all(HEADINGS) if (block := b.find_parent(class_="update")) else []
+        down = max(0, 3 - min((int(h.name[1]) for h in inside), default=3))
+        for h in inside:
+            h.name = f"h{min(6, int(h.name[1]) + down)}"
+        b.name, b.attrs = "h2", {}
+    return bool(labels)
+
+
 def extract(data: bytes, base: str, charset: str | None) -> dict:
     soup = BeautifulSoup(data, "html.parser", from_encoding=charset or None)
     meta = lambda *names: next((t["content"].strip() for n in names for t in soup.find_all("meta", attrs={"content": True}) if n in (t.get("name"), t.get("property")) and t["content"].strip()), None)
@@ -51,6 +66,7 @@ def extract(data: bytes, base: str, charset: str | None) -> dict:
         (e := soup.find(id=i)) and not words(e) for i in ("root", "app", "__next", "__nuxt"))
     if tag := soup.find("base", href=True):
         base = urljoin(base, tag["href"])
+    labels = release_labels(soup)
     for t in soup.find_all(DROP):
         t.decompose()
     articles = soup.find_all("article")
@@ -70,5 +86,5 @@ def extract(data: bytes, base: str, charset: str | None) -> dict:
     gate = "auth_gated" if password and len(text) < 1500 else "needs_js" if len(text) < 200 and shell else None if text else "failed"
     if not title and (h := main.find("h1")):
         title = words(h)
-    return {"gate": gate, "title": title, "author": meta("author"), "published_at": meta("article:published_time", "date"),
+    return {"gate": gate, "extractor": "html@2" if labels else "html@1", "title": title, "author": meta("author"), "published_at": meta("article:published_time", "date"),
             "body": squeeze(Converter().convert_soup(main))}
