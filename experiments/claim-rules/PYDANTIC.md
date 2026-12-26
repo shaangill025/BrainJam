@@ -34,7 +34,7 @@ Both libraries together:
 
 - **"Read later" makes much work for little.** 21 of the 90 blind claims of both libraries are in this group, and none of them is affected. The user decides what happens with it.
 - **The false alarms of the model are not random.** In six of its seven, the library got a new option or a new recommended way, and the old way still works. The label rules call this still correct, but some users want to know it. In the seventh (T20), the model said `uncertain`.
-- **One alarm was an error of the program.** For V11, only the format changed (`_merged_` to `*merged*`), but the claim was shown first and without a reason. The result keeps this error.
+- **One alarm was an error of the program.** For V11, only the format changed (`_merged_` to `*merged*`), but the claim was shown first and without a reason. The result keeps this error. It was corrected after the result was written down. The same answers then give 7 false alarms in "read first", and still 25 of 25.
 - **The task is very long:** 843,000 characters for 26 pages. The agent used about 370,000 tokens. A reader with a smaller context cannot do this in one piece.
 
 ## What the result does not say

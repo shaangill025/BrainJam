@@ -141,7 +141,7 @@ def test_alarms_are_sorted_and_none_is_hidden(lib, site):
     propose(lib, compare(lib), bbbbbbbb={"verdict": "uncertain", "rev": new})
     assert read() == [(B, "first"), (A, "later"), (C, "later")]
     text = lines()
-    assert text.index(B) < text.index("READ LATER, 2") < text.index(A) < text.index(C) and "2 of 9" in text
+    assert text.index(B) < text.index("READ LATER, 2") < text.index(A) < text.index(C) and "2 of 29" in text
     assert (todo()["decide_claims"], todo()["later_claims"]) == (1, 2)
     page = (lib.vault / "dashboards/knowledge.md").read_text()
     assert "**Read later.**" in page and page.index("Your decision is needed") < page.index(B) < page.index("Read later") < page.index(A)
@@ -156,6 +156,23 @@ def test_alarms_are_sorted_and_none_is_hidden(lib, site):
     assert read() == [(B, "first"), (C, "first"), (A, "later")]  # one alarm of a model is sufficient
     # the user decides about each of them in the same way
     assert decide(lib, A, "affected")["read"] == "first" and decide(lib, B, "unaffected")["read"] is None and read() == [(A, "first"), (C, "first")]
+
+
+def test_a_new_form_of_a_quote_is_no_alarm(lib, site):
+    """Found with a real release: `_merged_` became `*merged*`, and another section of the page changed. The claim was shown first, without a reason."""
+    quote = next(e["quote"] for e in claims(lib.w, "show", B)[B]["evidence"])
+    word = quote.split()[1]
+    pools = BASE["Pools"].replace(quote, quote.replace(word, f"_{word}_", 1))
+    assert pools != BASE["Pools"]
+    put(site, {**BASE, "Pools": pools, "Timeouts": "Nine."})
+    new = run(lib, lib.doc)["changed"][0]["to_rev"]
+    assert set(waiting(lib)) == {A} == set(claims(lib.w, "list", "--recheck"))
+    assert {c["claim_id"] for c in compare(lib)["claims"]} >= {A, B}  # a model still sees it, and its answer counts
+    propose(lib, compare(lib), bbbbbbbb={"verdict": "uncertain", "rev": new})
+    assert claims(lib.w, "show", B)[B]["read"] == "first"
+    put(site, {**BASE, "Pools": "Ten.", "Timeouts": "Nine."})  # later the words are really gone
+    run(lib, lib.doc)
+    assert B in waiting(lib)
 
 
 def test_several_sources_and_newer_claims(lib, site):

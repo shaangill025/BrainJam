@@ -1,7 +1,8 @@
 """Run the complete path of a user on labelled claims, with a temporary vault. No model is called here.
   python experiments/claim-rules/run_program.py prepare pydantic OLD_ROOT NEW_ROOT WORK    stores both releases and the claims, and writes WORK/task.json
   python experiments/claim-rules/run_program.py finish pydantic WORK ANSWER MODEL          stores the answers of the agent and scores the alarms
-The roots are the unpacked releases. They are not in this repository. The claims and labels must be frozen first."""
+The roots are the unpacked releases. They are not in this repository. The claims and labels must be frozen first.
+`finish` writes pydantic.program.json. To repeat the first result exactly, use commit 5922ba8."""
 import base64
 import hashlib
 import json
