@@ -22,17 +22,20 @@ def update(cfg: Config, c) -> None:
 
 def fill(cfg: Config, c) -> None:
     """Compare each new revision that was not compared yet, also one from `brain ingest`. A new extractor is not a change of the source."""
-    rows = c.execute(f"""SELECT n.rev_id, n.doc_id, o.rev_id AS old FROM revision n JOIN revision o ON o.doc_id=n.doc_id AND o.seq=n.seq-1
+    rows = c.execute(f"""SELECT n.rev_id, n.doc_id, o.rev_id AS old, d.kind, d.title, d.canonical_url, d.subject, n.subject_version IS NOT o.subject_version AND n.subject_version IS NOT NULL AS named
+                        FROM revision n JOIN document d USING(doc_id) JOIN revision o ON o.doc_id=n.doc_id AND o.seq=n.seq-1
                         WHERE NOT {forgotten.gone('n')} AND n.cause='source_changed' AND NOT EXISTS (SELECT 1 FROM change_event e WHERE e.to_rev=n.rev_id) ORDER BY n.observed_at, n.rev_id""").fetchall()
     for r in rows:
         try:
             found = compare(read_revision(cfg.vault, cfg.data, r["old"])[1], read_revision(cfg.vault, cfg.data, r["rev_id"])[1])
         except (BrainError, OSError):
             continue  # the text is not on this computer; `doctor` reports it
+        package, log = applicability.package_of(c, r), applicability.is_log(r) and not r["named"]
+        above = lambda x: applicability.version_above(x.path, package) if log and x.section and x.tier != "removed" else None
         with db.transaction(c):
             if not c.execute("SELECT 1 FROM change_event WHERE to_rev=?", (r["rev_id"],)).fetchone():
-                c.executemany("INSERT INTO change_event(change_id,doc_id,from_rev,to_rev,section,tier,release_key,created_at) VALUES(?,?,?,?,?,?,?,?)",
-                              [(new_id("change"), r["doc_id"], r["old"], r["rev_id"], x.section, x.tier, r["rev_id"], now()) for x in found])
+                c.executemany("INSERT INTO change_event(change_id,doc_id,from_rev,to_rev,section,tier,effective_version,release_key,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                              [(new_id("change"), r["doc_id"], r["old"], r["rev_id"], x.section, x.tier, above(x), r["rev_id"], now()) for x in found])
 
 
 def report(cfg: Config, c, *, doc_id: str | None = None, revisions: list[str] | None = None, everything: bool = False, private: bool = False) -> list[dict]:

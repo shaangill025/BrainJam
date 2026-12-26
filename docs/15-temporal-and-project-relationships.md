@@ -67,7 +67,7 @@ This gives the distinctions that the brief asks for: changed globally, changed f
 
 If several projects differ, the highest urgency wins, and the interface lists each project.
 
-**Working now** (`src/brain/project`, `src/brain/currency/applicability.py`), tested with invented projects only:
+**Working now** (`src/brain/project`, `src/brain/currency/applicability.py`), tested with invented projects, and with one real project (2026-12-26, see below):
 
 | Command | Effect |
 |---|---|
@@ -101,6 +101,20 @@ The answers are in `brain change show`, in `projects` of `brain learner recheck 
 | An entry was removed from a changelog | `unknown`: this is not a change in that version |
 
 Python names are compared by the rule of Python (`A_b`, `a-b` and `a.b` are one name). All other names must be equal. The version comes from the same places as for a recheck ([14 §3](14-continuous-competency-intelligence.md)): `--since`, `--subject-version`, or the heading of a changelog.
+
+**Which heading gives a version**
+
+| Heading | Version |
+|---|---|
+| `0.28.0`, `v0.28.0`, `[0.28.0] - 2026-02-05` | 0.28.0 |
+| `httpx 0.28.0 (2026-02-05)` in a changelog of `httpx`, `Version 0.28.0`, `Release 0.28.0` | 0.28.0 |
+| `Bug fixes` below one of these | The version of the heading above. It is stored when `brain` compares the revisions. |
+| `Python 3.14 support` in a changelog of `httpx`; `Version 0.28.0 beta 1` | None: no guess |
+| `Bug fixes` below a pre-release | None. A check needs one name for a release. |
+
+The name must be the name of the package. If only `brain project map` says which package a source is about, use it before the refresh: the parts below such a heading do not get a version later.
+
+**First real pages, 2026-12-26.** The project is this repository (20 packages). The changelogs of `pytest` and `pypdfium2` were stored without their newest entry, and then as they are now. Before the correction, `pypdfium2` was correct, and each answer for `pytest` was `unknown`, because `pytest` writes its name before the version and has parts such as "Bug fixes" in each release. The invented changelogs did not have this form. After it, both are correct for a project with the new version and for one with the old version. These are two changelogs, so other forms can still give `unknown`.
 
 An open check with a version gets its urgency from the projects each time that `brain` reads the checks. Without a version it stays `now`.
 
