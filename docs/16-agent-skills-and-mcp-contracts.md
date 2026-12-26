@@ -39,7 +39,7 @@ Skills follow the open Agent Skills format: a `SKILL.md` with `name` and `descri
 | `kb-lint` | "Check the wiki" | Karpathy lint |
 | `tutor` | "Teach me", "quiz me", "drill me" | Socratic Research; quiz rules from Tutor Skills |
 | `study-material` | Study guide, certification plan, onboarding vault | Tutor Skills |
-| `relearn` | Open reassessments | A part of `tutor` since 2026-12-24 |
+| `relearn` | Open reassessments: "What must I learn again?" | Own skill since 2026-12-26. Before, a part of `tutor` |
 
 The `kb-` prefix prevents a collision with built-in skill names in host agents. The two existing personal skills stay installed and unchanged until Phases 3 and 5 replace them.
 

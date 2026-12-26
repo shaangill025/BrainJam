@@ -106,6 +106,18 @@ def _answered(c, r, claim: str):
     return None
 
 
+def _next(c, r, claim: str) -> str:
+    """What comes before the answer that closes this claim. `probe`: nobody asked about the change yet. `teach`: the last answer was wrong and no lesson
+    came after it. `check`: a lesson came, or a correct answer did not count, for example because of a hint."""
+    last = c.execute(f"""{AFTER} SELECT a.at, a.final_outcome, a.final_error_kind FROM f JOIN item_claim k ON k.claim_id=f.id JOIN item i USING(item_id) JOIN attempt_effective a USING(item_id)
+                         WHERE i.competency_id=? AND i.created_at>? AND i.validity<>'invalid' AND a.purpose='reassessment' AND a.final_outcome<>'void' ORDER BY a.at DESC, a.attempt_id DESC LIMIT 1""", (claim, r["competency_id"], r["created_at"])).fetchone()
+    if not last:
+        return "probe"
+    if last["final_outcome"] == "correct" or last["final_error_kind"] == "slip" or c.execute("SELECT 1 FROM intervention WHERE competency_id=? AND at>=?", (r["competency_id"], last["at"])).fetchone():
+        return "check"
+    return "teach"
+
+
 def settle(cfg: Config) -> None:
     """Close each check that the answers satisfy, and open it again if the user graded such an answer down. The projects set the urgency. Repeating it changes nothing."""
     c = db.open_state(cfg.state)
@@ -165,11 +177,12 @@ def waiting(cfg: Config, only: str | None = None, private: bool = False) -> dict
                               ORDER BY CASE r.urgency WHEN 'now' THEN 0 WHEN 'before_migration' THEN 1 ELSE 2 END, r.created_at, r.reassessment_id""", (only,)).fetchall():
             about = []
             for x in _claims(c, r):
+                done = _answered(c, r, x["claim_id"]) is not None
                 hidden = x["sensitivity"] == "private" and not private
                 new = [k[0] for k in c.execute(f"{AFTER} SELECT id FROM f JOIN claim ON claim_id=id WHERE successor_id IS NULL AND id<>?", (x["claim_id"], x["claim_id"]))]
                 about.append({"claim_id": x["claim_id"], "text": texts.get(x["claim_id"]) or claims.last_text(cfg, x["claim_id"]), "state": c.execute("SELECT state FROM claim WHERE claim_id=?", (x["claim_id"],)).fetchone()[0],
                               "now": {"claim_id": new[0], "text": texts.get(new[0])} if new else None, "from_rev": x["from_rev"], "to_rev": x["to_rev"], "section": "(hidden)" if hidden else x["section"],
-                              "reason": "(hidden)" if hidden else x["rationale"], "answered": _answered(c, r, x["claim_id"]) is not None})
+                              "reason": "(hidden)" if hidden else x["rationale"], "answered": done, "next": None if done else _next(c, r, x["claim_id"])})
             out.append({"reassessment_id": r["reassessment_id"], "competency": report.one(c, r["competency_id"]), "release": r["release_key"], "target_version": r["target_version"], "urgency": r["urgency"], "opened_at": r["created_at"], "claims": about,
                         "projects": applicability.answers(c, applicability.change_of(c, r["change_id"])),
                         "may_be_affected": [dict(x) for x in c.execute("SELECT k.competency_id, k.statement FROM competency_prereq p JOIN competency k USING(competency_id) WHERE p.prereq_id=? AND k.active=1 ORDER BY k.statement", (r["competency_id"],))]})

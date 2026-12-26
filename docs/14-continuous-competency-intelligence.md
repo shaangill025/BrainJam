@@ -204,6 +204,20 @@ The sample is small, and the person who labelled the claims knew the release. Do
 5. **Independent check** for the affected competency. This is an immediate check, so it is weak evidence. It closes the reassessment, and the status shows "rechecked, delayed check pending".
 6. **Delayed check** after about 7 days. Success removes the "pending" note. A failure opens a new `forgotten` reassessment.
 
+**Working now** ([`skills/relearn`](../skills/relearn/SKILL.md), 2026-12-26). `brain learner recheck list` gives `next` for each claim, computed from the stored answers. So the agent does not decide the order, and it can continue after a stop.
+
+| `next` | When | What the agent does |
+|---|---|---|
+| `probe` | Nobody asked about the change yet | Step 1 |
+| `teach` | The last answer was not correct, and no lesson came after it | Steps 2 to 4 |
+| `check` | A lesson came, or a correct answer did not count | Step 5 |
+| `null` | The claim is answered | The next claim |
+
+- Only answers with the purpose `reassessment`, to questions that name the claim and were written after the verdict, change `next`. So an error in the practice does not ask for a second lesson.
+- An answer that the user marked as a slip needs no lesson.
+- Two trials with an agent as tutor and a simulated learner on 2026-12-26 (invented data). With the old rule in mind: a wrong probe, a lesson, three cases, and a correct new question closed the check. With knowledge of the change: the probe closed it, without a lesson. The level stayed in both. The first trial showed gaps in the text of the skill, for example a date field that does not exist. They were corrected before the second trial. The trials show that the steps work, not that people learn from them.
+- `brain` does not refuse a question that comes in another order. The skill has this rule, not the program.
+
 If the learner passes the probe independently and gives the reason, steps 2 to 4 are skipped and the probe closes the reassessment. The person already knew the change.
 
 ## 7. Reference scenario: new defaults for timeout and retry
