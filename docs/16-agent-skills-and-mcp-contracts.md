@@ -61,6 +61,7 @@ brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--ki
 brain crawl <seed> --scope … [--dry-run]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
 brain change effect [CLAIM]
+brain digest [--days N] [--private]
 brain review list [--all] | pages [DOMAIN] [--all] | add FILE --model NAME | decide FINDING accepted|dismissed --reason TEXT
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
 brain status [--cost]  (not built)             brain dashboards [knowledge]

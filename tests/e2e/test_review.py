@@ -1,5 +1,6 @@
 """The check of the wiki by meaning, and the list of what waits for the user (E2E-08, and the finding of E2E-41). A test plays the model."""
 import json
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -178,3 +179,13 @@ def test_findings_of_brain_itself_can_be_closed(web, site):
     web("ingest", put(site, DOC, "/three"), "--title", "Hidden", "--sensitivity", "private")
     f, = r.list().values()
     assert {"doc_id": None, "title": None} in f["sources"] and "Hidden" not in r.text("list")
+
+
+def test_pages_that_could_not_be_read_are_a_number(two):
+    """An old collection of bookmarks has hundreds of dead links. They must not hide a finding."""
+    with sqlite3.connect(two.b.data / "state.sqlite") as c:
+        c.executemany("INSERT INTO finding(finding_id,rule,target,severity,basis,detail,created_at) VALUES(?,'fetch',?,'warn','deterministic','http_error: HTTP 404','2026-01-01T00:00:00Z')", [(f"fnd-{i}", f"https://e.org/{i}") for i in range(30)])
+    assert two("list")["findings"] == [] and two("list")["not_read"] == 30 and "No finding waits" in two.text("list") and "30 pages could not be read" in two.text("list")
+    key, = two.add(clash())["added"]
+    assert list(two.list()) == [key] and len(two.list("--all")) == 31
+    assert "review" not in {w["what"] for w in two.b("digest")["work"] if w["count"] != 1}

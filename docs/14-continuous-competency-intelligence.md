@@ -290,4 +290,21 @@ Plan: 20 minutes    [start]  [show evidence]  [not relevant]
 - A project is not in the numbers if its lock file does not say which packages it names (`package-lock.json` version 1), or if it was read before this report existed. The report says so.
 - "Watched" does not say that the right pages are watched. A change can be on another page of the same site.
 
+**Weekly digest** (BL-58, `src/brain/currency/digest.py`, 2026-12-26). `brain digest` makes one short summary. It stores nothing, fetches nothing, and calls no model. First run `brain refresh --due`, then the digest.
+
+| Part | Content |
+|---|---|
+| NOW | A change with a verdict that needs relearning and touches a project now or has no version. A claim to decide if a project already uses the version with the change |
+| BEFORE YOU UPGRADE | The same, if a project gets the change with an upgrade |
+| WHEN YOU HAVE TIME | The same, if no registered project uses it. Also each claim to decide for which no project gives an answer |
+| Numbers with a command | Sources to check, claims to compare, findings, claims for a short look, questions that are due |
+| CHANGED | The sources that changed in the period, and their effect on claims |
+| CHECKED | How many sources with a schedule were really checked, how many are late, and how many claims are monitored |
+
+- Open work is in each digest, also if it is older than the period. So a week without a digest loses no work.
+- An alarm is not a verdict. It interrupts (NOW) only if a project already uses the version.
+- "Nothing" never stands alone: if a claim is not monitored, the digest says that a missing change proves nothing.
+- The number of verdicts in the period (affected, not affected, uncertain) is the data for the limit of 20% "not relevant" in the month of use.
+- **Limit:** a source that changed before the period and has no open effect is not shown. `brain change list` has all changes.
+
 The words "not affected" mean "no monitored source shows a change". The interface links to that explanation.

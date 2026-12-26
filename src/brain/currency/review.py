@@ -135,7 +135,8 @@ def _never_together(blocks: list[str]) -> bool:
 
 
 def report(cfg: Config, everything: bool = False) -> dict:
-    """The list for the user. Claims have their own commands, so only their numbers are here."""
+    """The list for the user. Claims have their own commands, so only their numbers are here. A page that could not be read asks for no decision, and
+    a large import can have hundreds, so they are a number too, unless `everything`."""
     from ..wiki import claims
     from . import candidates, knowledge
     claims.ensure(cfg)
@@ -144,10 +145,11 @@ def report(cfg: Config, everything: bool = False) -> dict:
         with db.transaction(c):
             _close(cfg, c)
         docs, texts = knowledge.sources(c), {}
-        out = [_shown(cfg, r, docs, texts) for r in c.execute("SELECT * FROM finding WHERE ? OR status IN ('open','accepted') ORDER BY status<>'open', severity<>'warn', basis<>'llm', created_at, finding_id", (everything,)).fetchall()]
+        out = [_shown(cfg, r, docs, texts) for r in c.execute("SELECT * FROM finding WHERE ? OR status IN ('open','accepted') AND rule<>'fetch' ORDER BY status<>'open', severity<>'warn', basis<>'llm', created_at, finding_id", (everything,)).fetchall()]
         waiting = candidates.waiting(c)
         later = sum(candidates.only_words(rows) for rows in waiting.values())
-        return {"contract": "ReviewList/1", "ok": True, "findings": out, "claims": {"decide": len(waiting) - later, "later": later}}
+        return {"contract": "ReviewList/1", "ok": True, "findings": out, "claims": {"decide": len(waiting) - later, "later": later},
+                "not_read": c.execute("SELECT count(*) FROM finding WHERE rule='fetch' AND status='open'").fetchone()[0]}
     finally:
         c.close()
 
