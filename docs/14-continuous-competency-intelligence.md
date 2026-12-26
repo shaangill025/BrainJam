@@ -105,6 +105,7 @@ The rules for changed sections and changelog names were removed on 2026-12-24. O
 
 - A task has the claims that cite a changed source, and the claims about the same package (`--subject`). So a new changelog entry is compared with claims that cite only the documentation.
 - `propose` stores all answers or none. Each claim of the task must have an answer. An `affected` answer needs a quote that the program finds in a changed section, old or new.
+- A section that is in both versions has only its changed lines and three lines around them (2026-12-26). `cut` is then true, and a line says how many equal lines are missing. For Pydantic, this made the task 40% shorter, from 843,000 to 510,000 characters. New and removed sections are complete.
 - If the claims or sources changed after the task was made, the answers are refused.
 - `to_compare` is the number of claims that nobody compared with the newest sources yet. A claim that is not in the list is safe only as far as the comparison is right.
 - **The list is sorted** (2026-12-26). `read` is `later` if only the words of a quote are gone, and a model that read each of these changes says `unaffected`. All other claims are `first`, also one that no model has read. Nothing is hidden, and the verdict works in the same way.

@@ -1,0 +1,572 @@
+{
+ "contract": "ComparisonResult/1",
+ "task": "698f3f912463c50a",
+ "verdicts": [
+  {
+   "claim_id": "clm-2gxz7cgg",
+   "verdict": "affected",
+   "reason": "The error code for a bare decorator is now `decorator-missing-arguments`, not `validator-no-fields`.",
+   "rev": "res_4b6927d5fee4.r2",
+   "quote": "except PydanticUserError as exc_info: assert exc_info.code == 'decorator-missing-arguments'"
+  },
+  {
+   "claim_id": "clm-2nkjntay",
+   "verdict": "unaffected",
+   "reason": "The sorting behaviour did not change; only the example code did."
+  },
+  {
+   "claim_id": "clm-2sa4bu2c",
+   "verdict": "unaffected",
+   "reason": "Instance access is still deprecated since 2.11, with removal in v3."
+  },
+  {
+   "claim_id": "clm-2wsc2kif",
+   "verdict": "unaffected",
+   "reason": "The return types of the two methods did not change."
+  },
+  {
+   "claim_id": "clm-2xscss6x",
+   "verdict": "unaffected",
+   "reason": "The smart mode algorithm did not change."
+  },
+  {
+   "claim_id": "clm-3ggtksos",
+   "verdict": "affected",
+   "reason": "The repr now shows the offset in seconds, `TzInfo(9000)`, instead of `TzInfo(+02:30)`.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "{'dt': datetime.datetime(2032, 4, 23, 10, 20, 30, 400000, tzinfo=TzInfo(9000))}"
+  },
+  {
+   "claim_id": "clm-3yergiig",
+   "verdict": "unaffected",
+   "reason": "Smart mode is still the default and `union_mode` is still set through `Field`."
+  },
+  {
+   "claim_id": "clm-3zjjxb4c",
+   "verdict": "affected",
+   "reason": "On Python 3.14 and later, a class defined later can be used in an annotation without quotes or the future import.",
+   "rev": "res_a5b060f2952e.r2",
+   "quote": "Since Python 3.14, Python does not *eagerly* evaluate annotations anymore"
+  },
+  {
+   "claim_id": "clm-43ctoxie",
+   "verdict": "affected",
+   "reason": "The `field_name=handler.field_name` argument was removed from the documented way; the field name is available without it.",
+   "rev": "res_c09df6567675.r2",
+   "quote": "return core_schema.with_info_after_validator_function( cls.validate, handler(int), field_name=handler.field_name"
+  },
+  {
+   "claim_id": "clm-5qg7hbwk",
+   "verdict": "unaffected",
+   "reason": "`__pydantic_config__` with `extra='forbid'` is still supported on typed dictionaries."
+  },
+  {
+   "claim_id": "clm-6chbjqvv",
+   "verdict": "affected",
+   "reason": "Only floats are converted to strings now; strings, integers and three-element tuples go to the constructor and booleans are rejected.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "* Floats are converted to strings before being passed to the [`Decimal`][decimal.Decimal] constructor."
+  },
+  {
+   "claim_id": "clm-6o53zzga",
+   "verdict": "affected",
+   "reason": "Since 2.13 the default factory of a private attribute can also take the validated model data as an argument.",
+   "rev": "res_0abd07c91344.r2",
+   "quote": "Default factories can take the validated model data as an argument."
+  },
+  {
+   "claim_id": "clm-6obdydgp",
+   "verdict": "unaffected",
+   "reason": "A usage error is still raised when the type has its own configuration."
+  },
+  {
+   "claim_id": "clm-6tfsxytj",
+   "verdict": "affected",
+   "reason": "The validation methods now have an `extra` argument, so the behaviour can also be set per validation call.",
+   "rev": "res_0abd07c91344.r2",
+   "quote": "that will override the `extra` configuration value of the model for that validation call."
+  },
+  {
+   "claim_id": "clm-7rg7rsso",
+   "verdict": "unaffected",
+   "reason": "`is_pydantic_dataclass()` still exists with the same purpose."
+  },
+  {
+   "claim_id": "clm-a3cyllzi",
+   "verdict": "unaffected",
+   "reason": "Instances are still assumed to be valid by default, and `revalidate_instances` still controls this."
+  },
+  {
+   "claim_id": "clm-ajqkvurn",
+   "verdict": "affected",
+   "reason": "Since 2.13 `polymorphic_serialization` exists and is preferred over the two serialize-as-any ways.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "Polymorphic serialization was added as a better alternative to the [serialize as any](#serializing-as-any) behavior"
+  },
+  {
+   "claim_id": "clm-aqbe5yqe",
+   "verdict": "unaffected",
+   "reason": "A datetime is still accepted only with a zero time part, and the error type did not change."
+  },
+  {
+   "claim_id": "clm-atatfnch",
+   "verdict": "affected",
+   "reason": "The method-override recipe was removed, and the `polymorphic_serialization` configuration setting is now the preferred way to get this default.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "In most cases, you will want to use the [polymorphic serialization](#polymorphic-serialization) behavior instead."
+  },
+  {
+   "claim_id": "clm-axogwczn",
+   "verdict": "unaffected",
+   "reason": "The note on `Optional[T]` still says that the field is required."
+  },
+  {
+   "claim_id": "clm-bli75aoe",
+   "verdict": "unaffected",
+   "reason": "No text changes the accepted alias types."
+  },
+  {
+   "claim_id": "clm-cbfp2zto",
+   "verdict": "unaffected",
+   "reason": "Complex values are still serialized as strings in JSON mode."
+  },
+  {
+   "claim_id": "clm-cwwd2bvn",
+   "verdict": "affected",
+   "reason": "Since 2.12 configuration options control the JSON serialization of temporal types, so a custom serializer is not the only way.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Add configuration options for validation and JSON serialization of temporal types by @ollz272"
+  },
+  {
+   "claim_id": "clm-d2uyu54l",
+   "verdict": "affected",
+   "reason": "The signature now uses the field name when `validate_by_alias` is `False`, which is an exception to the claim.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Use the field name in `__signature__` when `validate_by_alias` is`False` by @jaideeppyne"
+  },
+  {
+   "claim_id": "clm-d6ib5lxc",
+   "verdict": "affected",
+   "reason": "The runtime warning for experimental features was removed in 2.12.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Remove runtime warning for experimental features by @Viicos"
+  },
+  {
+   "claim_id": "clm-d6nfnhwa",
+   "verdict": "unaffected",
+   "reason": "Strings are still rejected for `Sequence` types."
+  },
+  {
+   "claim_id": "clm-dafdbufe",
+   "verdict": "affected",
+   "reason": "Since 2.13 pydantic-core is developed inside the main pydantic repository.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "repository was merged inside the main `pydantic` one."
+  },
+  {
+   "claim_id": "clm-di52zqzj",
+   "verdict": "unaffected",
+   "reason": "Partial validation is still experimental and uses the same flag."
+  },
+  {
+   "claim_id": "clm-ditkblae",
+   "verdict": "unaffected",
+   "reason": "The inheritance note on model validators did not change."
+  },
+  {
+   "claim_id": "clm-doe7qgq6",
+   "verdict": "unaffected",
+   "reason": "The behaviour of `from_json` and `allow_partial` did not change."
+  },
+  {
+   "claim_id": "clm-e2fe5d4i",
+   "verdict": "affected",
+   "reason": "Only integers, floats, strings and Decimals go to the constructor; Fraction instances are kept, and other types or large exponents are rejected.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "* Integers, floats, strings and [`decimal.Decimal`][] instances are validated using the"
+  },
+  {
+   "claim_id": "clm-f3twnpam",
+   "verdict": "unaffected",
+   "reason": "The section moved to the models page and still describes a ValidationError."
+  },
+  {
+   "claim_id": "clm-fcjjuqfj",
+   "verdict": "unaffected",
+   "reason": "The changelog still confirms that config and bases can be used together."
+  },
+  {
+   "claim_id": "clm-fwerrbly",
+   "verdict": "unaffected",
+   "reason": "`mode='json'` is still the way to get JSON-compatible types."
+  },
+  {
+   "claim_id": "clm-giil53d7",
+   "verdict": "affected",
+   "reason": "pydantic-core moved past the 2.33 series, to 2.40.1 in the 2.12 cycle and then into the main repository.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Bump `pydantic-core` to v2.40.1 by @Viicos"
+  },
+  {
+   "claim_id": "clm-gyrxyrbl",
+   "verdict": "affected",
+   "reason": "Since 2.14 `__namespace__` is recommended instead of `__validators__`.",
+   "rev": "res_0abd07c91344.r2",
+   "quote": "It is now recommended to use `__namespace__` instead of `__validators__`, which will be deprecated in v3."
+  },
+  {
+   "claim_id": "clm-hfvhqd3r",
+   "verdict": "affected",
+   "reason": "Support for eval_type_backport was removed in 2.14.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Remove support for `eval_type_backport()` by @Viicos"
+  },
+  {
+   "claim_id": "clm-hsv42lwz",
+   "verdict": "unaffected",
+   "reason": "No text changes how a subclass merges its configuration."
+  },
+  {
+   "claim_id": "clm-hvo7ot4t",
+   "verdict": "unaffected",
+   "reason": "`__post_init__()` is still called between before and after model validators."
+  },
+  {
+   "claim_id": "clm-i25a6pe4",
+   "verdict": "unaffected",
+   "reason": "UUID strict mode still rejects strings in Python mode and has no effect in JSON mode."
+  },
+  {
+   "claim_id": "clm-i7r5c6rl",
+   "verdict": "unaffected",
+   "reason": "No text changes the implicit `validate_by_name`."
+  },
+  {
+   "claim_id": "clm-igximqio",
+   "verdict": "affected",
+   "reason": "The unit of numeric timestamps can now be controlled with `val_temporal_unit`, so the threshold rule is not the only behaviour.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "See the [`val_temporal_unit`][pydantic.ConfigDict.val_temporal_unit] configuration value for more details."
+  },
+  {
+   "claim_id": "clm-j3c7arst",
+   "verdict": "unaffected",
+   "reason": "Missing arguments still raise a ValidationError."
+  },
+  {
+   "claim_id": "clm-j3kkh6bi",
+   "verdict": "affected",
+   "reason": "Since 2.13 a root model with a `Literal` root type is also accepted as the discriminator field type.",
+   "rev": "res_03c8a02def88.r2",
+   "quote": "with a [`Literal`][typing.Literal] root type can be used in place of [`Literal`][typing.Literal] types."
+  },
+  {
+   "claim_id": "clm-jept77ar",
+   "verdict": "affected",
+   "reason": "Since 2.12 `exclude_if` on `Field()` excludes a field depending on its value.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "At the field level, the `exclude` and `exclude_if` parameters can be used:"
+  },
+  {
+   "claim_id": "clm-jhy4ram2",
+   "verdict": "unaffected",
+   "reason": "The rule for `init_typed` and strict mode is the same."
+  },
+  {
+   "claim_id": "clm-jvwub5fy",
+   "verdict": "unaffected",
+   "reason": "No text changes `defer_build` with `@validate_call`."
+  },
+  {
+   "claim_id": "clm-lih7icof",
+   "verdict": "unaffected",
+   "reason": "`@with_config` is still used with keyword arguments in the new examples."
+  },
+  {
+   "claim_id": "clm-loxdu3tc",
+   "verdict": "affected",
+   "reason": "Validation JSON Schemas now also use field names when `validate_by_alias` is `False` in the configuration.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Use the field name in validation JSON schemas when `validate_by_alias` is `False`"
+  },
+  {
+   "claim_id": "clm-lzx4er7u",
+   "verdict": "unaffected",
+   "reason": "Field-specific metadata still cannot be used inside named aliases."
+  },
+  {
+   "claim_id": "clm-mbbe7bxi",
+   "verdict": "affected",
+   "reason": "The minimum Python version is now 3.10.",
+   "rev": "res_695bf456aef8.r2",
+   "quote": "If you've got Python 3.10+ and `pip` installed, you're good to go."
+  },
+  {
+   "claim_id": "clm-mx6snber",
+   "verdict": "unaffected",
+   "reason": "No text changes the order of validators."
+  },
+  {
+   "claim_id": "clm-myoju6eu",
+   "verdict": "unaffected",
+   "reason": "Python 3.8 is still not supported by 2.11 or later."
+  },
+  {
+   "claim_id": "clm-o4fokkbz",
+   "verdict": "unaffected",
+   "reason": "Iterables are still validated lazily."
+  },
+  {
+   "claim_id": "clm-o5fet7ur",
+   "verdict": "unaffected",
+   "reason": "This is still the default; including subclass fields needs an opt-in setting."
+  },
+  {
+   "claim_id": "clm-ogfvggy5",
+   "verdict": "unaffected",
+   "reason": "No text changes the criteria to drop a Python version."
+  },
+  {
+   "claim_id": "clm-ootwekaw",
+   "verdict": "unaffected",
+   "reason": "The new text confirms that configuration does not follow the MRO in V2."
+  },
+  {
+   "claim_id": "clm-otxguznk",
+   "verdict": "unaffected",
+   "reason": "`WithJsonSchema` still overrides the whole schema and needs `type`."
+  },
+  {
+   "claim_id": "clm-owvvexb2",
+   "verdict": "unaffected",
+   "reason": "Field-level exclusion still takes priority over `include`."
+  },
+  {
+   "claim_id": "clm-pxecjuna",
+   "verdict": "unaffected",
+   "reason": "No text changes this deprecation warning."
+  },
+  {
+   "claim_id": "clm-pzfa5vws",
+   "verdict": "unaffected",
+   "reason": "No text changes the base64 padding rule."
+  },
+  {
+   "claim_id": "clm-q46gr45p",
+   "verdict": "affected",
+   "reason": "An invalid input for a NamedTuple now gives the error type `named_tuple_type`.",
+   "rev": "res_d7835e87129e.r2",
+   "quote": "This error is raised when the input value is not valid for a named tuple field:"
+  },
+  {
+   "claim_id": "clm-qbmrpz2i",
+   "verdict": "unaffected",
+   "reason": "No text changes the default JSON Schema mode."
+  },
+  {
+   "claim_id": "clm-qduq2cuj",
+   "verdict": "affected",
+   "reason": "Constraints on a field such as `int | None` are now applied automatically to the non-None member, and the old warning was removed.",
+   "rev": "res_06412b070342.r2",
+   "quote": "the constraints will be automatically applied to the remaining type(s) of the union:"
+  },
+  {
+   "claim_id": "clm-qfz3z45y",
+   "verdict": "unaffected",
+   "reason": "No text changes the default of `validate_return`."
+  },
+  {
+   "claim_id": "clm-qtlq45zq",
+   "verdict": "unaffected",
+   "reason": "The advice to handle dicts and model instances did not change."
+  },
+  {
+   "claim_id": "clm-qtxvarl3",
+   "verdict": "affected",
+   "reason": "The plugin no longer uses explicit `Any` since 2.14, and the compatibility note was removed.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Avoid using explicit `Any` in the Mypy plugin by @Viicos"
+  },
+  {
+   "claim_id": "clm-qx4gsccp",
+   "verdict": "unaffected",
+   "reason": "Iteration and `dict(model)` still leave sub-models as they are."
+  },
+  {
+   "claim_id": "clm-rc5sb62o",
+   "verdict": "unaffected",
+   "reason": "The version policy still says to use `type` because the other fields may change."
+  },
+  {
+   "claim_id": "clm-rck75z2m",
+   "verdict": "unaffected",
+   "reason": "Strict mode still accepts only integer values; no text reports a behaviour change."
+  },
+  {
+   "claim_id": "clm-rgarqbqf",
+   "verdict": "unaffected",
+   "reason": "UUID versions 6, 7 and 8 are still supported."
+  },
+  {
+   "claim_id": "clm-rkmsaf2a",
+   "verdict": "uncertain",
+   "reason": "The changelog fixes a dict that was dropped when a callable follows it in `Annotated`, but no text says that the combination is now supported.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Fix `json_schema_extra` dict being dropped when a callable follows it in `Annotated`"
+  },
+  {
+   "claim_id": "clm-rsxhmpnx",
+   "verdict": "unaffected",
+   "reason": "Serialization by alias is still not the default."
+  },
+  {
+   "claim_id": "clm-slyfl3ch",
+   "verdict": "unaffected",
+   "reason": "`FailFast` still stops at the first invalid item."
+  },
+  {
+   "claim_id": "clm-soxrohrs",
+   "verdict": "unaffected",
+   "reason": "`extra='allow'` and `__pydantic_extra__` work as before."
+  },
+  {
+   "claim_id": "clm-t5byxphw",
+   "verdict": "affected",
+   "reason": "The error code for non-string field names is now `decorator-invalid-fields`.",
+   "rev": "res_4b6927d5fee4.r2",
+   "quote": "except PydanticUserError as exc_info: assert exc_info.code == 'decorator-invalid-fields'"
+  },
+  {
+   "claim_id": "clm-trupxwam",
+   "verdict": "affected",
+   "reason": "Only the latest mypy version is supported and tested now, not all versions of the last six months.",
+   "rev": "res_c3592e234093.r2",
+   "quote": "The Pydantic mypy plugin is tested against the latest mypy version."
+  },
+  {
+   "claim_id": "clm-tw6lq43z",
+   "verdict": "unaffected",
+   "reason": "The new text confirms that the context is available only with the validation methods."
+  },
+  {
+   "claim_id": "clm-un4r3pai",
+   "verdict": "unaffected",
+   "reason": "The note on `assert` and `-O` did not change."
+  },
+  {
+   "claim_id": "clm-v45hsw5f",
+   "verdict": "unaffected",
+   "reason": "Pydantic still performs no additional logic on the wrapped property."
+  },
+  {
+   "claim_id": "clm-vcmjzo36",
+   "verdict": "unaffected",
+   "reason": "The `'__all__'` key still works in the same way."
+  },
+  {
+   "claim_id": "clm-vdgveqqn",
+   "verdict": "unaffected",
+   "reason": "The section moved, and no text reports a change of the serialization error."
+  },
+  {
+   "claim_id": "clm-vwf4emca",
+   "verdict": "unaffected",
+   "reason": "No text changes the rule on removal in V3."
+  },
+  {
+   "claim_id": "clm-vzzkgeva",
+   "verdict": "unaffected",
+   "reason": "`'*'` still applies the validator to all fields."
+  },
+  {
+   "claim_id": "clm-wa7cz244",
+   "verdict": "affected",
+   "reason": "Since 2.12 more general options (`ser_json_temporal`) for the JSON format of temporal types exist beside `ser_json_timedelta`.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Add configuration options for validation and JSON serialization of temporal types by @ollz272"
+  },
+  {
+   "claim_id": "clm-waj3m4xy",
+   "verdict": "affected",
+   "reason": "Support for Python 3.14 and 3.15 was added, so 3.13 is not the newest supported version.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "This release drops support for Python 3.9 and adds support for Python 3.15."
+  },
+  {
+   "claim_id": "clm-wd2pyyiy",
+   "verdict": "unaffected",
+   "reason": "Configuration is still not propagated to nested models; only stdlib types get it."
+  },
+  {
+   "claim_id": "clm-wfm3vcon",
+   "verdict": "affected",
+   "reason": "The statement about a new major release about once a year was removed from the version policy and replaced by text on V3 only.",
+   "rev": "res_28702691340e.r2",
+   "quote": "We expect to make new major releases roughly once a year going forward"
+  },
+  {
+   "claim_id": "clm-wggmxonk",
+   "verdict": "affected",
+   "reason": "Since 2.12 an option preserves empty URL paths, so the trailing slash can be avoided.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "* Add option to preserve empty URL paths by @davidhewitt"
+  },
+  {
+   "claim_id": "clm-wii2q6mr",
+   "verdict": "unaffected",
+   "reason": "Configuration is still not propagated to nested models."
+  },
+  {
+   "claim_id": "clm-wlcvfjtt",
+   "verdict": "unaffected",
+   "reason": "Deferred schema building works as before; only a version note was added."
+  },
+  {
+   "claim_id": "clm-wuuhoqrz",
+   "verdict": "unaffected",
+   "reason": "No text changes the cached string length."
+  },
+  {
+   "claim_id": "clm-wwwczihx",
+   "verdict": "affected",
+   "reason": "The bundled V1 code now corresponds to 1.10.26.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "This release contains the updated `pydantic.v1` namespace, matching version 1.10.26"
+  },
+  {
+   "claim_id": "clm-wxmdj3cw",
+   "verdict": "unaffected",
+   "reason": "`model_construct()` still does not call `__init__`."
+  },
+  {
+   "claim_id": "clm-xqrcrgih",
+   "verdict": "unaffected",
+   "reason": "No text changes the `email` extra."
+  },
+  {
+   "claim_id": "clm-yaatmrkn",
+   "verdict": "unaffected",
+   "reason": "No text changes `alias_priority`."
+  },
+  {
+   "claim_id": "clm-ypokguhd",
+   "verdict": "unaffected",
+   "reason": "The default factory still can take the validated data as one argument."
+  },
+  {
+   "claim_id": "clm-ypwfqunp",
+   "verdict": "unaffected",
+   "reason": "No text adds partial validation to `BaseModel`."
+  },
+  {
+   "claim_id": "clm-ytpuicvh",
+   "verdict": "unaffected",
+   "reason": "The two pickling requirements did not change."
+  },
+  {
+   "claim_id": "clm-zcmgt4nr",
+   "verdict": "unaffected",
+   "reason": "No text changes the copy of unhashable defaults."
+  }
+ ]
+}

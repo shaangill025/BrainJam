@@ -2,6 +2,7 @@
 affect, and it checks and stores the answers as proposals. The user decides.
 
 A test on real releases chose this method: see experiments/claim-rules/MODEL.md."""
+import difflib
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +17,7 @@ from .compare import compare
 
 CHANGED = ("prose", "signal", "added", "removed")
 VERDICTS = ("affected", "unaffected", "uncertain")
+AROUND = 3  # lines without a change that stay before and after each changed line
 
 
 def pending(cfg: Config, c) -> dict[str, dict]:
@@ -59,6 +61,26 @@ def task(cfg: Config, name: str | None = None, private: bool = False) -> dict:
         c.close()
 
 
+def shorten(old: str, new: str) -> tuple[str, str, bool]:
+    """Both texts without the long parts that are equal in them. A line shows how many were left out, so nobody takes the rest for the complete section."""
+    if not old or not new:
+        return old, new, False
+    a, b = old.split("\n"), new.split("\n")
+    blocks = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    left, right, cut = [], [], False
+    for n, (kind, i, j, k, m) in enumerate(blocks):
+        first, last = 0 if n == 0 else AROUND, 0 if n == len(blocks) - 1 else AROUND
+        if kind == "equal" and (gone := j - i - first - last) > 1:
+            part = [*a[i:i + first], f"[{gone} lines without a change are not shown]", *a[j - last:j]]
+            left += part
+            right += part
+            cut = True
+        else:
+            left += a[i:j]
+            right += b[k:m]
+    return "\n".join(left), "\n".join(right), cut
+
+
 def _task(cfg: Config, about: str, group: dict, private: bool) -> dict:
     changes, hidden, pairs = [], [], []
     for r, ids in group["revisions"]:
@@ -73,7 +95,7 @@ def _task(cfg: Config, about: str, group: dict, private: bool) -> dict:
             continue
         pairs += [(r["rev_id"], i) for i in ids]
         changes.append({"to_rev": r["rev_id"], "from_rev": r["old"], "title": r["title"], "url": r["canonical_url"],
-                        "sections": [{"section": x.section, "tier": x.tier, "untrusted_old": x.old, "untrusted_new": x.new} for x in found if x.section and x.tier in CHANGED]})
+                        "sections": [{"section": x.section, "tier": x.tier, **dict(zip(("untrusted_old", "untrusted_new", "cut"), shorten(x.old, x.new)))} for x in found if x.section and x.tier in CHANGED]})
     used = {i for _, i in pairs}
     claims = [{"claim_id": i, "text": k["text"], "applies": k["applies"], "quotes": [{"rev_id": e["rev_id"], "quote": e["quote"]} for e in k["evidence"]]} for i, k in sorted(group["claims"].items()) if i in used]
     mark = hashlib.sha256(json.dumps([about, sorted(pairs), [(x["claim_id"], x["text"]) for x in claims]]).encode()).hexdigest()[:16]
