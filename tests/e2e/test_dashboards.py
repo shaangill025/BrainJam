@@ -281,14 +281,14 @@ def test_private_sources_stay_hidden(web, site):
     web("schedule", "set", "weekly", doc)
     set_(web, "UPDATE document SET last_checked_at=? WHERE doc_id=?", ago(20), doc)
     lost = site.add("/hidden-lost", "x", status=404)
-    web("import", web.file("p.jsonl", json.dumps(item(url=lost)) + "\n" + json.dumps(item(origin="x", platform_id="777", text="Secret post", url="https://x.com/a/status/777"))), "--sensitivity", "private")
+    web("import", web.file("p.jsonl", json.dumps(item(url=lost)) + "\n" + json.dumps(item(origin="x", platform_id="7770001112223", text="Secret post", url="https://x.com/a/status/7770001112223"))), "--sensitivity", "private")  # longer than the random part of an ID, which can have 777 by chance
     web("work")
     web("ingest", site.add("/hidden-refused", "x", status=404), "--sensitivity", "private", code=3)
-    set_(web, "UPDATE document SET triage='queued' WHERE doc_id='x_777'")
+    set_(web, "UPDATE document SET triage='queued' WHERE doc_id='x_7770001112223'")
     dash()
     text = subprocess.run([Path(sys.executable).parent / "brain", "dashboards"], capture_output=True, text=True, env=web.env).stdout
     everything = dash.text + json.dumps(dash.result) + text
-    assert not re.search(r"(?i)secret|hidden-|777", everything) and "Open title" in dash.text and doc not in dash.text
+    assert not re.search(r"(?i)secret|hidden-|7770001112223", everything) and "Open title" in dash.text and doc not in dash.text
     assert dash.text.count("(private source)") == 4 and "at least one of them private" in dash.text and "(address not shown" in dash.text
     assert dash.numbers("Sources by state") == {"captured": 0, "failed": 1, "indexed only": 0, "queued": 3, "synthesized": 0, "set aside": 0} and "3 of them are private" in dash.text
 

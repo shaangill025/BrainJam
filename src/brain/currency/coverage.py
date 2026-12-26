@@ -2,7 +2,8 @@
 from ..acquire import schedule
 from ..core import db, forgotten
 from ..core.config import Config
-from . import changes
+from ..project import registry
+from . import applicability, changes
 
 
 def set_policy(cfg: Config, policy: str, sources: list[str]) -> dict:
@@ -22,7 +23,7 @@ def report(cfg: Config, sources: list[str] = (), *, due: bool = False, private: 
     c = db.open_state(cfg.state)
     try:
         named = {changes.find(c, s) for s in sources}
-        docs = {d["doc_id"]: d for d in c.execute(f"SELECT * FROM document d WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id AND NOT {forgotten.gone('r')})")}
+        docs = _stored(c)
         rests = tracked(c)
         rows, next_due = [], []
         for d in docs.values():
@@ -38,6 +39,48 @@ def report(cfg: Config, sources: list[str] = (), *, due: bool = False, private: 
         return {"contract": "ScheduleList/1", "ok": True, "sources": rows, "next_due_at": min(next_due, default=None), "claims": monitoring(c, docs, rests)}
     finally:
         c.close()
+
+
+def gaps(cfg: Config, private: bool = False) -> dict:
+    """What nobody watches: packages that the projects name themselves, skills, and claims. `suggest` has stored sources that would close a gap."""
+    from ..wiki import claims
+    claims.ensure(cfg)
+    c = db.open_state(cfg.state)
+    try:
+        docs = _stored(c)
+        about = {}
+        for d in docs.values():
+            if d["subject"] or d["doc_id"] in registry.mappings(c):
+                about.setdefault(applicability.package_of(c, d), []).append(d)
+        named, others, old, unclear = registry.in_use(c)
+        packages, suggest = [], {}
+        for name, projects in named.items():
+            mine = about.get(name, [])
+            on = [d for d in mine if schedule.standing(d)[0] in ("waiting", "due")]
+            why = None if on else "no_source" if not mine else "overdue" if any(schedule.standing(d)[0] == "overdue" for d in mine) else "no_schedule" if any(map(schedule.fetchable, mine)) else "no_web_source"
+            packages.append({"package": name, "projects": projects, "watched": bool(on), "why": why, "changelog": any(applicability.is_log(d) for d in on),
+                             "last_checked_at": max((d["last_checked_at"] for d in on or mine if d["last_checked_at"]), default=None), "sources": [d["doc_id"] for d in mine]})
+            for d in mine if why == "no_schedule" else ():
+                if schedule.fetchable(d):
+                    suggest.setdefault(d["doc_id"], {"claims": [], "packages": []})["packages"].append(name)
+        state = monitoring(c, docs, tracked(c))
+        for x in state["not_monitored"]:
+            for doc in x["sources"] if x["why"] == "no_schedule" else ():
+                suggest.setdefault(doc, {"claims": [], "packages": []})["claims"].append(x["claim_id"])
+        late, skills = {x["claim_id"] for x in state["not_monitored"]}, []
+        for r in c.execute("SELECT competency_id, statement FROM competency WHERE active=1 ORDER BY statement COLLATE NOCASE").fetchall():
+            needs = [x[0] for x in c.execute("SELECT claim_id FROM competency_claim WHERE competency_id=? AND role='required' ORDER BY claim_id", (r["competency_id"],))]
+            open_ = [x for x in needs if x in late]
+            skills.append({**dict(r), "watched": bool(needs) and not open_, "why": "no_claims" if not needs else "claims_not_monitored" if open_ else None, "claims": open_})
+        hidden = lambda d: d["sensitivity"] == "private" and not private
+        return {"contract": "CoverageReport/1", "ok": True, "packages": packages, "other_packages": others, "scan_again": old, "not_clear": unclear, "skills": skills, "claims": state,
+                "suggest": [{"doc_id": k, "title": None if hidden(docs[k]) else docs[k]["title"], "url": None if hidden(docs[k]) else docs[k]["canonical_url"], "private": hidden(docs[k]), **v} for k, v in sorted(suggest.items())]}
+    finally:
+        c.close()
+
+
+def _stored(c) -> dict:
+    return {d["doc_id"]: d for d in c.execute(f"SELECT * FROM document d WHERE merged_into IS NULL AND EXISTS (SELECT 1 FROM revision r WHERE r.doc_id=d.doc_id AND NOT {forgotten.gone('r')})")}
 
 
 def tracked(c) -> dict[str, dict]:

@@ -67,28 +67,47 @@ def _npm(data: bytes) -> list[tuple]:
     return out
 
 
+def _uv_direct(data: bytes) -> tuple[set[str], set[str]] | None:
+    """(the packages that the project names itself, the project itself). The others are there because one of these needs them. None: the file does not say it."""
+    own = [p for p in tomllib.loads(data.decode())["package"] if {"editable", "virtual"} & set(p["source"])]
+    parts = [d for p in own for d in [p.get("dependencies", []), *p.get("optional-dependencies", {}).values(), *p.get("dev-dependencies", {}).values()]]
+    me = {package("pypi", p["name"]) for p in own}
+    return ({package("pypi", d["name"]) for part in parts for d in part} - me, me) if own else None
+
+
+def _npm_direct(data: bytes) -> tuple[set[str], set[str]] | None:
+    x = json.loads(data).get("packages", {})
+    if "" not in x:
+        return None
+    names = {n for part in ("dependencies", "devDependencies", "optionalDependencies") for n in x[""].get(part, {})}
+    return {package("npm", x.get(f"node_modules/{n}", {}).get("name") or n) for n in names}, set()  # `name` is there if the project uses another name for it
+
+
+DIRECT = {"uv.lock": _uv_direct, "package-lock.json": _npm_direct}
 LOCKS = {"uv.lock": ("pypi", _uv), "package-lock.json": ("npm", _npm)}
 
 
-def scan(root: str) -> tuple[str, dict[str, str], list[tuple[str, str, str]]]:
-    """(status of the folder, status of each lock file, rows of package, versions and file)"""
+def scan(root: str) -> tuple[str, dict[str, str], list[tuple[str, str, str]], dict[str, dict | None]]:
+    """(status of the folder, status of each lock file, rows of package, versions and file, the packages that the project names itself in each file)"""
     absent = dict.fromkeys(LOCKS, "missing")
     if os.path.realpath(root) != root:
-        return "link", absent, []
+        return "link", absent, [], {}
     try:
         folder = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except FileNotFoundError:
-        return "missing", absent, []
+        return "missing", absent, [], {}
     except OSError:
-        return "unreadable", absent, []
-    files, rows = {}, []
+        return "unreadable", absent, [], {}
+    files, rows, direct = {}, [], {}
     try:
         for name, (ecosystem, parse) in LOCKS.items():
             try:
                 found = {}
-                for package_name, version in parse(_read(folder, name)):
+                for package_name, version in parse(data := _read(folder, name)):
                     clear = isinstance(version, str) and key(ecosystem, version)
                     found.setdefault(package(ecosystem, package_name), set()).add(version if clear else UNCLEAR)
+                named = DIRECT[name](data)
+                direct[name] = named and {"named": sorted(named[0]), "own": sorted(named[1])}
                 rows += [(subject, " ".join(sorted(versions)), name) for subject, versions in found.items()]
                 files[name] = "read"
             except Refused as e:
@@ -99,7 +118,7 @@ def scan(root: str) -> tuple[str, dict[str, str], list[tuple[str, str, str]]]:
                 files[name] = "unknown_format"
     finally:
         os.close(folder)
-    return "found", files, rows
+    return "found", files, rows, direct
 
 
 def _read(folder: int, name: str) -> bytes:

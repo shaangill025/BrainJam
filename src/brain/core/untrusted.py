@@ -11,6 +11,7 @@ FIELDS = {
     "IngestResult/1": ["title", "outline", "url"],
     "RefreshResult/1": ["title", "section", "url"],
     "ScheduleList/1": ["title", "url"],
+    "CoverageReport/1": ["title", "url"],
     "DashboardResult/1": ["title"],
     "RecheckResult/1": ["url"],
     "ForgetResult/1": ["title", "url", "quote", "quotes"],
