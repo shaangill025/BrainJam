@@ -24,6 +24,8 @@ The holdout has at least 30 affected and 30 unaffected claims. With 30, one miss
 
 **Result of B-LLM, 2026-12-24.** A model that read the same documents and claims found 17 (small model) and 20 (large model) of the 24, with 2 and 3 false alarms ([result](../experiments/claim-rules/MODEL.md)). The stop rule applies to the candidate rules: a model comparison replaces them. The models got the tracked claims as input, so this test does not show that the claims themselves have no value. A comparison without a claim list is not made. **Decision of the user, 2026-12-24:** the claims stay as the input and the place for verdicts. A comparison by an agent replaces the rules for changed sections and changelog names. The rule for lost quotes stays.
 
+**Decision of the user, 2026-12-26: full go** ([ADR-0023](adr/0023-full-go-for-currency-in-daily-use.md)), although E1 did not pass and E5 is not tested. A new test on another library is a checkpoint: below 75% found, the work stops until the user decides again.
+
 If E1 fails, keep the wiki, the learner store and revisions. Drop tracked claims and use section-level "source changed" notes.
 
 ## 3. Fixtures

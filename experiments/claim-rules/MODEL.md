@@ -66,3 +66,16 @@ The limits come from 20 §2. The Uvicorn set decides. The httpx set is informati
 - There was one run for each model. The small model is exactly at the limit for found claims, so another run can be below it. Its precision is far above the limit.
 - The labels come from Claude models, one of them of the same kind as the large model here. They can share errors, which makes the models look better than they are. The labellers had the source code; these runs did not. No person has checked the labels.
 - The changelog file of Uvicorn 0.58.0 ends at 0.54.0. Later changes are only on GitHub. The rules and the models had the same gap.
+
+## Two groups of alarms, 2026-12-26
+
+The stored answers were scored again, without a new run. The program now shows an alarm later if only the rule for lost quotes gave it and the model says `unaffected`. `python experiments/claim-rules/score_groups.py` gives this table.
+
+| Uvicorn | Alarms | Affected | Blind claims only (40): alarms | Affected |
+|---|---|---|---|---|
+| Read first: the model says `affected` or `uncertain` | 22 | 18 | 4 | 3 |
+| Read later: only the words are gone | 9 | 2 | 6 | 0 |
+| No alarm | 41 | 4 | 30 | 1 |
+
+- The blind claims were written without knowledge of the new release, so they are the most like real notes. Four of the 40 are affected.
+- The groups were chosen after a look at these answers. This is an idea with a good reason, not a tested result. The next library must test it.

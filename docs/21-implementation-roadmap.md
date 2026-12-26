@@ -40,6 +40,8 @@ flowchart LR
   P4 --> P7
 ```
 
+**The user decided full go on 2026-12-26** ([ADR-0023](adr/0023-full-go-for-currency-in-daily-use.md)). It sets the order inside Phase 7, and a checkpoint after the second test.
+
 If Phase 2 says no-go, Phases 3 to 6 are still valuable, and Phase 7 becomes a small "source changed" notice.
 
 ## 2. Phases
