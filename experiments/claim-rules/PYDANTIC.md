@@ -45,6 +45,10 @@ These numbers are given too, but they do not decide:
 - The same for the blind claims only, because they are the most like real notes.
 - The result without the rule for lost quotes. If "read later" has no affected claim here too, the rule only makes work, and the user gets this as a question.
 
+## Changes before the labels existed
+
+- 14 chosen claims were corrected by their writer: 6 repeated a fact of a blind claim, 5 had a quote shorter than `brain` accepts, and 3 were about the website and download numbers.
+
 ## Limits that are known before the run
 
 - All agents are models of one company. They can share errors.

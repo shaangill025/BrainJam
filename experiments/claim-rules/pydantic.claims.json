@@ -1,0 +1,602 @@
+[
+ {
+  "id": "V01",
+  "file": "docs/concepts/fields.md",
+  "text": "A `default_factory` callable may take one required argument; Pydantic then passes it a dict of the data validated so far, so only fields defined earlier are available.",
+  "quote": "The default factory can also take a single required argument, in which case the already validated data will be passed as a dictionary."
+ },
+ {
+  "id": "V02",
+  "file": "docs/concepts/fields.md",
+  "text": "An unhashable default such as a list or dict is safe on a model field: Pydantic deep-copies it for every new instance.",
+  "quote": "Pydantic will create a deep copy of the default value when creating each instance of the model:"
+ },
+ {
+  "id": "V03",
+  "file": "docs/concepts/fields.md",
+  "text": "`computed_field` only adds a property to the serialized output and serialization schema; Pydantic neither validates the returned value nor invalidates a `cached_property`.",
+  "quote": "However, note that Pydantic will *not* perform any additional logic on the wrapped property\n    (validation, cache invalidation, etc.)."
+ },
+ {
+  "id": "V04",
+  "file": "docs/concepts/models.md",
+  "text": "Setting `extra='allow'` keeps unknown input keys in the instance's `__pydantic_extra__` dict, and annotating that attribute lets you validate their values.",
+  "quote": "- `'allow'`: Providing extra data is allowed and stored in the `__pydantic_extra__` dictionary attribute."
+ },
+ {
+  "id": "V05",
+  "file": "docs/concepts/models.md",
+  "text": "Passing an existing model instance to `model_validate` skips validation by default; set `revalidate_instances='always'` in the config to have it checked again.",
+  "quote": "If you don't set this value, then validation will be skipped on model instances."
+ },
+ {
+  "id": "V06",
+  "file": "docs/concepts/models.md",
+  "text": "`model_construct()` never calls `__init__`, not even a custom one defined on the model or inherited from a parent class.",
+  "quote": "No `__init__` method from the model or any of its parent classes will be called, even when a custom `__init__` method is defined."
+ },
+ {
+  "id": "V07",
+  "file": "docs/concepts/models.md",
+  "text": "To make a model built with `create_model()` picklable, define it globally and pass the `__module__` argument.",
+  "quote": "- the model must be defined globally\n    - the `__module__` argument must be provided"
+ },
+ {
+  "id": "V08",
+  "file": "docs/concepts/alias.md",
+  "text": "With an alias generator configured, a field's explicit alias still wins unless you set `alias_priority=1`, which lets the generator override it.",
+  "quote": "* `alias_priority=1` the alias *will* be overridden by the alias generator."
+ },
+ {
+  "id": "V09",
+  "file": "docs/concepts/alias.md",
+  "text": "Only `validation_alias` accepts `AliasPath` or `AliasChoices` objects as well as strings; `alias` and `serialization_alias` must be plain strings.",
+  "quote": "* can be an instance of `str`, [`AliasPath`][pydantic.aliases.AliasPath], or [`AliasChoices`][pydantic.aliases.AliasChoices]"
+ },
+ {
+  "id": "V10",
+  "file": "docs/concepts/config.md",
+  "text": "A model's config is not passed down to other models used as its field types; each nested model follows its own configuration.",
+  "quote": "configuration will *not* be propagated. In the following example, each model has its own\n\"configuration boundary\":"
+ },
+ {
+  "id": "V11",
+  "file": "docs/concepts/config.md",
+  "text": "A subclass that sets its own `model_config` does not discard the parent's settings: the two configurations are merged.",
+  "quote": "If you provide configuration to the subclasses, it will be _merged_ with the parent configuration:"
+ },
+ {
+  "id": "V12",
+  "file": "docs/concepts/validators.md",
+  "text": "Use `'*'` as the field name in `@field_validator` to run the validator on every field, including fields that subclasses add.",
+  "quote": "If you want the validator to apply to all fields (including the ones defined in subclasses), you can pass\n  `'*'` as the field name argument."
+ },
+ {
+  "id": "V13",
+  "file": "docs/concepts/validators.md",
+  "text": "With validators in `Annotated` metadata, before and wrap validators run from right to left, and after validators then run from left to right.",
+  "quote": "are run from right to left, and [*after*](#field-after-validator) validators are then run from left to right:"
+ },
+ {
+  "id": "V14",
+  "file": "docs/concepts/validators.md",
+  "text": "Validation context can be passed to methods like `model_validate`, but not when you instantiate a model directly with `Model(...)`.",
+  "quote": "It is currently not possible to provide a context when directly instantiating a model"
+ },
+ {
+  "id": "V15",
+  "file": "docs/concepts/validators.md",
+  "text": "Checks written with `assert` inside validators disappear when Python runs with the `-O` flag, so raise `ValueError` for checks that must always run.",
+  "quote": "using the [assert][] statement also works, but be aware that these statements\n  are skipped when Python is run with the [-O][] optimization flag."
+ },
+ {
+  "id": "V16",
+  "file": "docs/concepts/serialization.md",
+  "text": "`model_dump()` can return objects that JSON cannot represent; pass `mode='json'` to get only JSON-serializable types in the dictionary.",
+  "quote": "The `mode` argument can be specified as `'json'` to ensure that the output only contains JSON serializable types."
+ },
+ {
+  "id": "V17",
+  "file": "docs/concepts/serialization.md",
+  "text": "To drop a field from every item of a list or tuple when dumping, use the key `'__all__'` in the nested `exclude` dictionary.",
+  "quote": "To exclude a field from **every** member of a list or tuple, the dictionary key `'__all__'` can be used, as shown here:"
+ },
+ {
+  "id": "V18",
+  "file": "docs/concepts/serialization.md",
+  "text": "`dict(model)` is shallow: it returns raw field values, so nested models stay model instances instead of becoming dictionaries as with `model_dump()`.",
+  "quote": "With this approach the raw field values are returned, so\nsub-models will not be converted to dictionaries."
+ },
+ {
+  "id": "V19",
+  "file": "docs/concepts/unions.md",
+  "text": "The callable given to `Discriminator` should handle both dicts and model instances, because Pydantic also calls it during serialization.",
+  "quote": "Pydantic uses callable discriminators for serialization as well, at which point the input to your callable is\n    very likely to be a model instance."
+ },
+ {
+  "id": "V20",
+  "file": "docs/concepts/unions.md",
+  "text": "Unions are validated in smart mode by default; for strict definition order, set `union_mode='left_to_right'` through `Field` on the union field.",
+  "quote": "`union_mode='left_to_right'` must be set as a [`Field`](../concepts/fields.md) parameter on union fields where you want to use it."
+ },
+ {
+  "id": "V21",
+  "file": "docs/concepts/json.md",
+  "text": "`pydantic_core.from_json` can parse truncated JSON with `allow_partial=True`; the default is `False`, which raises a parsing error.",
+  "quote": "When `allow_partial` is set to `False` (the default), a parsing error occurs."
+ },
+ {
+  "id": "V22",
+  "file": "docs/concepts/json.md",
+  "text": "JSON string caching, controlled by `cache_strings`, only covers strings shorter than 64 characters.",
+  "quote": "Only strings where `len(string) < 64` are cached."
+ },
+ {
+  "id": "V23",
+  "file": "docs/concepts/type_adapter.md",
+  "text": "`TypeAdapter.dump_json()` returns `bytes`, whereas `BaseModel.model_dump_json()` returns a `str`.",
+  "quote": "`TypeAdapter`'s `dump_json` methods returns a `bytes` object, unlike the corresponding method for `BaseModel`, `model_dump_json`, which returns a `str`."
+ },
+ {
+  "id": "V24",
+  "file": "docs/concepts/type_adapter.md",
+  "text": "With `defer_build=True` in its config, a `TypeAdapter` builds its core schema only on first validation or serialization, or when you call `rebuild()`.",
+  "quote": "Pydantic will defer building the core schema until the first time it is needed (for validation or serialization)."
+ },
+ {
+  "id": "V25",
+  "file": "docs/concepts/dataclasses.md",
+  "text": "In a Pydantic dataclass, `__post_init__()` runs after the before model validators and ahead of the after model validators.",
+  "quote": "be called between the calls to *before* and *after* model validators."
+ },
+ {
+  "id": "V26",
+  "file": "docs/concepts/dataclasses.md",
+  "text": "`dataclasses.is_dataclass` is also true for Pydantic dataclasses; use `is_pydantic_dataclass` from `pydantic.dataclasses` to recognise the Pydantic kind specifically.",
+  "quote": "if a type is specifically a pydantic dataclass you can use the [`is_pydantic_dataclass`][pydantic.dataclasses.is_pydantic_dataclass]\nfunction."
+ },
+ {
+  "id": "V27",
+  "file": "docs/concepts/strict_mode.md",
+  "text": "`strict=True` in a model's config does not reach the fields of nested models; enable it on each model, for instance through a shared base class.",
+  "quote": "Note that strict mode is not recursively applied to nested model fields:"
+ },
+ {
+  "id": "V28",
+  "file": "docs/concepts/strict_mode.md",
+  "text": "In strict mode, a `UUID` field still accepts a string when validating JSON, but rejects a string when validating Python data.",
+  "quote": "instances of `str` will be accepted when validating from JSON, but not from python:"
+ },
+ {
+  "id": "V29",
+  "file": "docs/concepts/validation_decorator.md",
+  "text": "`@validate_call` checks only the arguments by default; pass `validate_return=True` to validate the return value too.",
+  "quote": "By default, the return value of the function is **not** validated."
+ },
+ {
+  "id": "V30",
+  "file": "docs/concepts/validation_decorator.md",
+  "text": "Omitting a required argument of a `@validate_call` function raises Pydantic's `ValidationError`, not Python's usual `TypeError`.",
+  "quote": "This is also true for missing required arguments,\nwhere Python normally raises a [`TypeError`][]."
+ },
+ {
+  "id": "V31",
+  "file": "docs/concepts/performance.md",
+  "text": "Annotating a sequence type with `FailFast` stops validation at the first invalid item, so errors for the remaining items are not reported.",
+  "quote": "you won't get validation errors for the rest of the items in the sequence if one fails"
+ },
+ {
+  "id": "V32",
+  "file": "docs/concepts/forward_annotations.md",
+  "text": "Serializing an object that contains a cyclic reference raises a `ValueError` immediately instead of running into Python's recursion limit.",
+  "quote": "for the maximum recursion depth to be exceeded, a [`ValueError`][] is raised immediately:"
+ },
+ {
+  "id": "V33",
+  "file": "docs/concepts/json_schema.md",
+  "text": "JSON schema generation defaults to `mode='validation'`; pass `mode='serialization'` to `model_json_schema` to describe the dumped output instead.",
+  "quote": "By default, the mode is set to\n`'validation'`, which produces a JSON schema corresponding to the model's validation schema."
+ },
+ {
+  "id": "V34",
+  "file": "docs/concepts/json_schema.md",
+  "text": "`WithJsonSchema` replaces the complete generated schema of a field, so the dictionary you give it must include keys such as `type` itself.",
+  "quote": "Note that this overrides the whole JSON Schema generation process\nfor the field (in the following example, the `'type'` also needs to be provided)."
+ },
+ {
+  "id": "V35",
+  "file": "docs/concepts/types.md",
+  "text": "`StrictInt` rejects `True` and `False` although `bool` is a subclass of `int`; instances of other `int` subclasses are accepted.",
+  "quote": "will not accept `bool` types,\n    even though `bool` is a subclass of `int` in Python."
+ },
+ {
+  "id": "V36",
+  "file": "docs/concepts/types.md",
+  "text": "Field-specific metadata such as `alias`, `default` or `deprecated` cannot be used inside a named (PEP 695) type alias; constraints on the type can.",
+  "quote": "Pydantic will *not* understand field-specific metadata inside named aliases."
+ },
+ {
+  "id": "V37",
+  "file": "docs/concepts/experimental.md",
+  "text": "Partial validation is off by default and is enabled with the `experimental_allow_partial` flag on the three validation methods of `TypeAdapter`.",
+  "quote": "The `experimental_allow_partial` flag can be passed to these methods to enable partial validation."
+ },
+ {
+  "id": "V38",
+  "file": "docs/api/standard_library_types.md",
+  "text": "A field typed `Sequence[str]` rejects a plain `str` value with a `ValidationError`, although a string is technically a sequence of strings.",
+  "quote": "Pydantic raises a `ValidationError` if you attempt to pass a `str` or `bytes` instance into a field of type"
+ },
+ {
+  "id": "V39",
+  "file": "docs/api/standard_library_types.md",
+  "text": "An `Iterable` field checks only that the input is iterable; its items are validated lazily, and a `ValidationError` can surface while you iterate.",
+  "quote": "Though the yielded values are not validated eagerly, they are still validated when yielded"
+ },
+ {
+  "id": "V40",
+  "file": "docs/install.md",
+  "text": "Email validation needs the optional `email-validator` package, which you can install through Pydantic's `email` extra.",
+  "quote": "* `email`: Email validation provided by the [email-validator](https://pypi.org/project/email-validator/) package."
+ },
+ {
+  "id": "V41",
+  "file": "docs/version-policy.md",
+  "text": "When code inspects validation errors, match on `type`: the `msg`, `ctx` and `loc` values may change in minor releases.",
+  "quote": "if you're programmatically parsing error messages, you should use `type`."
+ },
+ {
+  "id": "V42",
+  "file": "docs/integrations/mypy.md",
+  "text": "The mypy plugin types synthesized `__init__` parameters as `Any` unless you set `init_typed` or enable strict mode on the model.",
+  "quote": "unless `init_typed` is set or [strict mode](../concepts/strict_mode.md) is enabled on the model."
+ },
+ {
+  "id": "V43",
+  "file": "docs/migration.md",
+  "text": "A field annotated `Optional[T]` without a default is required in V2; it accepts `None` but does not default to it.",
+  "quote": "A field annotated as `typing.Optional[T]` will be required, and will allow for a value of `None`."
+ },
+ {
+  "id": "V44",
+  "file": "docs/errors/validation_errors.md",
+  "text": "A `date` field accepts a `datetime` only if its time part is zero; otherwise validation fails with the error type `date_from_datetime_inexact`.",
+  "quote": "This error is raised when the input `datetime` value provided for a `date` field has a nonzero time component."
+ },
+ {
+  "id": "V45",
+  "file": "docs/errors/usage_errors.md",
+  "text": "Passing `config` to `TypeAdapter` raises an error if the type is a `BaseModel`, `TypedDict` or dataclass; set the config on that type instead.",
+  "quote": "You will get this error if you try to pass `config` to `TypeAdapter` when the type is a type that\nhas its own config that cannot be overridden"
+ },
+ {
+  "id": "V46",
+  "file": "HISTORY.md",
+  "text": "Since 2.11.4, `create_model()` accepts a configuration and base classes together, so `__config__` and `__base__` can be used in one call.",
+  "quote": "* Allow config and bases to be specified together in `create_model()`"
+ },
+ {
+  "id": "V47",
+  "file": "HISTORY.md",
+  "text": "From 2.11 on, the `defer_build` config setting also works with functions decorated with `@validate_call`.",
+  "quote": "* Add support for `defer_build` with `@validate_call` decorator"
+ },
+ {
+  "id": "V48",
+  "file": "HISTORY.md",
+  "text": "Reading `model_fields` or `model_computed_fields` from a model instance is deprecated since 2.11; access them on the class.",
+  "quote": "* Deprecate accessing `model_fields` and `model_computed_fields` on instances by @Viicos in https://github.com/pydantic/pydantic/pull/11169"
+ },
+ {
+  "id": "V49",
+  "file": "HISTORY.md",
+  "text": "Since 2.11, setting only `validate_by_alias=False` in the config automatically turns on `validate_by_name`, so fields can still be populated.",
+  "quote": "* Implicitly set `validate_by_name` to `True` when `validate_by_alias` is `False`"
+ },
+ {
+  "id": "V50",
+  "file": "HISTORY.md",
+  "text": "Pydantic 2.11 no longer supports Python 3.8, so projects on that interpreter must stay on an earlier release.",
+  "quote": "* Remove Python 3.8 Support by @sydney-runkle in https://github.com/pydantic/pydantic/pull/11258"
+ },
+ {
+  "id": "T01",
+  "file": "docs/why.md",
+  "text": "The Rust validation core is a separate package, pydantic-core, developed in its own GitHub repository, pydantic/pydantic-core.",
+  "quote": "Pydantic's core validation logic is implemented in a separate package ([`pydantic-core`](https://github.com/pydantic/pydantic-core)),"
+ },
+ {
+  "id": "T02",
+  "file": "HISTORY.md",
+  "text": "The pydantic-core version that Pydantic is built on belongs to the 2.33 series.",
+  "quote": "* Bump `pydantic-core` to v2.33.0 by @Viicos in [#11631](https://github.com/pydantic/pydantic/pull/11631)"
+ },
+ {
+  "id": "T03",
+  "file": "docs/api/standard_library_types.md",
+  "text": "Numbers given to a `datetime` field are read as Unix seconds when between -2e10 and 2e10, and as milliseconds outside that range.",
+  "quote": "`int` or `float`; assumed as Unix time, i.e. seconds (if >= `-2e10` and <= `2e10`) or milliseconds"
+ },
+ {
+  "id": "T04",
+  "file": "docs/concepts/serialization.md",
+  "text": "A field declared with `Field(exclude=True)` stays out of the dump even if the `include` argument of `model_dump()` names that field.",
+  "quote": "Setting `exclude` on the field constructor (`Field(exclude=True)`) takes priority over the\n`exclude`/`include` on `model_dump` and `model_dump_json`:"
+ },
+ {
+  "id": "T05",
+  "file": "docs/errors/usage_errors.md",
+  "text": "Using `@field_validator` bare, without naming any field, raises a PydanticUserError whose code is `validator-no-fields`.",
+  "quote": "        @field_validator\n        def checker(cls, v):\n            return v\n\nexcept PydanticUserError as exc_info:\n    assert exc_info.code == 'validator-no-fields'"
+ },
+ {
+  "id": "T06",
+  "file": "docs/concepts/serialization.md",
+  "text": "To dump a `datetime` field to JSON as a numeric timestamp instead of an ISO string, write a serializer for it, for example with `@field_serializer`.",
+  "quote": "    @field_serializer('dt')\n    def serialize_dt(self, dt: datetime, _info):\n        return dt.timestamp()"
+ },
+ {
+  "id": "T07",
+  "file": "docs/errors/usage_errors.md",
+  "text": "If the field names given to `@field_validator` are not strings, the resulting PydanticUserError has the code `validator-invalid-fields`.",
+  "quote": "        @field_validator(['a', 'b'])\n        def check_fields(cls, v):\n            return v\n\nexcept PydanticUserError as exc_info:\n    assert exc_info.code == 'validator-invalid-fields'"
+ },
+ {
+  "id": "T08",
+  "file": "docs/errors/validation_errors.md",
+  "text": "Validating an unsuitable input, one that is not a tuple, list or dict, against a NamedTuple type gives an error of type `arguments_type`.",
+  "quote": "Because `NamedTuple` uses function calls in its implementation, that is one way to\nproduce this error:"
+ },
+ {
+  "id": "T09",
+  "file": "docs/migration.md",
+  "text": "`AnyUrl` adds a trailing slash when an https URL has no path, so `AnyUrl('https://google.com')` turns into `https://google.com/`.",
+  "quote": "One notable difference is that the new `Url` types append slashes to the validated version if no path is included,"
+ },
+ {
+  "id": "T10",
+  "file": "docs/concepts/types.md",
+  "text": "In a custom type's `__get_pydantic_core_schema__`, pass `field_name=handler.field_name` to the validator function schema so the validator can read `info.field_name`.",
+  "quote": "        return core_schema.with_info_after_validator_function(\n            cls.validate, handler(int), field_name=handler.field_name\n        )"
+ },
+ {
+  "id": "T11",
+  "file": "docs/concepts/experimental.md",
+  "text": "Partial validation can only be switched on through TypeAdapter methods, not through the validation methods of BaseModel.",
+  "quote": "it's not yet supported via other Pydantic entry points like [`BaseModel`][pydantic.BaseModel]."
+ },
+ {
+  "id": "T12",
+  "file": "docs/concepts/config.md",
+  "text": "When a model has several base classes, the way Pydantic merges their configuration does not respect Python's method resolution order.",
+  "quote": "If your model inherits from multiple bases, Pydantic currently *doesn't* follow the"
+ },
+ {
+  "id": "T13",
+  "file": "docs/concepts/models.md",
+  "text": "In a model's generated signature, a field that has an alias appears under the alias instead of its name, provided the alias is a valid identifier.",
+  "quote": "Pydantic will prioritize a field's alias over its name when generating the signature"
+ },
+ {
+  "id": "T14",
+  "file": "docs/concepts/fields.md",
+  "text": "For constraints on a compound type such as `Optional[int]`, put them on the inner type with `Annotated`, because constraining the whole field can raise an error.",
+  "quote": "In case you use field constraints with compound types, an error can happen in some cases."
+ },
+ {
+  "id": "T15",
+  "file": "HISTORY.md",
+  "text": "On older Python versions, Pydantic can use the eval_type_backport package so that annotations with the `|` union operator or subscripted builtins still evaluate.",
+  "quote": "* Add `eval_type_backport` to handle union operator and builtin generic subscripting in older Pythons"
+ },
+ {
+  "id": "T16",
+  "file": "docs/concepts/unions.md",
+  "text": "In smart mode, if model members of a union tie on the number of valid fields set, the exactness of the match decides.",
+  "quote": "3. If there's a tie for the highest \"valid fields set\" count, the exactness score is used as a tiebreaker"
+ },
+ {
+  "id": "T17",
+  "file": "docs/concepts/serialization.md",
+  "text": "The recommended config option for choosing how timedelta values are written to JSON is `ser_json_timedelta`, for example with the value 'iso8601'.",
+  "quote": "class WithCustomEncoders(BaseModel):\n    model_config = ConfigDict(ser_json_timedelta='iso8601')\n\n    dt: datetime\n    diff: timedelta"
+ },
+ {
+  "id": "T18",
+  "file": "docs/concepts/serialization.md",
+  "text": "To get V1-like output where subclass fields are dumped too, use either the `serialize_as_any` runtime flag or the `SerializeAsAny` annotation.",
+  "quote": "If you want v1-style duck-typing serialization behavior, you can use a runtime setting, or annotate individual types."
+ },
+ {
+  "id": "T19",
+  "file": "docs/concepts/models.md",
+  "text": "How a model treats unexpected input keys is set by its `extra` configuration value, so per model and not per validation call.",
+  "quote": "The [`extra`][pydantic.ConfigDict.extra] configuration value can be used to control this behavior:"
+ },
+ {
+  "id": "T20",
+  "file": "docs/concepts/json_schema.md",
+  "text": "Combining a dictionary and a callable as `json_schema_extra` for the same field is not supported.",
+  "quote": "We no longer (and never fully did) support composing a mix of `dict` and `callable` type `json_schema_extra` specifications."
+ },
+ {
+  "id": "T21",
+  "file": "docs/api/standard_library_types.md",
+  "text": "To make a TypedDict reject unknown keys, give the class a `__pydantic_config__` attribute holding a ConfigDict with `extra='forbid'`.",
+  "quote": "class User(TypedDict):\n    __pydantic_config__ = ConfigDict(extra='forbid')\n\n    identity: UserIdentity"
+ },
+ {
+  "id": "T22",
+  "file": "docs/api/standard_library_types.md",
+  "text": "Whatever value you give to a field of type `Fraction` is converted by passing it to the standard `Fraction()` constructor.",
+  "quote": "* Validation: Pydantic attempts to convert the value to a `Fraction` using `Fraction(v)`."
+ },
+ {
+  "id": "T23",
+  "file": "docs/concepts/forward_annotations.md",
+  "text": "Validating data that contains a cyclic reference raises a ValidationError and not a RecursionError.",
+  "quote": "Rather than raising a [`RecursionError`][] while attempting to validate data with cyclic references, Pydantic is able"
+ },
+ {
+  "id": "T24",
+  "file": "docs/integrations/mypy.md",
+  "text": "With mypy's `disallow_any_explicit` turned on, the Pydantic plugin causes errors unless both `init_forbid_extra` and `init_typed` are enabled.",
+  "quote": "will error because the synthesized `__init__` method contains [`Any`][typing.Any] annotations."
+ },
+ {
+  "id": "T25",
+  "file": "docs/version-policy.md",
+  "text": "One of the conditions for dropping a Python version is that under 5% of downloads of the latest minor release come from it.",
+  "quote": "* less than 5% of downloads of the most recent minor release are using that version."
+ },
+ {
+  "id": "T26",
+  "file": "docs/concepts/json_schema.md",
+  "text": "Property keys in a generated JSON Schema are the field aliases, unless you pass `by_alias=False` to the method that generates it.",
+  "quote": "* The schema is generated by default using aliases as keys, but it can be generated using model"
+ },
+ {
+  "id": "T27",
+  "file": "HISTORY.md",
+  "text": "UUIDs of versions 6, 7 and 8 can be validated, support for them having been added in the 2.11 cycle.",
+  "quote": "* Add support for validating v6, v7, v8 UUIDs by @astei in https://github.com/pydantic/pydantic/pull/11436"
+ },
+ {
+  "id": "T28",
+  "file": "HISTORY.md",
+  "text": "The V1 code bundled under the `pydantic.v1` namespace corresponds to Pydantic 1.10.21.",
+  "quote": "* Update V1 copy to v1.10.21"
+ },
+ {
+  "id": "T29",
+  "file": "docs/version-policy.md",
+  "text": "Features that are deprecated in V2 stay available until the V3 major release.",
+  "quote": "Functionality marked as deprecated will not be removed until the next major V3 release."
+ },
+ {
+  "id": "T30",
+  "file": "docs/errors/usage_errors.md",
+  "text": "The discriminator field of each model in a discriminated union must be annotated with `Literal`; any other type raises a usage error.",
+  "quote": "This error is raised when you define a non-`Literal` type on a discriminator field."
+ },
+ {
+  "id": "T31",
+  "file": "HISTORY.md",
+  "text": "Base64 input does not need its trailing padding characters in order to be decoded.",
+  "quote": "* Do not require padding when decoding `base64` bytes"
+ },
+ {
+  "id": "T32",
+  "file": "docs/api/standard_library_types.md",
+  "text": "A datetime parsed from a string with a +02:30 offset shows its timezone as `TzInfo(+02:30)` in the repr.",
+  "quote": "{'dt': datetime.datetime(2032, 4, 23, 10, 20, 30, 400000, tzinfo=TzInfo(+02:30))}"
+ },
+ {
+  "id": "T33",
+  "file": "docs/api/standard_library_types.md",
+  "text": "When a model is dumped to JSON, `complex` values are written as strings.",
+  "quote": "* Serialization: Pydantic serializes [`complex`][] types as strings."
+ },
+ {
+  "id": "T34",
+  "file": "docs/concepts/forward_annotations.md",
+  "text": "To annotate a field with a class that is defined later, put the annotation in quotes or add `from __future__ import annotations`.",
+  "quote": "Forward annotations (wrapped in quotes) or using the `from __future__ import annotations` [future statement]"
+ },
+ {
+  "id": "T35",
+  "file": "docs/concepts/serialization.md",
+  "text": "When a field annotated with a parent model holds a subclass instance, a plain `model_dump()` outputs only the fields that the parent model declares.",
+  "quote": "even if it is a subclass. More specifically, only the fields from the _annotated_ type will be included in the"
+ },
+ {
+  "id": "T36",
+  "file": "docs/version-policy.md",
+  "text": "The Pydantic team plans to publish a new major version about once every year.",
+  "quote": "We expect to make new major releases roughly once a year going forward"
+ },
+ {
+  "id": "T37",
+  "file": "HISTORY.md",
+  "text": "Python 3.13 is the newest Python version that Pydantic officially supports; that support was added during the 2.8 cycle.",
+  "quote": "* Add support for Python 3.13 by @sydney-runkle"
+ },
+ {
+  "id": "T38",
+  "file": "docs/concepts/serialization.md",
+  "text": "To make duck-typed dumping the default for your models, create a base class that overrides `model_dump()` and `model_dump_json()` with `serialize_as_any=True`.",
+  "quote": "You can override the default setting for `serialize_as_any` by configuring a subclass of `BaseModel` that overrides the default"
+ },
+ {
+  "id": "T39",
+  "file": "HISTORY.md",
+  "text": "The `@with_config` decorator accepts configuration values as keyword arguments, so wrapping them in a ConfigDict is optional.",
+  "quote": "* Allow `@with_config` decorator to be used with keyword arguments"
+ },
+ {
+  "id": "T40",
+  "file": "docs/concepts/alias.md",
+  "text": "Dumping a model uses the field names by default; output under the aliases has to be switched on.",
+  "quote": "When serializing data, you can enable serialization by alias, which is disabled by default."
+ },
+ {
+  "id": "T41",
+  "file": "docs/concepts/json_schema.md",
+  "text": "Generated JSON Schemas have their keys sorted alphabetically, except inside `properties`, where the fields stay in the order in which the model defines them.",
+  "quote": "By default, Pydantic recursively sorts JSON schemas by alphabetically sorting keys. Notably, Pydantic skips sorting the values of the `properties` key,"
+ },
+ {
+  "id": "T42",
+  "file": "docs/api/standard_library_types.md",
+  "text": "For a `Decimal` field, input that is not already a Decimal is first turned into a string, and that string is given to `Decimal()`.",
+  "quote": "* Validation: Pydantic attempts to convert the value to a string, then passes the string to `Decimal(v)`."
+ },
+ {
+  "id": "T43",
+  "file": "docs/integrations/mypy.md",
+  "text": "The mypy plugin is supported for mypy versions that came out within the last six months; anything older may work but is untested.",
+  "quote": "Pydantic supports the mypy versions released less than 6 months ago."
+ },
+ {
+  "id": "T44",
+  "file": "HISTORY.md",
+  "text": "Annotating a model field as `Final` while also giving it a default value triggers a deprecation warning.",
+  "quote": "* Raise a deprecation warning when a field is annotated as final with a default value by @Viicos in https://github.com/pydantic/pydantic/pull/11168"
+ },
+ {
+  "id": "T45",
+  "file": "docs/version-policy.md",
+  "text": "Importing something from the `pydantic.experimental` module emits a warning saying the feature is experimental, which can be silenced with a filter on PydanticExperimentalWarning.",
+  "quote": "When you import an experimental feature from the [`experimental`](api/experimental.md) module, you'll see a warning message that the feature is experimental."
+ },
+ {
+  "id": "T46",
+  "file": "docs/install.md",
+  "text": "Installing Pydantic requires Python 3.9 or newer, plus pip or a similar installer.",
+  "quote": "If you've got Python 3.9+ and `pip` installed, you're good to go."
+ },
+ {
+  "id": "T47",
+  "file": "docs/concepts/validators.md",
+  "text": "If a subclass redefines a model validator of its parent class, only the subclass version runs; the parent's version is not called.",
+  "quote": "Overriding a model validator in a subclass will override the base class' validator, and thus only the subclass' version of said validator will be called."
+ },
+ {
+  "id": "T48",
+  "file": "docs/concepts/models.md",
+  "text": "The `default_factory` of `PrivateAttr()` is a callable that takes no arguments, for example `datetime.now`.",
+  "quote": "class TimeAwareModel(BaseModel):\n    _processed_at: datetime = PrivateAttr(default_factory=datetime.now)"
+ },
+ {
+  "id": "T49",
+  "file": "docs/concepts/models.md",
+  "text": "To attach validators to a model built with `create_model()`, pass them as a dictionary through the `__validators__` argument.",
+  "quote": "You can also add validators by passing a dictionary to the `__validators__` argument."
+ },
+ {
+  "id": "T50",
+  "file": "docs/concepts/serialization.md",
+  "text": "At field level, leaving a field out of dumps is done with a boolean `exclude` on `Field()`, so it does not depend on the field's value.",
+  "quote": "we can also pass the `exclude: bool` arguments directly to the `Field` constructor:"
+ }
+]
