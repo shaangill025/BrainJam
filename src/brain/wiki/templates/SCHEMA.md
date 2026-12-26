@@ -64,7 +64,7 @@ If the meaning changes, write a new claim with `[supersedes:: clm-…]`. Keep th
 
 **Query:** read `wiki/index.md` → open pages → answer with citations. Use evidence search for gaps. Say if there is not enough evidence. Do not start a quiz. Offer to keep a result only if it is useful later.
 
-**Lint:** run `brain wiki lint`, then look for contradictions, weak conclusions, duplicate concepts and missing links. Report findings. Do not correct meaning without approval.
+**Lint:** run `brain wiki check`, then look for contradictions, weak conclusions, duplicate concepts and missing links. Report findings. Do not correct meaning without approval.
 
 ## 8. Index and log **[enforced]**
 

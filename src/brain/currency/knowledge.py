@@ -13,7 +13,7 @@ from ..core.dashboards import link, plain, table
 from ..core.doctor import backup_age
 from ..core.ids import now
 from ..wiki import check, claims
-from . import candidates, comparison, coverage
+from . import candidates, comparison, coverage, review
 
 SHOWN = 10  # entries of each list; --json has them all
 STATES = {"captured": "Only the address is known. No text is stored.", "failed": "The download failed. No text is stored.",
@@ -59,7 +59,7 @@ def collect(cfg: Config) -> dict:
                 "decide": sorted({k for k, s in known.items() if s == "under_review"} | changed.keys() - later), "later": sorted(later), "changed": sorted(changed),
                 "removed": [] if old else [k for k in rests if k not in places],
                 "compare": compare,
-                "unread": _unread(c), **_findings(c, docs), "backup": _backup(c)}
+                "unread": _unread(c), **_findings(c, docs), "review": review.open_ones(cfg, c), "backup": _backup(c)}
         c.execute("ROLLBACK")
     finally:
         c.close()
@@ -122,6 +122,8 @@ def attention(d: dict) -> list[dict]:
     rows = [("page_errors", errors, "{} in the wiki or the stored sources", ("error", "errors"), "brain wiki check"),
             ("removed_claims", len(d["removed"]), "{} by hand from the pages", ("claim was removed", "claims were removed"), "brain doctor"),
             ("decide_claims", len(d["decide"]), "{} for your decision: under review, or a source change can matter", ("claim waits", "claims wait"), "brain claim list --recheck"),
+            ("review_findings", sum(x["status"] == "open" for x in d["review"]), "{} for your decision: a model found it in the pages", ("finding waits", "findings wait"), "brain review list"),
+            ("accepted_findings", sum(x["status"] == "accepted" for x in d["review"]), "{} for the correction that you agreed to", ("finding waits", "findings wait"), "brain review list"),
             ("old_claims", int(d["old_claims"]), "The pages changed after the list of claims was made. The numbers about claims can be wrong.", None, "brain claim list"),
             ("unread_versions", d["unread"], "{} not checked against the claims", ("new version of a source is", "new versions of sources are"), "brain change list"),
             ("compare_claims", len(d["compare"] or []), "{} not compared with the new text of a source", ("claim is", "claims are"), "brain change compare"),
@@ -235,8 +237,11 @@ def _claims_part(d: dict) -> list[str]:
 
 def _findings_part(d: dict, docs: dict) -> list[str]:
     out = ["## Open findings", ""]
-    if not d["refused"] and not d["twins"]:
+    if not d["refused"] and not d["twins"] and not d["review"]:
         return out + ["No open findings are recorded."]
+    if d["review"]:
+        places = lambda f: ", ".join(link(p, d["pages"].get(p, {}).get("title") or p) for p in dict.fromkeys(f["paths"]))
+        out += [f"**Found by a model in the pages** ({len(d['review'])}). It can be wrong. See the reasons with `brain review list`:", "", *_some(d["review"], lambda f: f"{f['rule'].replace('_', ' ')}{', to correct' if f['status'] == 'accepted' else ''}: {places(f)}"), ""]
     if d["refused"]:
         show = lambda f: f"{_source(docs[f['doc_id']]) if f['doc_id'] else '(address not shown: it is private, or nothing says that it is public)'}: {plain(f['reason'])}"
         out += [f"**Pages that could not be read** ({len(d['refused'])}). Try one again with `brain ingest ADDRESS`, or see all with `brain dashboards --json`:", "", *_some(d["refused"], show), ""]
@@ -244,7 +249,7 @@ def _findings_part(d: dict, docs: dict) -> list[str]:
         def pair(keys):
             two = [docs[k] for k in keys]
             return "two sources, at least one of them private" if any(s["private"] for s in two) else " and ".join(map(_source, two))
-        out += [f"**The same text in two sources** ({len(d['twins'])}). Both are kept. No command closes these findings yet. See all with `brain dashboards --json`:", "", *_some(d["twins"], pair), ""]
+        out += [f"**The same text in two sources** ({len(d['twins'])}). Both are kept. If that is right, close one with `brain review decide`. See them with `brain review list`:", "", *_some(d["twins"], pair), ""]
     return out[:-1]
 
 

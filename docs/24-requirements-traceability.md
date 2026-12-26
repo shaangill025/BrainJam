@@ -40,8 +40,8 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | QRY-07 | Limit results per document and include linked context | `retrieve` | E2E-22 | 4 |
 | QRY-08 | Search the latest revision by default and any revision on request | `retrieve` | E2E-22 | 4 |
 | LNT-01 | Run deterministic checks without a model: links, orphans, IDs, quotes, index drift, unsynthesized high-value sources | `wiki` | E2E-33 | 1 |
-| LNT-02 | Run semantic checks as a separate skill: contradiction, unsupported conclusion, duplicate concept, missing prerequisite | `kb-lint` | E2E-08 | 4 |
-| LNT-03 | Store each finding with severity, basis and decision | `wiki` | E2E-41 | 4 |
+| LNT-02 | Run semantic checks as a separate skill: contradiction, unsupported conclusion, duplicate concept, missing prerequisite | `kb-lint` | E2E-08 | 4 (built) |
+| LNT-03 | Store each finding with severity, basis and decision | `currency` | E2E-41 | 4 (built) |
 | LNT-04 | Correct only link and index errors automatically | `wiki` | E2E-33, 34 | 1 |
 | LRN-01 | Teach from one supplied file with no wiki and no corpus | `tutor`, `learner` | E2E-18, 28 | 5 |
 | LRN-02 | Answer a plain question without starting a tutoring session | `tutor`, `kb-query` | E2E-35 | 1 |

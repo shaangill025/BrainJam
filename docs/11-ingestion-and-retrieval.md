@@ -113,7 +113,7 @@ Equal bodies at different URLs do not merge (ADR-0005). Both sources are stored,
 | `ingest` | `same_text_as`: up to 10 other sources | One line `SAME TEXT` for each |
 | `import`, `work`, `refresh` | `same_text`: one pair for each new text | The first 10 pairs |
 
-- A `possible_duplicate` finding is also stored, one for each later source. It is closed when the texts differ again. There is no command that lists the findings yet.
+- A `possible_duplicate` finding is also stored, one for each later source. It is closed when the texts differ again, or when the user dismisses it (`brain review`).
 - Only the newest text of each source is compared, and only exactly equal text counts.
 - Posts are left out, because two people often write the same few words.
 - The address of a source that is not public is not shown.

@@ -83,6 +83,19 @@ def _parser() -> Parser:
     s = change.add_parser("propose", parents=[common], help="store the answers of a model as proposals; the user decides")
     s.add_argument("file", type=Path)
     s.add_argument("--model", metavar="NAME", required=True)
+    review = sub.add_parser("review", help="what a check by meaning found in the wiki, and what waits for your decision").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = review.add_parser("list", parents=[common], help="show the open findings; one whose text changed is closed")
+    s.add_argument("--all", action="store_true", help="also closed and dismissed findings")
+    s = review.add_parser("pages", parents=[common], help="the pages of one domain, or the study files, that changed since a model read them; brain calls no model")
+    s.add_argument("domain", nargs="?", help="`learning` for the study files; default: the domain with the most changed pages")
+    s.add_argument("--all", action="store_true", help="also pages that did not change")
+    s = review.add_parser("add", parents=[common], help="store what a model found; the user decides")
+    s.add_argument("file", type=Path)
+    s.add_argument("--model", metavar="NAME", required=True)
+    s = review.add_parser("decide", parents=[common], help="say if a finding is right")
+    s.add_argument("finding")
+    s.add_argument("verdict", choices=["accepted", "dismissed"], help="accepted: the pages must be corrected. dismissed: it is no problem, and it does not come back")
+    s.add_argument("--reason", required=True)
     project = sub.add_parser("project", help="folders whose lock files say which versions you use; brain never changes them and runs nothing in them").add_subparsers(dest="action", required=True, parser_class=Parser)
     s = project.add_parser("add", parents=[common], help="register one folder and read its uv.lock and package-lock.json")
     s.add_argument("folder", type=Path)
@@ -280,6 +293,13 @@ def _run(a) -> tuple[dict, int]:
         if a.action == "propose":
             return comparison.propose(load(), a.file, a.model), 0
         return changes.list_changes(load(), a.source, a.all, a.private) if a.action == "list" else changes.show(load(), a.revision, a.private), 0
+    if a.command == "review":
+        from .currency import review
+        if a.action == "pages":
+            return review.pages(load(), a.domain, a.all), 0
+        if a.action == "add":
+            return review.add(load(), a.file, a.model), 0
+        return review.decide(load(), a.finding, a.verdict, a.reason) if a.action == "decide" else review.report(load(), a.all), 0
     if a.command == "project":
         from .project import registry
         if a.action == "add":
@@ -597,6 +617,33 @@ def _claims_text(r: dict) -> str:
     return "\n".join(out) or "No claims"
 
 
+REVIEW = {"contradiction": "These statements contradict each other", "unsupported": "The source may not support this", "outdated_material": "This study text may be out of date", "duplicate": "The same idea in two places",
+          "terminology": "Different words for one thing", "missing_link": "A link or an idea that is needed first is missing", "possible_duplicate": "Two sources have the same text. Both are kept", "fetch": "A page could not be read"}
+
+
+def _review_pages_text(r: dict) -> str:
+    out = [f"Not checked by meaning since their last change, domain {r['domain']}:"] if r["pages"] else ["No page changed since it was checked by meaning"]
+    out += [f"   {p['path']} {words(p['title'])}{'' if p['read_before'] else ' (never checked)'}" for p in r["pages"]]
+    out += [f"   and {r['left']} more"] if r["left"] else []
+    out += [f"Other domains: {', '.join(f'{k} {n}' for k, n in r['other_domains'].items())}"] if r["other_domains"] else []
+    return "\n".join(out + (["Ask your agent to check the wiki. brain calls no model."] if r["pages"] else []))
+
+
+def _review_text(r: dict) -> str:
+    out, state = [], {"open": "", "accepted": "TO CORRECT. ", "dismissed": "dismissed. ", "fixed": "closed, because its text changed. "}
+    for x in r["findings"]:
+        out.append(f"{x['finding_id']} {state[x['status']]}{REVIEW[x['rule']]}")
+        out += [f"   {p['path']}" + (f":{p['line']} {words(p['quote'])}" if p["quote"] else "") for p in x["places"]]
+        out += [f"   {s['doc_id']} {words(s['title'])}" if s["doc_id"] else "   (a private or unknown source)" for s in x["sources"]]
+        out += [f"   {x['found_by']}: {words(x['explanation'])}"] if x["explanation"] else []
+        out += [f"   What would settle it: {words(x['settle'])}"] if x["settle"] else []
+        out += [f"   you said: {x['decision']['reason']}"] if x["decision"] and x["decision"]["reason"] else []
+    k = r["claims"]
+    if k["decide"] or k["later"]:
+        out.append(f"{k['decide']} claims wait because a source changed, and {k['later']} more for a short look. See: brain claim list --recheck")
+    return "\n".join(out or ["No finding waits for you. This does not say that the pages are correct."])
+
+
 def _effect_text(r: dict) -> str:
     out, how = [], {"claim": "CORRECT the claim", "link": "CHECK this line, it names the claim", "page": "maybe: this study file links the page"}
     states = {"in_use": "IN USE, check it", "old_versions": "only for old versions", "obsolete": "not used any more"}
@@ -728,6 +775,13 @@ def _text(result: dict) -> str:
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
+    if result.get("contract") == "ReviewPages/1":
+        return _review_pages_text(result)
+    if result.get("contract") == "ReviewStored/1":
+        again = f"\n{len(result['read_again'])} pages changed while they were read: {', '.join(result['read_again'])}" if result["read_again"] else ""
+        return f"{len(result['added'])} new findings, {len(result['known'])} known, {result['read']} pages read{again}\nSee: brain review list"
+    if result.get("contract") == "ReviewList/1":
+        return _review_text(result)
     if result.get("contract") == "EffectReport/1":
         return _effect_text(result)
     if result.get("contract") == "CoverageReport/1":

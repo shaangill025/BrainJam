@@ -148,7 +148,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 | Checks for new versions | Overdue, due, not due yet, and not checked at all | Schedules |
 | Wiki pages | Pages by type and status, and the result of `brain wiki check` on the files as they are now | `wiki/`, `raw/` |
 | Tracked claims | Claims by state, decisions that wait, and which claims are not monitored and why | `state.sqlite` |
-| Open findings | Pages that could not be read, and sources with the same text | `state.sqlite` |
+| Open findings | What a model found in the pages, pages that could not be read, and sources with the same text | `state.sqlite` |
 | Backup | The age of the last backup. The copy itself is not checked. | `state.sqlite` |
 
 There is no total score and no percentage. A list shows 10 entries. `brain dashboards --json` has the complete lists of sources and findings.

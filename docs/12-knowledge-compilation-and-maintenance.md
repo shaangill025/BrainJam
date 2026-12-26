@@ -137,6 +137,25 @@ For a derivation, judgment, hypothesis, observation or experiment, the code test
 
 Semantic lint reads one domain at a time, and only pages that changed since the last pass. An LLM audit is incomplete. One study of a Markdown repository found about 50% of the known stale statements ([R3-28](research/R3-technical-verification.md)). A clean report therefore says "no issue found", not "correct".
 
+**The check by meaning, working now** ([`skills/kb-lint`](../skills/kb-lint/SKILL.md), `src/brain/currency/review.py`, 2026-12-26). It covers S01 to S06. `brain` itself calls no model.
+
+| Step | Command | Who |
+|---|---|---|
+| 1. Give the pages of one domain that changed, or the study files, at most 10 | `brain review pages [DOMAIN]` | Program |
+| 2. Read them and look for problems | – | Agent |
+| 3. Store the findings and the pages that were read | `brain review add FILE --model NAME` | Agent |
+| 4. Show the list | `brain review list` | Program |
+| 5. Decide | `brain review decide FINDING accepted\|dismissed --reason TEXT` | User |
+
+- `add` stores all findings or none. Each place needs exact words from one paragraph of a page in `wiki/` or `learning/`. A contradiction needs two different paragraphs.
+- The program refuses a contradiction between claims about the same package whose version ranges have no version in common. Both can be correct.
+- A finding has no copy of the words. It has a hash of each paragraph, and the words are read from the page again. If one of the paragraphs changes, the finding is closed.
+- **A dismissed finding does not come back** while its paragraphs are the same, also if the model gives another reason or a shorter quote. With new words, it is a new question.
+- A page is not given again until it changes. If it changed while the model was reading, it is given again.
+- One trial with an agent and an invented wiki of six pages on 2026-12-26: it found the three planted problems (a contradiction, a quote that does not support its statement, an old study file), and it did not report two claims about different versions. One trial says nothing about the number of problems that an agent misses.
+- **Limit:** `brain` closes a finding because its text changed, not because the text is correct now.
+- The list also has the findings of `brain` itself: two sources with the same text, and pages that could not be read. The dashboard shows how many findings wait.
+
 The application corrects only L01 for renamed pages and L02. All other corrections go through a run.
 
 ## 6. Conflicting evidence

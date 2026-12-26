@@ -302,7 +302,7 @@ def test_open_findings_of_public_sources(web, site):
     web("refresh", web.sql("SELECT doc_id FROM document WHERE title='Copy two'")[0][0], code=3)
     dash()
     part = dash.part("Open findings")
-    assert re.search(r"\|Copy two\]\] and \[\[[^|]+\|Copy one\]\]", part) and "|Copy two]]: " in part and "404" in part and "No command closes these findings yet" in part
+    assert re.search(r"\|Copy two\]\] and \[\[[^|]+\|Copy one\]\]", part) and "|Copy two]]: " in part and "404" in part and "brain review decide" in part
     assert dash.numbers("Sources by state")["queued"] == 2 and len(dash.one["details"]["same_text"]) == 1
 
 
