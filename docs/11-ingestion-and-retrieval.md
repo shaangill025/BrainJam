@@ -205,6 +205,7 @@ Order of checks: ETag or Last-Modified, then the hash of the normalized body. On
 | Command | Effect |
 |---|---|
 | `brain schedule set POLICY SOURCE…` | Sets `never`, `on_demand`, `weekly` or `monthly` for these sources, or for none of them if one is not possible |
+| `brain schedule coverage` | What nobody watches: packages of your projects, skills and claims ([14 §8](14-continuous-competency-intelligence.md#8-what-the-user-sees)) |
 | `brain schedule list [SOURCE…] [--due]` | What is due or overdue, the next date, and the tracked claims that are not monitored, with the reason |
 | `brain refresh --due` | Checks what is due |
 

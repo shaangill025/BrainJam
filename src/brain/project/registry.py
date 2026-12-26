@@ -54,11 +54,11 @@ def scan(cfg: Config, names: list[str]) -> dict:
 
 
 def _store(c, key: str, found: tuple) -> None:
-    folder, files, rows = found
+    folder, files, rows, direct = found
     c.execute("DELETE FROM project_dependency WHERE project_id=?", (key,))
     c.executemany("INSERT INTO project_dependency(project_id,subject,version,source_file) VALUES(?,?,?,?)", [(key, *r) for r in rows])
     c.execute("UPDATE project SET scanned_at=? WHERE project_id=?", (now(), key))
-    c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (STATUS + key, json.dumps({"folder": folder, "files": files})))
+    c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (STATUS + key, json.dumps({"folder": folder, "files": files, "direct": direct})))
 
 
 def _named(c, names: list[str]) -> list:
@@ -86,6 +86,26 @@ def report(cfg: Config, names: list[str] = (), packages: bool = False) -> dict:
         return {"contract": "ProjectList/1", "ok": True, "projects": out, "mappings": [{"source": k, "package": v} for k, v in sorted(mappings(c).items())]}
     finally:
         c.close()
+
+
+def in_use(c) -> tuple[dict[str, list[str]], int, list[str], list[str]]:
+    """(package -> the projects that name it themselves, how many other packages come with them, projects that were read before `brain` stored this,
+    projects whose lock file does not say it)"""
+    named, others, old, unclear = {}, set(), [], []
+    for r in _named(c, []):
+        last, rows = _status(c, r["project_id"]), c.execute("SELECT subject, source_file FROM project_dependency WHERE project_id=? ORDER BY subject", (r["project_id"],)).fetchall()
+        direct, files = last.get("direct", {}), {x["source_file"] for x in rows}
+        if files - direct.keys():
+            old.append(r["name"])
+        elif any(direct[file] is None for file in files):
+            unclear.append(r["name"])
+        for x in rows:
+            if (mine := direct.get(x["source_file"])) is not None:
+                if x["subject"] in mine["named"]:
+                    named.setdefault(x["subject"], []).append(r["name"])
+                elif x["subject"] not in mine["own"]:
+                    others.add(x["subject"])
+    return named, len(others - named.keys()), old, unclear
 
 
 def remove(cfg: Config, name: str) -> dict:

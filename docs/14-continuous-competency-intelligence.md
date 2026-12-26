@@ -229,4 +229,18 @@ Not monitored       2 competencies have no monitored source
 Plan: 20 minutes    [start]  [show evidence]  [not relevant]
 ```
 
+**Coverage** (CUR-10, `brain schedule coverage`, 2026-12-26). It answers one question: where would a change come and nobody see it?
+
+| Group | Watched if |
+|---|---|
+| Packages that a registered project names itself | A source about the package has a schedule, and its last check is not too old |
+| Skills | Each claim that the skill requires is monitored. A skill without such a claim is never watched |
+| Tracked claims | One of its sources has a schedule, and its last check is not too old |
+
+- A lock file also has packages that only come with the others. They are a number, not a list: in the first real project, 8 of 20 packages were named by the project.
+- A watched package without a changelog is marked, because many removals appear only there.
+- `suggest` has stored sources whose schedule would close a gap. `brain` sets no schedule by itself and downloads nothing for this report.
+- A project is not in the numbers if its lock file does not say which packages it names (`package-lock.json` version 1), or if it was read before this report existed. The report says so.
+- "Watched" does not say that the right pages are watched. A change can be on another page of the same site.
+
 The words "not affected" mean "no monitored source shows a change". The interface links to that explanation.

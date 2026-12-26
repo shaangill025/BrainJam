@@ -57,6 +57,8 @@ def _parser() -> Parser:
     s.add_argument("source", nargs="*", help="only these, also without a schedule: document ID, revision ID or web address")
     s.add_argument("--due", action="store_true", help="only what is due or overdue")
     s.add_argument("--private", action="store_true", help="also show titles and addresses of private sources")
+    s = schedule.add_parser("coverage", parents=[common], help="packages of your projects, skills and claims that no scheduled check covers")
+    s.add_argument("--private", action="store_true", help="also show titles and addresses of private sources")
     s = schedule.add_parser("set", parents=[common], help="choose how often these sources are checked")
     s.add_argument("policy", choices=["never", "on_demand", "weekly", "monthly"])
     s.add_argument("source", nargs="+", help="document ID, revision ID or web address")
@@ -261,6 +263,8 @@ def _run(a) -> tuple[dict, int]:
         return refresh(load(), a.source, everything=a.all, due=a.due, max_minutes=a.max_minutes, private=a.private, progress=show)
     if a.command == "schedule":
         from .currency import coverage
+        if a.action == "coverage":
+            return coverage.gaps(load(), a.private), 0
         return coverage.set_policy(load(), a.policy, a.source) if a.action == "set" else coverage.report(load(), a.source, due=a.due, private=a.private), 0
     if a.command == "change":
         from .currency import candidates, changes, comparison
@@ -637,6 +641,27 @@ def _schedule_text(r: dict) -> str:
     return "\n".join(out + [f"   NOT MONITORED {x['claim_id']}: {why[x['why']]}{' (' + ', '.join(x['sources']) + ')' if x['sources'] else ''}" for x in k["not_monitored"]])
 
 
+def _coverage_text(r: dict) -> str:
+    out, k = [], r["claims"]
+    why = {"no_source": "no stored source is about it", "no_schedule": "its sources have no schedule", "overdue": "the check of its source is too old", "no_web_source": "no source that brain can fetch"}
+    if r["packages"] or r["scan_again"] or r["not_clear"]:
+        out.append(f"{sum(x['watched'] for x in r['packages'])} of {len(r['packages'])} packages that your projects name are watched")
+        for x in r["packages"]:
+            text = f"last checked {x['last_checked_at'][:10]}" + ("" if x["changelog"] else ", NO CHANGELOG: a removal can be missing") if x["watched"] else why[x["why"]]
+            out.append(f"   {'watched' if x['watched'] else 'NOT WATCHED'} {x['package']} ({', '.join(x['projects'])}): {text}")
+        out += [f"   {r['other_packages']} more packages come with these. They are not in this list."] if r["other_packages"] else []
+        out += [f"   {name} is not in these numbers. Read it again with: brain project scan" for name in r["scan_again"]]
+        out += [f"   {name} is not in these numbers: its lock file does not say which packages it names itself" for name in r["not_clear"]]
+    if r["skills"]:
+        out.append(f"{sum(x['watched'] for x in r['skills'])} of {len(r['skills'])} skills are watched")
+        out += [f"   NOT WATCHED {x['competency_id']} {x['statement']}: {'it names no claim that it requires' if x['why'] == 'no_claims' else str(len(x['claims'])) + ' of its claims are not monitored'}" for x in r["skills"] if not x["watched"]]
+    out.append(f"{k['monitored']} of {k['tracked']} tracked claims are monitored" + (". See: brain schedule list" if k["not_monitored"] else ""))
+    for x in r["suggest"]:
+        parts = [f"{len(x['claims'])} claims"] * bool(x["claims"]) + x["packages"]
+        out.append(f"A SCHEDULE WOULD HELP {', '.join(parts)}: brain schedule set weekly {x['doc_id']} {words(x['title']) if x['title'] else '(private)'}")
+    return "\n".join(out)
+
+
 def _change_text(r: dict) -> str:
     out = _changes_text(r["changes"]) or ["No changes"]
     for x in r.get("applicability", []):
@@ -681,6 +706,8 @@ def _text(result: dict) -> str:
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
+    if result.get("contract") == "CoverageReport/1":
+        return _coverage_text(result)
     if result.get("contract") == "ScheduleList/1":
         return _schedule_text(result)
     if result.get("contract") == "ChangeList/1":
