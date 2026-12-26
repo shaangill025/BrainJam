@@ -227,6 +227,9 @@ def _parser() -> Parser:
     s.add_argument("source", help="document ID, revision ID or web address")
     s.add_argument("--allow", action="store_true", help="only after the user decided it: a removed source may be stored again")
     s.add_argument("--private", action="store_true", help="also show the title, address and quotes of a private source")
+    s = sub.add_parser("digest", parents=[common], help="a short summary of the week: what needs you now, what waits, what changed, and what nobody checked; fetches nothing")
+    s.add_argument("--days", type=int, default=7, help="the period for the changed sources, 1 to 90 days; default: 7. Open work is always shown")
+    s.add_argument("--private", action="store_true", help="also show the titles of private sources")
     s = sub.add_parser("dashboards", parents=[common], help="write the generated pages in dashboards/ again; changes nothing else")
     s.add_argument("name", nargs="?", choices=DASHBOARDS, help="only this page; default: all")
     sub.add_parser("rebuild", parents=[common], help="make the search index again; never necessary in normal use")
@@ -321,6 +324,11 @@ def _run(a) -> tuple[dict, int]:
         if a.command == "rebuild":
             return index.rebuild(load(), show), 0
         return search.search(load(), " ".join(a.query), layer=a.layer, kind=a.kind, subject=a.subject, rev=a.rev, all_revisions=a.all_revisions, limit=a.limit, private=a.private, progress=show), 0
+    if a.command == "digest":
+        from .currency import digest
+        if not 1 <= a.days <= 90:
+            raise BrainError("USAGE", "--days is 1 to 90")
+        return digest.report(load(), a.days, a.private), 0
     if a.command == "dashboards":
         return _dashboards(load(), [a.name] if a.name else DASHBOARDS), 0
     if a.command == "read":
@@ -646,7 +654,31 @@ def _review_text(r: dict) -> str:
     k = r["claims"]
     if k["decide"] or k["later"]:
         out.append(f"{k['decide']} claims wait because a source changed, and {k['later']} more for a short look. See: brain claim list --recheck")
+    if not_read := r["not_read"]:
+        out = (out or ["No finding waits for you. This does not say that the pages are correct."]) + [f"{not_read} {'page' if not_read == 1 else 'pages'} could not be read. This needs no decision. See: brain review list --all"]
     return "\n".join(out or ["No finding waits for you. This does not say that the pages are correct."])
+
+
+def _digest_text(r: dict) -> str:
+    out = [f"{r['from'][:10]} to {r['until'][:10]}", ""]
+    for name, title in (("now", "NOW"), ("before_upgrade", "BEFORE YOU UPGRADE"), ("when_relevant", "WHEN YOU HAVE TIME")):
+        if name == "now" or r[name]:
+            out.append(f"{title}: {len(r[name]) or 'nothing'}")
+        for x in r[name]:
+            out.append(f"   {'LEARN THE NEW RULE' if x['kind'] == 'recheck' else 'DECIDE'}: {x['text']}{' [' + ', '.join(x['projects']) + ']' if x['projects'] else ''}")
+            out.append(f"      {x['why']}{'. Skills that need it: ' + ', '.join(x['skills']) if x['skills'] else ''}. See: {x['command']}")
+    many = lambda n, one, more="": f"{n} {one if n == 1 else more or one + 's'}"
+    names = {"refresh": ("source to check, so this digest can miss changes", "sources to check, so this digest can miss changes"), "compare": ("claim to compare with a new text: ask your agent", "claims to compare with a new text: ask your agent"), "review": ("finding for your decision", "findings for your decision"),
+             "short_look": ("claim for a short look: only the words of a quote are gone", "claims for a short look: only the words of a quote are gone"), "learn": ("question or check is due", "questions or checks are due")}
+    out += [""] * bool(r["work"]) + [f"{many(x['count'], *names[x['what']])}. See: {x['command']}" for x in r["work"]]
+    out += ["", f"CHANGED: {len(r['changed']) or 'no source'}"]
+    for x in r["changed"]:
+        effect = f"{many(len(x['claims']), 'claim waits', 'claims wait')} for you" if x["claims"] else f"{many(x['to_compare'], 'claim')} not compared yet" if x["to_compare"] else "no open effect on your claims"
+        out.append(f"   {x['doc_id']} {'(private)' if x['private'] else words(x['title'])}: {many(x['sections'], 'section')}, {effect}{'. MOST OF THE OLD TEXT IS GONE' if x['review_page'] else ''}")
+    k, d = r["checked"], r["decided"]
+    out += [f"You decided: {d['affected']} affected, {d['unaffected']} not affected, {d['uncertain']} uncertain"] if any(d.values()) else []
+    out += ["", f"CHECKED: {k['in_period']} of {k['scheduled']} sources with a schedule{', ' + str(k['late']) + ' late' if k['late'] else ''}. {k['no_schedule']} web pages have no schedule. {k['claims_monitored']} of {k['claims']} claims are monitored."]
+    return "\n".join(out + (["\"Nothing\" means that no checked source shows a change. It does not mean that nothing changed. See: brain schedule coverage"] if k["claims_monitored"] < k["claims"] or not k["scheduled"] else []))
 
 
 def _effect_text(r: dict) -> str:
@@ -785,6 +817,8 @@ def _text(result: dict) -> str:
     if result.get("contract") == "ReviewStored/1":
         again = f"\n{len(result['read_again'])} pages changed while they were read: {', '.join(result['read_again'])}" if result["read_again"] else ""
         return f"{len(result['added'])} new findings, {len(result['known'])} known, {result['read']} pages read{again}\nSee: brain review list"
+    if result.get("contract") == "Digest/1":
+        return _digest_text(result)
     if result.get("contract") == "ReviewList/1":
         return _review_text(result)
     if result.get("contract") == "EffectReport/1":

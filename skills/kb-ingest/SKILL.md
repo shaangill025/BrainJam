@@ -1,6 +1,6 @@
 ---
 name: kb-ingest
-description: Add one source to the user's knowledge wiki. Use when the user says "add this to my knowledge base", "ingest this", asks if saved sources changed, or gives a saved article, documentation page or note to keep. Reads the source, discusses it, and updates existing wiki pages with exact quotes.
+description: Add one source to the user's knowledge wiki. Use when the user says "add this to my knowledge base", "ingest this", asks if saved sources changed or what changed this week, or gives a saved article, documentation page or note to keep. Reads the source, discusses it, and updates existing wiki pages with exact quotes.
 ---
 
 # Ingest one source
@@ -29,6 +29,7 @@ For an export with many items, such as X bookmarks from xarchive, run `brain imp
 
 When the user asks if sources changed, run `brain refresh --json`. It fetches the web pages that the wiki cites. Use `--all` only if the user asks for it.
    - For the sources that are due by their schedule, run `brain refresh --due --json`. `brain schedule list --json` shows what is due, and in `claims.not_monitored` the claims that no scheduled check covers. Nothing runs by itself, so say this if the user expects it.
+   - For "what changed this week" or a weekly check: `brain refresh --due --json`, then the comparison below, then `brain digest --json`. Give `now` first, then `before_upgrade`, and the rest as numbers. If `now` is empty, say in the same sentence how many claims are monitored (`checked`): without a check, no change can show.
    - `brain schedule coverage --json` shows what nobody watches: packages that the projects of the user name, skills, and claims. `suggest` has stored sources whose schedule would help. For a package with `why: "no_source"`, you can propose its official changelog, but store it only after the user agrees.
    - Propose a schedule for a source of a tracked claim, but run `brain schedule set weekly|monthly <source>` only after the user chose it.
    - `not_checked` does not mean unchanged. Report each one with its reason.

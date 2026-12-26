@@ -154,7 +154,7 @@ Semantic lint reads one domain at a time, and only pages that changed since the 
 - A page is not given again until it changes. If it changed while the model was reading, it is given again.
 - One trial with an agent and an invented wiki of six pages on 2026-12-26: it found the three planted problems (a contradiction, a quote that does not support its statement, an old study file), and it did not report two claims about different versions. One trial says nothing about the number of problems that an agent misses.
 - **Limit:** `brain` closes a finding because its text changed, not because the text is correct now.
-- The list also has the findings of `brain` itself: two sources with the same text, and pages that could not be read. The dashboard shows how many findings wait.
+- The list also has a finding of `brain` itself: two sources with the same text. Pages that could not be read need no decision, so they are only a number (`not_read`), and `--all` lists them. The first real vault had 847 of them, from old bookmarks, and they hid the rest. The dashboard shows how many findings wait.
 
 The application corrects only L01 for renamed pages and L02. All other corrections go through a run.
 
