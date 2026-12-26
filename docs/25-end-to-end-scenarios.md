@@ -208,7 +208,7 @@ Phase 5. Modules: core, learner, wiki.
 2. Diagnose with 3–5 questions without teaching.
 3. One question per turn.
 4. Record scored answers with assistance.
-5. Challenge a wrong model with a narrower question.
+5. After one wrong or two partly right answers about a skill, teach it before the next question.
 6. Integrative problem and unprompted recheck.
 7. Offer a wiki update for checked discoveries.
 
@@ -222,7 +222,7 @@ Phase 5. Modules: core, learner, wiki.
 | Evidence | The learner's exact answers. Paper quotes for corrections. |
 | Failure handling | If the session stops, recorded attempts stay. Learner errors never go to `wiki/`. |
 | User sees | What was shown, with what help, and the next check date |
-| **Pass condition** | The stored attempts equal the dialogue. A learner error is in no `wiki/` file. The answer after an explanation is not counted as delayed. |
+| **Pass condition** | The stored attempts equal the dialogue. A learner error is in no `wiki/` file. No question about a skill follows a wrong answer without a lesson, unless the learner asks for it. The answer after an explanation is not counted as delayed. |
 
 ## 10. Create a certification curriculum
 

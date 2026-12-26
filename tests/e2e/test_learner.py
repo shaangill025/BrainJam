@@ -284,6 +284,107 @@ def test_e2e_12_another_agent_continues(learner):
     assert x.b.sql("SELECT count(*) FROM item") == n  # a refused question is not stored
 
 
+TWO = [{"id": "a", "text": "Says that the limit is for inactivity"}, {"id": "b", "text": "Names the error"}]
+
+
+def test_e2e_09_a_lesson_comes_before_the_next_question(learner):
+    """One wrong or two partly correct answers about a skill, also about different points: brain gives out no new question until a lesson is recorded."""
+    x, said = learner, "It waits and then it stops."
+
+    def ask(s, *more, at, code=0, k=None):
+        return x("ask", "--new", x.file("Item/1", competency_id=k or x.k, form="explain", prompt="What happens?", criteria=TWO), "--session", s, *more, at=at, code=code)
+
+    def reply(q, s, a, b, at, **more):
+        r = x.answer(q["item_id"], s, said, ask=False, at=at, purpose="practice", criteria=[{"id": i, "met": m, **({"learner_quote": said} if m else {})} for i, m in (("a", a), ("b", b))], **more)
+        return r["attempt"]["lesson_first"]
+
+    def taught(at, *more):
+        x("taught", x.k, "--method", "worked example", "--reason", "a gap", *more, at=at)
+
+    s = x.session("socratic")
+    assert reply(ask(s, at=1), s, True, False, 1.1) is None  # partly correct once: a question about the missing part
+    assert reply(ask(s, at=1.2), s, False, True, 1.3) == "2 partly correct answers since the last lesson"  # another point is missing now
+    n = x.b.sql("SELECT count(*) FROM item")
+    assert ask(s, at=1.4, code=4) == "LESSON_FIRST" and x.b.sql("SELECT count(*) FROM item") == n
+    r = x("session", "resume", at=1.4)
+    assert r["lesson_first"] == [{"competency_id": x.k, "why": "2 partly correct answers since the last lesson"}] and r["next_focus"].startswith(f"Give a lesson about {x.k} first")
+    other = x("competency", "add", "Another skill", at=1.4)["competency_id"]
+    ask(s, at=1.4, k=other)  # only this skill waits for a lesson
+    taught(1.5, "--session", s)
+    q = ask(s, at=1.6)
+    assert x("session", "resume", at=1.6)["lesson_first"] == [] and reply(q, s, True, False, 1.7) is None  # the count starts again
+    assert reply(ask(s, at=1.8), s, False, False, 1.9) == "1 wrong answer and 1 partly correct answer since the last lesson"
+    taught(2, "--session", s)
+    assert reply(ask(s, at=2.1), s, False, False, 2.2) == "1 wrong answer since the last lesson"  # one is sufficient
+    old = q["item_id"]
+    assert x("ask", old, "--session", s, at=2.3, code=4) == "LESSON_FIRST"  # an old question too
+    assert reply(ask(s, "--no-lesson", at=2.4), s, True, True, 2.5) == "1 wrong answer since the last lesson"  # the user wanted to try again; the lesson is still open
+    # The question that waits is given out again after the lesson, and counts as answered without help
+    taught(2.6)
+    q = ask(s, at=2.7)
+    wrong = x.item(at=2.7)
+    x("ask", wrong, "--session", s, at=2.7)
+    bad = x.answer(wrong, s, "timeout=0", ask=False, at=2.8)["attempt"]
+    assert bad["lesson_first"] and q["item_id"] in x("session", "resume", at=2.8)["next_focus"] and "Give a lesson" in x("session", "resume", at=2.8)["next_focus"]
+    assert x("ask", q["item_id"], "--session", s, at=2.8, code=4) == "LESSON_FIRST"
+    assert x.grade(bad["attempt_id"], "c", "it was right", at=2.9)[0] == 0 and x("session", "resume", at=2.9)["lesson_first"] == []  # the user corrected the grade
+    # These modes have their own order
+    for mode in ("drill", "exam", "relearn"):
+        s = x.session(mode, at=3)
+        assert reply(ask(s, at=3), s, False, False, 3.1) is None and ask(s, at=3.2)
+    s = x.session("practice", at=4)
+    assert reply(ask(s, at=4), s, False, False, 4.1) and ask(s, at=4.2, code=4) == "LESSON_FIRST"
+
+
+def test_e2e_09_another_skill_is_next_after_a_lesson(learner):
+    x, said = learner, "It waits and then it stops."
+    other = x("competency", "add", "Another skill")["competency_id"]
+
+    def turn(at, met, k=x.k):
+        q = x("ask", "--new", x.file("Item/1", competency_id=k, form="explain", prompt="What happens?", criteria=RUBRIC), "--session", s, at=at)
+        r = x.answer(q["item_id"], s, said, ask=False, at=at + 0.01, purpose="practice", criteria=[{"id": "a", "met": met, **({"learner_quote": said} if met else {})}])
+        return r["attempt"]["lesson_first"], r["attempt"]["change_skill"]
+
+    def lesson(at):
+        x("taught", x.k, "--session", s, "--method", "contrast", "--reason", "a gap", at=at)
+
+    s = x.session("socratic")
+    assert turn(1, True) == (None, None)
+    lesson(1.1)  # a short explanation after a correct answer is not a lesson
+    assert turn(1.2, True) == (None, None) and turn(1.3, False)[1] is None
+    lesson(1.4)
+    assert x("session", "resume", at=1.4)["change_skill"] == []  # first one question about the lesson
+    assert "Ask about another skill now" in turn(1.5, True)[1] and "come back later" in turn(1.6, True)[1]  # it stays until it happens
+    assert turn(1.7, True, other) == (None, None)
+    r = x("session", "resume", at=1.7)
+    assert r["change_skill"] == [] and turn(1.8, True) == (None, None)
+    # Two lessons that did not help
+    assert turn(2, False)[1] is None
+    lesson(2.1)
+    assert turn(2.2, False)[1] is None  # one lesson did not help: a second one, in another way
+    lesson(2.3)
+    first, change = turn(2.4, False)
+    assert first == "1 wrong answer since the last lesson" and change == "2 lessons in this session did not help. Leave this skill for another day"
+    r = x("session", "resume", at=2.5)
+    assert r["change_skill"] == [{"competency_id": x.k, "why": change}] and r["next_focus"].startswith(other)  # not a third lesson
+    x("competency", "retire", other, at=2.6)
+    assert x("session", "resume", at=2.6)["next_focus"] == f"{x.k}: {change}. Take another skill, or end the session"
+    s = x.session("socratic", at=30)
+    assert turn(30, True) == (None, None)  # another day starts again
+
+
+def test_a_question_asks_for_one_thing(learner):
+    x, s = learner, learner.session("socratic")
+    three = [*TWO, {"id": "c", "text": "Says that it is not certain"}]
+
+    def ask(session, criteria, form="explain", code=0):
+        return x("ask", "--new", x.file("Item/1", competency_id=x.k, form=form, prompt="What happens?", criteria=criteria), "--session", session, code=code)
+
+    n = x.b.sql("SELECT count(*) FROM item")
+    assert ask(s, three, code=1) == "TOO_MANY_POINTS" and x.b.sql("SELECT count(*) FROM item") == n
+    assert ask(s, TWO) and ask(s, [*TWO, {**three[2], "required": False}]) and ask(s, three, "design") and ask(x.session("exam"), three)
+
+
 def test_records_cannot_change(learner):
     history(learner, FOUR)
     before = learner("show", learner.k)

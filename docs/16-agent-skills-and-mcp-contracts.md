@@ -66,7 +66,7 @@ brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] | competency retire SKILL
-brain learner session start --mode MODE | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION | attempt add FILE
+brain learner session start --mode MODE | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION [--no-lesson] | attempt add FILE
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
 brain learner export FOLDER                    brain learner import FOLDER [--drop-missing]
 brain learner context  (not built)
