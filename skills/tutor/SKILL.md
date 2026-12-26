@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, says how many minutes they have, asks what is due today, or asks what they must learn again after a source changed. Not for a quick factual question.
+description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, says how many minutes they have, asks what is due today, or asks what is left to learn. Not for a quick factual question.
 ---
 
 # Teach one topic
@@ -13,7 +13,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 - Run `brain learner status --json`. If `brain` is missing or not set up, say that nothing will be recorded, and teach without it. Do not ask the user to set up a wiki.
 - If the user names a time ("I have 30 minutes") and no topic, use the plan below. With a topic, teach that topic.
 - Without a time, `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
-- If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the short recheck below. The user decides.
+- If a skill in `status` has `"currency": "needs_recheck"`, say so in one line and offer the recheck of the `relearn` skill. The user decides.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
 
@@ -205,7 +205,7 @@ Do the choices in this order. Start a new session with the `mode` of the choice,
 
 | `kind` | What to do |
 |---|---|
-| `source_changed` | The recheck below. If `why` says "only the question", do steps 1 to 3 and do not teach |
+| `source_changed` | The `relearn` skill. If `why` says "only the question", ask its first question and do not teach |
 | `forgotten`, `skill_check`, `recall` | The reviews below |
 | `misconception` | Do what its `needs` says: section "Wrong ideas". The `mode` is `socratic` if it needs a correction |
 | `practice` | One new practical task without help, with the purpose `check`, that gives what `why` says is needed. Give feedback after it |
@@ -219,7 +219,7 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 
 | `kind` | What to do |
 |---|---|
-| `source_changed` | The recheck below, in its own session |
+| `source_changed` | The `relearn` skill, in its own session |
 | `forgotten` | The last check was not correct. Ask a new question about the same point, with the purpose `delayed` |
 | `misconception` | Do what its `needs` says: section "Wrong ideas". For a correction, use a `socratic` session. One good practical question can also be the skill check |
 | `skill_check` | Ask a **new** question that applies the skill, with the purpose `delayed`. Do not repeat an old one |
@@ -231,16 +231,7 @@ For a fact that the learner must know by heart, such as a name, a default or a c
 
 ## Recheck after a source change
 
-The world changed, not the learner. So the level stays, and you teach only the difference.
-
-1. `brain learner recheck list --json` gives the open checks. `claims` says which rule changed (`text`), what replaced it (`now`), and why. Read the change: `brain change show <to_rev> --json`. Start with `--mode relearn`. `projects` says which projects of the user have the new version now, and `why`. Tell the user after the probe, not before it. `unknown` does not mean that a project is safe.
-2. **Probe.** Do not say that a rule changed. Ask a new question for which the old rule gives a wrong answer. Do not use an old question. The question needs the claim in `"claims"`: use the ID in `now`, or `claim_id` if `now` is null. The answer needs `"purpose": "reassessment"`, and `"subject_version"` if the check has a `target_version`: the version that your question names.
-3. If the answer is right without help, `brain` closes the check. Do not teach. If a check has more than one claim, ask about each claim with `"answered": false`.
-4. If it is wrong, say it in this order: the old rule, why it is wrong now, the new rule, from which version, and where it is in the source. Record it: `brain learner taught … --method contrast`.
-5. Practise with cases of the old and the new version in turn. The learner first says which rule applies. Use the purpose `reassessment` here too, so an error does not lower the level, but leave `"claims"` out of these questions, so they cannot close the check.
-6. Ask a **new** question as in step 2, without help. Then run `status` and say what `last_recheck` says. If `delayed_check_pending` is true, propose another day: `due` shows it then.
-
-Name the skills in `may_be_affected`, but do not test them for this reason. If the user does not want a check, give them `brain learner recheck waive <id> --reason "…"`. They run it in a terminal, you cannot.
+The world changed, not the learner: the level stays, and only the difference is taught. Follow the `relearn` skill for this ([relearn](../relearn/SKILL.md)), in a session of its own. Do not tell the user what changed before its first question. If you do not have that skill, say so, and do not recheck by your own rules: a wrong step can close a check without proof.
 
 ## The map
 

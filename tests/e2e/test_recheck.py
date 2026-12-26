@@ -1,4 +1,8 @@
 """A source change opens a check for the skills that need it, and an answer closes it (E2E-15 second half, 16, 17)."""
+import subprocess
+import sys
+from pathlib import Path
+
 import jsonschema
 import pytest
 from test_candidates import A, B, C, E, GONE, NEW, PKG, claim, compare, lib, propose  # noqa: F401
@@ -126,6 +130,44 @@ def test_e2e_17_only_the_right_answer_closes_it(x, site):
     assert status(x)["delayed_check_pending"] is False and status(x)["last_recheck"]["status"] == "satisfied"
     # after the check, a wrong answer counts again, also with this purpose
     assert probe(x, met=False, at=NOW + 50, error_kind="misconception")["competencies"][0]["demonstrated_level"] == 3
+
+
+def test_e2e_16_what_comes_next(x, site):
+    """The agent reads the next step from the list, so it can stop at any point and continue."""
+    k = x("competency", "add", "Configure a client", "--requires", B, "--requires", C)["competency_id"]
+    climb(x, k, [])
+    release(x, site, B, C)
+    decide(x, C)
+    decide(x, B)
+
+    def steps(at):
+        return {c["claim_id"]: c["next"] for r in rechecks(x, k, at=at) for c in r["claims"]}
+
+    def lesson(at):
+        x("taught", k, "--method", "contrast", "--reason", "the old rule", at=at)
+
+    assert steps(NOW + 1) == {B: "probe", C: "probe"}
+    x.judged(x.item("explain", criteria=RUBRIC, competency_id=k, claims=[C], at=NOW + 1), x.session(at=NOW + 1), False, purpose="practice", at=NOW + 1)
+    assert steps(NOW + 1.5)[C] == "probe"  # an answer with another purpose says nothing about the change
+    probe(x, met=False, k=k, at=NOW + 2)
+    assert steps(NOW + 3) == {B: "probe", C: "teach"}
+    lesson(NOW + 3)
+    assert steps(NOW + 4) == {B: "probe", C: "check"}
+    probe(x, met=False, k=k, claims=[], at=NOW + 4)  # practice names no claim, so an error here does not ask for a second lesson
+    assert steps(NOW + 5)[C] == "check"
+    probe(x, met=False, k=k, at=NOW + 5)  # the lesson did not help
+    assert steps(NOW + 6)[C] == "teach"
+    lesson(NOW + 6)
+    probe(x, k=k, at=NOW + 7, assistance="hinted")
+    assert steps(NOW + 8)[C] == "check"  # it was right, but with help
+    probe(x, k=k, at=NOW + 8)
+    assert steps(NOW + 9) == {B: "probe", C: None}
+    key = probe(x, k=k, claims=[B], met=False, at=NOW + 9)["attempt"]["attempt_id"]
+    assert steps(NOW + 9.5)[B] == "teach" and x.grade(key, "s", "a typing error", at=NOW + 9.5)[0] == 0
+    assert steps(NOW + 10)[B] == "check"  # the user says that it was a slip, so it needs no lesson
+    out = subprocess.run([Path(sys.executable).parent / "brain", "learner", "recheck", "list", k], capture_output=True, text=True, env={**x.b.env, **x.env(NOW + 10)}, check=True).stdout
+    assert "(next: one new question)" in out
+    assert probe(x, k=k, claims=[B], at=NOW + 10)["competencies"][0]["last_recheck"]["status"] == "satisfied" and steps(NOW + 11) == {}
 
 
 def test_only_the_user_can_waive_a_check(x, site):

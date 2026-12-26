@@ -508,12 +508,15 @@ def _project_text(r: dict) -> str:
     return "\n".join(out + ([f"Removed: {r['removed']}. The folder did not change."] if "removed" in r else [])) or "No project is registered"
 
 
+NEXT = {None: "", "probe": " (nobody asked you about it yet)", "teach": " (next: a short lesson)", "check": " (next: one new question)"}
+
+
 def _recheck_text(r: dict) -> str:
     out = []
     for x in r["rechecks"]:
         out += [f"{x['reassessment_id']} {x['release']}{URGENCY[x['urgency']]}", *(f"   {line}" for line in _level_text(x["competency"])[:2])]
         for k in x["claims"]:
-            out.append(f"   {'answered' if k['answered'] else 'CHANGED'}: {k['text'] or k['claim_id']}" + (f" NOW: {k['now']['text']}" if k["now"] else ""))
+            out.append(f"   {'answered' if k['answered'] else 'CHANGED'}: {k['text'] or k['claim_id']}" + (f" NOW: {k['now']['text']}" if k["now"] else "") + NEXT[k["next"]])
             out.append(f"      {k['to_rev']}: {words(k['reason'] + (' (' + k['section'] + ')' if k['section'] else ''))}")
         out += _projects_text(x["projects"])
         out += [f"   may be affected too: {k['statement']}" for k in x["may_be_affected"]]
