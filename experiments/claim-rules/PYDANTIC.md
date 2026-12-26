@@ -37,6 +37,17 @@ Both libraries together:
 - **One alarm was an error of the program.** For V11, only the format changed (`_merged_` to `*merged*`), but the claim was shown first and without a reason. The result keeps this error. It was corrected after the result was written down. The same answers then give 7 false alarms in "read first", and still 25 of 25.
 - **The task is very long:** 843,000 characters for 26 pages. The agent used about 370,000 tokens. A reader with a smaller context cannot do this in one piece.
 
+## The same test with a shorter task, 2026-12-26
+
+`brain change compare` now leaves out long parts that are equal in both versions. One new run of the same model, with the same instruction (`answers/pydantic.opus-short-task.json`):
+
+| Task | Characters | Tokens of the agent | Affected found | Other answers |
+|---|---|---|---|---|
+| Complete sections | 843,000 | 367,000 | 25 of 25 | |
+| Changed lines and three lines around them | 510,000 | 298,000 | 25 of 25 | The same for all 100 claims |
+
+This set was known when the change was made, so this is a check that nothing was lost, and not a new independent test. There was one run for each task.
+
 ## What the result does not say
 
 - **It does not say that the program finds everything.** The chosen claims were written near changes that the writer saw in the same pages and the same changelog that the program reads. A change that no page and no entry names cannot be in this set, and the program would miss it. In Uvicorn, 4 of 24 were missed.

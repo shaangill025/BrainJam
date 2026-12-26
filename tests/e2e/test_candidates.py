@@ -158,6 +158,26 @@ def test_alarms_are_sorted_and_none_is_hidden(lib, site):
     assert decide(lib, A, "affected")["read"] == "first" and decide(lib, B, "unaffected")["read"] is None and read() == [(A, "first"), (C, "first")]
 
 
+def test_a_task_leaves_out_long_equal_parts(lib, site):
+    rows = [f"- Setting number {n} has its own words." for n in range(40)]
+    long = lambda **new: "\n".join(new.get(f"r{n}", r) for n, r in enumerate(rows))
+    page = lambda text, few="- One.\n- Two.\n- Three.": {**DOC, "Settings": text, "Few": few}
+    doc = lib("ingest", put(site, page(long()), "/long.md"), "--subject", PKG)["doc_id"]
+    lib.w.add(1, claim(lib.w, E, rows[30][2:], rev=doc + ".r1"))
+    put(site, page(long(r10="- Setting ten is removed.", r12="", r39="- The last one needs a password now."), "- One.\n- Two.\n- Four."), "/long.md")
+    new = run(lib, doc)["changed"][0]["to_rev"]
+    parts = {s["section"]: s for c in compare(lib)["changes"] for s in c["sections"]}
+    old, now = (parts["Settings"][k].split("\n") for k in ("untrusted_old", "untrusted_new"))
+    assert parts["Settings"]["cut"] and not parts["Few"]["cut"] and "- One." in parts["Few"]["untrusted_new"]
+    assert {rows[10], rows[12], rows[39]} <= set(old) and {"- Setting ten is removed.", "- The last one needs a password now."} <= set(now)  # each change is there
+    assert {rows[n] for n in (7, 8, 9, 11, 13, 14, 15, 36, 37, 38)} <= set(old) & set(now) and not {rows[n] for n in (6, 16, 30, 35)} & set(old + now)
+    gaps = [int(x.split()[0][1:]) for x in now if x.endswith("without a change are not shown]")]
+    assert len(gaps) == 2 and gaps[-1] == 20 and [x for x in old if x.startswith("[")] == [x for x in now if x.startswith("[")]
+    # an answer can quote what is shown
+    r = propose(lib, compare(lib), eeeeeeee={"verdict": "affected", "rev": new, "quote": "The last one needs a password now."})
+    assert r["affected"] == [E]
+
+
 def test_a_new_form_of_a_quote_is_no_alarm(lib, site):
     """Found with a real release: `_merged_` became `*merged*`, and another section of the page changed. The claim was shown first, without a reason."""
     quote = next(e["quote"] for e in claims(lib.w, "show", B)[B]["evidence"])
