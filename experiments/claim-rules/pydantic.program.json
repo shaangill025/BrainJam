@@ -1,0 +1,702 @@
+{
+ "V01": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V02": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V03": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "Pydantic still does no validation or cache invalidation for the computed property."
+ },
+ "V04": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V05": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V06": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V07": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "The requirements for pickling a dynamic model are the same."
+ },
+ "V08": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V09": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V10": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "Configuration is still not propagated to nested Pydantic models; propagation applies only to stdlib types."
+ },
+ "V11": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V12": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V13": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V14": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V15": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V16": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V17": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V18": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V19": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V20": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V21": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V22": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V23": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V24": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V25": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V26": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V27": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "Nested models still keep their own configuration, although the strict mode text was rewritten."
+ },
+ "V28": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V29": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V30": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V31": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V32": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V33": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V34": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V35": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V36": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "Field-specific metadata is still not allowed in named aliases; a warning is now emitted for invalid use."
+ },
+ "V37": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V38": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V39": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V40": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V41": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V42": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "The page still says that `Any` is used unless `init_typed` or strict mode is set."
+ },
+ "V43": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V44": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "A datetime must still have a zero time component to be valid as a date."
+ },
+ "V45": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V46": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V47": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V48": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V49": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "V50": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "It stays correct that 2.11 dropped Python 3.8."
+ },
+ "T01": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "pydantic-core is now developed in the main pydantic repository since 2.13, not in its own repository."
+ },
+ "T02": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "pydantic-core moved past the 2.33 series (2.35.1, then 2.40.1) and was then merged into the pydantic repository."
+ },
+ "T03": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The new `val_temporal_unit` configuration value controls if numbers are read as seconds or milliseconds, so the range rule is not the only behaviour."
+ },
+ "T04": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T05": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The code for a bare `@field_validator` is now `decorator-missing-arguments`, not `validator-no-fields`."
+ },
+ "T06": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "New config options (`ser_json_temporal`, with 'seconds' and 'milliseconds' modes) can give numeric timestamps, so a custom serializer is no longer necessary."
+ },
+ "T07": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The code for non-string field names is now `decorator-invalid-fields`, not `validator-invalid-fields`."
+ },
+ "T08": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "An unsuitable input for a NamedTuple now gives the error type `named_tuple_type`, not `arguments_type`."
+ },
+ "T09": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "A new option (`preserve_empty_path`) can keep the URL without the added trailing slash."
+ },
+ "T10": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The `field_name` argument is no longer passed to the validator function schema; `info.field_name` is available without it."
+ },
+ "T11": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T12": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "The fix for the MRO is only planned for V3."
+ },
+ "T13": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "The signature now uses the field name and not the alias when `validate_by_alias` is `False`."
+ },
+ "T14": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Constraints on a whole field such as `int | None` are now documented as supported and are applied to the non-None member; the warning was removed."
+ },
+ "T15": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "Support for eval_type_backport was removed in 2.14."
+ },
+ "T16": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T17": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "A newer config option, `ser_json_temporal`, now controls the JSON format of temporal types, and the `ser_json_timedelta` example was removed."
+ },
+ "T18": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Since 2.13 `polymorphic_serialization` (config or runtime) is the recommended way to dump subclass fields, in place of serialize-as-any."
+ },
+ "T19": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "The validation methods now have an `extra` argument, so the behaviour can also be set per validation call."
+ },
+ "T20": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "uncertain",
+  "reason": "The documentation still says that the mix is not supported, but 2.14 fixed the loss of a `json_schema_extra` dict when a callable follows it in `Annotated`, so the texts do not agree."
+ },
+ "T21": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "`__pydantic_config__` is still a documented way to configure a TypedDict."
+ },
+ "T22": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Fraction instances are kept as is, only integers, floats, strings and Decimals go to the constructor, and other types (`fraction_type`) and large exponents are rejected."
+ },
+ "T23": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "Cyclic data still gives a ValidationError of type `recursion_loop`."
+ },
+ "T24": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The plugin no longer uses explicit `Any`, and the note about the `disallow_any_explicit` workaround was removed."
+ },
+ "T25": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T26": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Validation JSON schemas now use the field names also when the config sets `validate_by_alias` to `False`."
+ },
+ "T27": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T28": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "The `pydantic.v1` namespace now corresponds to 1.10.26."
+ },
+ "T29": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T30": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "Since 2.13 a root model with a `Literal` root type is also accepted for the discriminator field."
+ },
+ "T31": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T32": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The repr now shows the offset in seconds, `TzInfo(9000)`, not `TzInfo(+02:30)`."
+ },
+ "T33": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T34": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Quotes or the future import are only necessary on Python 3.13 and lower; Python 3.14 and later do not need them."
+ },
+ "T35": {
+  "label": "unaffected",
+  "read": "later",
+  "words_gone": true,
+  "answer": "unaffected",
+  "reason": "The default is still to dump only the fields of the annotated type; the new polymorphic option is off by default."
+ },
+ "T36": {
+  "label": "uncertain",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The statement about a yearly major release was removed from the version policy and only a V3 release without a schedule is described."
+ },
+ "T37": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "Python 3.14 (2.12) and 3.15 (2.14) are now supported, so 3.13 is not the newest."
+ },
+ "T38": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The new `polymorphic_serialization` config setting makes this the default without overriding the dump methods, and the override recipe was removed."
+ },
+ "T39": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T40": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T41": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T42": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Only floats are first converted to strings; strings, integers and three-element tuples go directly to the `Decimal` constructor and booleans are rejected."
+ },
+ "T43": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The six-month support window was replaced: only the latest mypy version is supported and tested."
+ },
+ "T44": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T45": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The import warning for experimental features was removed in 2.12, so no filter is necessary."
+ },
+ "T46": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The minimum Python version is now 3.10; support for Python 3.9 was dropped in 2.14."
+ },
+ "T47": {
+  "label": "unaffected",
+  "read": null,
+  "words_gone": false,
+  "answer": "unaffected",
+  "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+ },
+ "T48": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": false,
+  "answer": "affected",
+  "reason": "Since 2.13 the default factory of a private attribute can also take the validated model data as an argument."
+ },
+ "T49": {
+  "label": "unaffected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "Since 2.14 `__namespace__` is recommended in place of `__validators__`."
+ },
+ "T50": {
+  "label": "affected",
+  "read": "first",
+  "words_gone": true,
+  "answer": "affected",
+  "reason": "The new `exclude_if` parameter of `Field()` excludes a field depending on its value."
+ }
+}

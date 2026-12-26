@@ -2,7 +2,49 @@
 
 Question: does the program, as it is used now, name the claims that a new release makes wrong? This is BL-62, and the checkpoint before step 2 of [ADR-0023](../../docs/adr/0023-full-go-for-currency-in-daily-use.md).
 
-**Status: plan. It was committed before the first claim was written.**
+**Result, 2026-12-26: the program found 25 of 25 affected claims. The limit was 75%, so step 2 starts.** The number is probably too good: read "What the result does not say".
+
+The plan below was committed before the first claim was written (`3bc2f36`), the claims before their labels (`dc5ba35`), and the labels before the run (`5922ba8`).
+
+## Result
+
+100 claims: 25 affected, 74 still correct, 1 uncertain. The two label agents agreed on 96 (kappa 0.90). A third agent decided the other four.
+
+| All claims | Affected found | False alarms | Correct alarms |
+|---|---|---|---|
+| **Read first or later (main number)** | **25 of 25** (0.87 to 1.00) | 28 of 74 | 25 of 53 |
+| Read first | 25 of 25 | 8 of 74 | 25 of 33 (0.59 to 0.87) |
+| Read later: only the words are gone | 0 of 25 | 20 of 74 | **0 of 20** |
+| Answers of the model alone | 25 of 25 | 7 of 74 | 25 of 32 |
+| Lost words alone, without a model | 16 of 25 | 26 of 74 | 16 of 42 |
+
+| Blind claims (50, none is affected) | False alarms |
+|---|---|
+| Read first | 1 |
+| Read later | 15 |
+| Answers of the model alone | 0 |
+
+Both libraries together:
+
+| | Affected | Read first found | Read later found | Alarms in "read later" | Correct ones |
+|---|---|---|---|---|---|
+| Uvicorn | 24 | 18 | 2 | 9 | 2 |
+| Pydantic | 25 | 25 | 0 | 20 | 0 |
+| Together | 49 | 43 | 2 | 29 | **2** |
+
+- **"Read later" makes much work for little.** 21 of the 90 blind claims of both libraries are in this group, and none of them is affected. The user decides what happens with it.
+- **The false alarms of the model are not random.** In six of its seven, the library got a new option or a new recommended way, and the old way still works. The label rules call this still correct, but some users want to know it. In the seventh (T20), the model said `uncertain`.
+- **One alarm was an error of the program.** For V11, only the format changed (`_merged_` to `*merged*`), but the claim was shown first and without a reason. The result keeps this error.
+- **The task is very long:** 843,000 characters for 26 pages. The agent used about 370,000 tokens. A reader with a smaller context cannot do this in one piece.
+
+## What the result does not say
+
+- **It does not say that the program finds everything.** The chosen claims were written near changes that the writer saw in the same pages and the same changelog that the program reads. A change that no page and no entry names cannot be in this set, and the program would miss it. In Uvicorn, 4 of 24 were missed.
+- There are 25 affected claims, not the 30 of the plan. No claims were added.
+- None of the blind claims is affected, so there is no number for how many affected ones the program finds in normal notes.
+- All agents are models of one company, and two of them are the model that also did the run. They can share errors. No person has checked a label.
+- The models can know these releases from their training. The run had only the texts of the task, but this knowledge can have helped.
+- There was one run.
 
 ## What is tested
 

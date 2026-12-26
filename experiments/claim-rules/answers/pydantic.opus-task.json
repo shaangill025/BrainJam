@@ -1,0 +1,571 @@
+{
+ "contract": "ComparisonResult/1",
+ "task": "698f3f912463c50a",
+ "verdicts": [
+  {
+   "claim_id": "clm-2gxz7cgg",
+   "verdict": "affected",
+   "reason": "The code for a bare `@field_validator` is now `decorator-missing-arguments`, not `validator-no-fields`.",
+   "rev": "res_4b6927d5fee4.r2",
+   "quote": "except PydanticUserError as exc_info: assert exc_info.code == 'decorator-missing-arguments'"
+  },
+  {
+   "claim_id": "clm-2nkjntay",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-2sa4bu2c",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-2wsc2kif",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-2xscss6x",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-3ggtksos",
+   "verdict": "affected",
+   "reason": "The repr now shows the offset in seconds, `TzInfo(9000)`, not `TzInfo(+02:30)`.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "{'dt': datetime.datetime(2032, 4, 23, 10, 20, 30, 400000, tzinfo=TzInfo(9000))}"
+  },
+  {
+   "claim_id": "clm-3yergiig",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-3zjjxb4c",
+   "verdict": "affected",
+   "reason": "Quotes or the future import are only necessary on Python 3.13 and lower; Python 3.14 and later do not need them.",
+   "rev": "res_a5b060f2952e.r2",
+   "quote": "Since Python 3.14, Python does not *eagerly* evaluate annotations anymore"
+  },
+  {
+   "claim_id": "clm-43ctoxie",
+   "verdict": "affected",
+   "reason": "The `field_name` argument is no longer passed to the validator function schema; `info.field_name` is available without it.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Do not provide `field_name` in validator core schemas"
+  },
+  {
+   "claim_id": "clm-5qg7hbwk",
+   "verdict": "unaffected",
+   "reason": "`__pydantic_config__` is still a documented way to configure a TypedDict."
+  },
+  {
+   "claim_id": "clm-6chbjqvv",
+   "verdict": "affected",
+   "reason": "Only floats are first converted to strings; strings, integers and three-element tuples go directly to the `Decimal` constructor and booleans are rejected.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "Strings, integers and three-element tuples are validated using the"
+  },
+  {
+   "claim_id": "clm-6o53zzga",
+   "verdict": "affected",
+   "reason": "Since 2.13 the default factory of a private attribute can also take the validated model data as an argument.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Allow default factories of private attributes to take validated model data"
+  },
+  {
+   "claim_id": "clm-6obdydgp",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-6tfsxytj",
+   "verdict": "affected",
+   "reason": "The validation methods now have an `extra` argument, so the behaviour can also be set per validation call.",
+   "rev": "res_0abd07c91344.r2",
+   "quote": "that will override the `extra` configuration value of the model for that validation call"
+  },
+  {
+   "claim_id": "clm-7rg7rsso",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-a3cyllzi",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ajqkvurn",
+   "verdict": "affected",
+   "reason": "Since 2.13 `polymorphic_serialization` (config or runtime) is the recommended way to dump subclass fields, in place of serialize-as-any.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "In most cases, you will want to use the [polymorphic serialization](#polymorphic-serialization) behavior instead."
+  },
+  {
+   "claim_id": "clm-aqbe5yqe",
+   "verdict": "unaffected",
+   "reason": "A datetime must still have a zero time component to be valid as a date."
+  },
+  {
+   "claim_id": "clm-atatfnch",
+   "verdict": "affected",
+   "reason": "The new `polymorphic_serialization` config setting makes this the default without overriding the dump methods, and the override recipe was removed.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "Configuration level: use the [`polymorphic_serialization`][pydantic.config.ConfigDict.polymorphic_serialization] setting"
+  },
+  {
+   "claim_id": "clm-axogwczn",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-bli75aoe",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-cbfp2zto",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-cwwd2bvn",
+   "verdict": "affected",
+   "reason": "New config options (`ser_json_temporal`, with 'seconds' and 'milliseconds' modes) can give numeric timestamps, so a custom serializer is no longer necessary.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Add configuration options for validation and JSON serialization of temporal types"
+  },
+  {
+   "claim_id": "clm-d2uyu54l",
+   "verdict": "affected",
+   "reason": "The signature now uses the field name and not the alias when `validate_by_alias` is `False`.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Use the field name in `__signature__` when `validate_by_alias` is`False`"
+  },
+  {
+   "claim_id": "clm-d6ib5lxc",
+   "verdict": "affected",
+   "reason": "The import warning for experimental features was removed in 2.12, so no filter is necessary.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Remove runtime warning for experimental features"
+  },
+  {
+   "claim_id": "clm-d6nfnhwa",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-dafdbufe",
+   "verdict": "affected",
+   "reason": "pydantic-core is now developed in the main pydantic repository since 2.13, not in its own repository.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "repository was merged inside the main `pydantic` one"
+  },
+  {
+   "claim_id": "clm-di52zqzj",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ditkblae",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-doe7qgq6",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-e2fe5d4i",
+   "verdict": "affected",
+   "reason": "Fraction instances are kept as is, only integers, floats, strings and Decimals go to the constructor, and other types (`fraction_type`) and large exponents are rejected.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "Integers, floats, strings and [`decimal.Decimal`][] instances are validated using the"
+  },
+  {
+   "claim_id": "clm-f3twnpam",
+   "verdict": "unaffected",
+   "reason": "Cyclic data still gives a ValidationError of type `recursion_loop`."
+  },
+  {
+   "claim_id": "clm-fcjjuqfj",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-fwerrbly",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-giil53d7",
+   "verdict": "affected",
+   "reason": "pydantic-core moved past the 2.33 series (2.35.1, then 2.40.1) and was then merged into the pydantic repository.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Bump `pydantic-core` to v2.40.1 by @Viicos"
+  },
+  {
+   "claim_id": "clm-gyrxyrbl",
+   "verdict": "affected",
+   "reason": "Since 2.14 `__namespace__` is recommended in place of `__validators__`.",
+   "rev": "res_0abd07c91344.r2",
+   "quote": "It is now recommended to use `__namespace__` instead of `__validators__`, which will be deprecated in v3."
+  },
+  {
+   "claim_id": "clm-hfvhqd3r",
+   "verdict": "affected",
+   "reason": "Support for eval_type_backport was removed in 2.14.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Remove support for `eval_type_backport()` by @Viicos"
+  },
+  {
+   "claim_id": "clm-hsv42lwz",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-hvo7ot4t",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-i25a6pe4",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-i7r5c6rl",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-igximqio",
+   "verdict": "affected",
+   "reason": "The new `val_temporal_unit` configuration value controls if numbers are read as seconds or milliseconds, so the range rule is not the only behaviour.",
+   "rev": "res_d814216056fc.r2",
+   "quote": "See the [`val_temporal_unit`][pydantic.ConfigDict.val_temporal_unit] configuration value for more details."
+  },
+  {
+   "claim_id": "clm-j3c7arst",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-j3kkh6bi",
+   "verdict": "affected",
+   "reason": "Since 2.13 a root model with a `Literal` root type is also accepted for the discriminator field.",
+   "rev": "res_03c8a02def88.r2",
+   "quote": "with a [`Literal`][typing.Literal] root type can be used in place of [`Literal`][typing.Literal] types"
+  },
+  {
+   "claim_id": "clm-jept77ar",
+   "verdict": "affected",
+   "reason": "The new `exclude_if` parameter of `Field()` excludes a field depending on its value.",
+   "rev": "res_ebf422a3c5da.r2",
+   "quote": "At the field level, the `exclude` and `exclude_if` parameters can be used"
+  },
+  {
+   "claim_id": "clm-jhy4ram2",
+   "verdict": "unaffected",
+   "reason": "The page still says that `Any` is used unless `init_typed` or strict mode is set."
+  },
+  {
+   "claim_id": "clm-jvwub5fy",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-lih7icof",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-loxdu3tc",
+   "verdict": "affected",
+   "reason": "Validation JSON schemas now use the field names also when the config sets `validate_by_alias` to `False`.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Use the field name in validation JSON schemas when `validate_by_alias` is `False`"
+  },
+  {
+   "claim_id": "clm-lzx4er7u",
+   "verdict": "unaffected",
+   "reason": "Field-specific metadata is still not allowed in named aliases; a warning is now emitted for invalid use."
+  },
+  {
+   "claim_id": "clm-mbbe7bxi",
+   "verdict": "affected",
+   "reason": "The minimum Python version is now 3.10; support for Python 3.9 was dropped in 2.14.",
+   "rev": "res_695bf456aef8.r2",
+   "quote": "If you've got Python 3.10+ and `pip` installed, you're good to go."
+  },
+  {
+   "claim_id": "clm-mx6snber",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-myoju6eu",
+   "verdict": "unaffected",
+   "reason": "It stays correct that 2.11 dropped Python 3.8."
+  },
+  {
+   "claim_id": "clm-o4fokkbz",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-o5fet7ur",
+   "verdict": "unaffected",
+   "reason": "The default is still to dump only the fields of the annotated type; the new polymorphic option is off by default."
+  },
+  {
+   "claim_id": "clm-ogfvggy5",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ootwekaw",
+   "verdict": "unaffected",
+   "reason": "The fix for the MRO is only planned for V3."
+  },
+  {
+   "claim_id": "clm-otxguznk",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-owvvexb2",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-pxecjuna",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-pzfa5vws",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-q46gr45p",
+   "verdict": "affected",
+   "reason": "An unsuitable input for a NamedTuple now gives the error type `named_tuple_type`, not `arguments_type`.",
+   "rev": "res_d7835e87129e.r2",
+   "quote": "This error is raised when the input value is not valid for a named tuple field"
+  },
+  {
+   "claim_id": "clm-qbmrpz2i",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-qduq2cuj",
+   "verdict": "affected",
+   "reason": "Constraints on a whole field such as `int | None` are now documented as supported and are applied to the non-None member; the warning was removed.",
+   "rev": "res_06412b070342.r2",
+   "quote": "the constraints will be automatically applied to the remaining type(s) of the union"
+  },
+  {
+   "claim_id": "clm-qfz3z45y",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-qtlq45zq",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-qtxvarl3",
+   "verdict": "affected",
+   "reason": "The plugin no longer uses explicit `Any`, and the note about the `disallow_any_explicit` workaround was removed.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Avoid using explicit `Any` in the Mypy plugin"
+  },
+  {
+   "claim_id": "clm-qx4gsccp",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-rc5sb62o",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-rck75z2m",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-rgarqbqf",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-rkmsaf2a",
+   "verdict": "uncertain",
+   "reason": "The documentation still says that the mix is not supported, but 2.14 fixed the loss of a `json_schema_extra` dict when a callable follows it in `Annotated`, so the texts do not agree.",
+   "rev": "res_d8f874b3b158.r2"
+  },
+  {
+   "claim_id": "clm-rsxhmpnx",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-slyfl3ch",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-soxrohrs",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-t5byxphw",
+   "verdict": "affected",
+   "reason": "The code for non-string field names is now `decorator-invalid-fields`, not `validator-invalid-fields`.",
+   "rev": "res_4b6927d5fee4.r2",
+   "quote": "except PydanticUserError as exc_info: assert exc_info.code == 'decorator-invalid-fields'"
+  },
+  {
+   "claim_id": "clm-trupxwam",
+   "verdict": "affected",
+   "reason": "The six-month support window was replaced: only the latest mypy version is supported and tested.",
+   "rev": "res_c3592e234093.r2",
+   "quote": "The Pydantic mypy plugin is tested against the latest mypy version."
+  },
+  {
+   "claim_id": "clm-tw6lq43z",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-un4r3pai",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-v45hsw5f",
+   "verdict": "unaffected",
+   "reason": "Pydantic still does no validation or cache invalidation for the computed property."
+  },
+  {
+   "claim_id": "clm-vcmjzo36",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-vdgveqqn",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-vwf4emca",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-vzzkgeva",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-wa7cz244",
+   "verdict": "affected",
+   "reason": "A newer config option, `ser_json_temporal`, now controls the JSON format of temporal types, and the `ser_json_timedelta` example was removed.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Take `ser_json_temporal` into account when generating JSON Schema"
+  },
+  {
+   "claim_id": "clm-waj3m4xy",
+   "verdict": "affected",
+   "reason": "Python 3.14 (2.12) and 3.15 (2.14) are now supported, so 3.13 is not the newest.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "This release drops support for Python 3.9 and adds support for Python 3.15."
+  },
+  {
+   "claim_id": "clm-wd2pyyiy",
+   "verdict": "unaffected",
+   "reason": "Configuration is still not propagated to nested Pydantic models; propagation applies only to stdlib types."
+  },
+  {
+   "claim_id": "clm-wfm3vcon",
+   "verdict": "affected",
+   "reason": "The statement about a yearly major release was removed from the version policy and only a V3 release without a schedule is described.",
+   "rev": "res_28702691340e.r2",
+   "quote": "We expect to make new major releases roughly once a year going forward"
+  },
+  {
+   "claim_id": "clm-wggmxonk",
+   "verdict": "affected",
+   "reason": "A new option (`preserve_empty_path`) can keep the URL without the added trailing slash.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "Add option to preserve empty URL paths"
+  },
+  {
+   "claim_id": "clm-wii2q6mr",
+   "verdict": "unaffected",
+   "reason": "Nested models still keep their own configuration, although the strict mode text was rewritten."
+  },
+  {
+   "claim_id": "clm-wlcvfjtt",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-wuuhoqrz",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-wwwczihx",
+   "verdict": "affected",
+   "reason": "The `pydantic.v1` namespace now corresponds to 1.10.26.",
+   "rev": "res_d8f874b3b158.r2",
+   "quote": "This release contains the updated `pydantic.v1` namespace, matching version 1.10.26"
+  },
+  {
+   "claim_id": "clm-wxmdj3cw",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-xqrcrgih",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-yaatmrkn",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ypokguhd",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ypwfqunp",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  },
+  {
+   "claim_id": "clm-ytpuicvh",
+   "verdict": "unaffected",
+   "reason": "The requirements for pickling a dynamic model are the same."
+  },
+  {
+   "claim_id": "clm-zcmgt4nr",
+   "verdict": "unaffected",
+   "reason": "No changed section or changelog entry changes this behaviour; the statement is still correct."
+  }
+ ]
+}

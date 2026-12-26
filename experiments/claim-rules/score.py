@@ -22,7 +22,7 @@ def interval(k, n):
         return "-"
     z, p = 1.96, k / n
     mid, half = (p + z * z / (2 * n)) / (1 + z * z / n), z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return f"{k}/{n} = {p:.2f} ({mid - half:.2f} to {mid + half:.2f})"
+    return f"{k}/{n} = {p:.2f} ({max(mid - half, 0):.2f} to {mid + half:.2f})"
 
 
 def main(name, *roots):
