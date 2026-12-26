@@ -36,7 +36,7 @@ Skills follow the open Agent Skills format: a `SKILL.md` with `name` and `descri
 |---|---|---|
 | `kb-ingest` | "Add this to my knowledge base" | Karpathy ingest, Website Ingestor step 4 |
 | `kb-query` | A question about the user's knowledge | Karpathy query, new promotion rules |
-| `kb-lint` | "Check the wiki" | Karpathy lint |
+| `kb-lint` | "Check the wiki", "What waits for my review?" | Karpathy lint. Built on 2026-12-26 |
 | `tutor` | "Teach me", "quiz me", "drill me" | Socratic Research; quiz rules from Tutor Skills |
 | `study-material` | Study guide, certification plan, onboarding vault | Tutor Skills |
 | `relearn` | Open reassessments: "What must I learn again?" | Own skill since 2026-12-26. Before, a part of `tutor` |
@@ -61,6 +61,7 @@ brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--ki
 brain crawl <seed> --scope … [--dry-run]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
 brain change effect [CLAIM]
+brain review list [--all] | pages [DOMAIN] [--all] | add FILE --model NAME | decide FINDING accepted|dismissed --reason TEXT
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
 brain status [--cost]  (not built)             brain dashboards [knowledge]
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status

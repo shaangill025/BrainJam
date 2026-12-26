@@ -16,6 +16,8 @@ FIELDS = {
     "RecheckResult/1": ["url"],
     "ForgetResult/1": ["title", "url", "quote", "quotes"],
     "ClaimList/1": ["quote", "section", "reasons", "rationale"],
+    "ReviewList/1": ["title", "quote", "explanation", "settle"],
+    "ReviewPages/1": ["title"],
     "RecheckList/1": ["section", "reason"],
     "EvidenceRef/1": ["quote", "locator", "closest"],
     "CheckResult/1": ["detail"],  # an error about a quote shows the nearest words of the source
