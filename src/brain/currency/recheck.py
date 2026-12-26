@@ -51,7 +51,7 @@ def release_of(c, change_id: str) -> tuple[str, str | None]:
     r = applicability.event(c, change_id)
     version = r["effective_version"] or (r["new"] if r["new"] != r["old"] else None)
     if not version and applicability.is_log(r):
-        found = re.match(r"\W*v?(\d+(?:\.\d+)+)", r["section"] or "", re.I)
+        found = re.match(r"\W*v?(\d+(?:\.\d+)+)", r["section"] or "", re.I) or re.match(r"(\d+(?:\.\d+)+)", applicability.heading_version(r["section"], applicability.package_of(c, r)) or "")
         version = found[1] if found else None
     return (f"{r['subject']}@{version}" if version and r["subject"] else r["to_rev"]), version
 

@@ -10,6 +10,7 @@ from ..project.versions import Change
 
 LOG = re.compile(r"change-?log|release|history|changes|what.?s.?new", re.I)
 HEADING = re.compile(r"\W*v?(\d+(?:\.\d+)+[^\s\])(,:]*)\W*(\w*)", re.I)
+NAMED = re.compile(r"\W*(?:version\s+|release\s+|(?P<name>[\w.-]+)\s+(?:version\s+)?)(?P<rest>v?\d+(?:\.\d+)+[^\s\])(,:]*\s*(?:$|[^\w\s].*|\d.*))", re.I)  # "pytest 9.2.0 (2026-10-27)"
 EARLY = re.compile(r"rc|alpha|beta|pre|preview|dev|candidate|snapshot", re.I)  # "2.0.0 beta 1": the number alone is not the version
 URGENCY = {"affects_now": "now", "affects_upgrade": "before_migration"}
 
@@ -23,12 +24,38 @@ def is_log(r) -> bool:
     return r["kind"] == "changelog" or bool(LOG.search(f"{r['title'] or ''} {r['canonical_url'] or ''}"))
 
 
+def package_of(c, r) -> str | None:
+    """The package of a document: the user said it, or its subject is one."""
+    said = registry.mappings(c)
+    return said.get(r["doc_id"]) or said.get(r["subject"]) or locks.address(r["subject"])
+
+
+def heading_version(heading: str | None, package: str | None) -> str | None:
+    """The version that a heading of a changelog names. Before the number it can have only the name of this package, or "Version" or "Release":
+    "Python 3.14 support" in the changelog of another package is not a version of that package."""
+    heading = heading or ""
+    if named := NAMED.fullmatch(heading):
+        if named["name"] and not (package and locks.address(package.rpartition("/")[0] + "/" + named["name"]) == package):
+            return None
+        heading = named["rest"]
+    found = HEADING.match(heading)
+    return found[1].rstrip(".*_`") if found and not EARLY.fullmatch(found[2]) else None
+
+
+def version_above(path: str, package: str | None) -> str | None:
+    """For "Bug fixes" below "9.2.0": the version of the nearest heading above that names one. A pre-release is left out: a check has one name for a release."""
+    *above, own = path.split(" > ")
+    if heading_version(own, package) or HEADING.match(own):
+        return None  # its own heading says it
+    found = next((x for title in reversed(above) if (x := heading_version(title, package)) or HEADING.match(title)), None)
+    return found if found and re.fullmatch(r"\d+(?:\.\d+)+", found) else None
+
+
 def change_of(c, change_id: str) -> Change:
     """The package and the version of one changed section. The same sources as `recheck.release_of`, but nothing is rounded: a check needs
     one name for a release, and a project needs to know if the version is exact."""
     r = event(c, change_id)
-    said = registry.mappings(c)
-    package = said.get(r["doc_id"]) or said.get(r["subject"]) or locks.address(r["subject"])
+    package = package_of(c, r)
     if not package:
         return Change(None, problem=f"brain has no reader for the subject {r['subject'][:80]}" if r["subject"] else "the source does not name a package")
     if r["effective_version"]:
@@ -36,9 +63,8 @@ def change_of(c, change_id: str) -> Change:
     if r["new"] and r["new"] != r["old"]:
         return Change(package, r["new"], r["old"], snapshots=True)
     if is_log(r) and r["tier"] != "removed":  # an old entry that is gone is not a change in that version
-        found = HEADING.match(r["section"] or "")
-        if found and not EARLY.fullmatch(found[2]):
-            return Change(package, found[1].rstrip(".*_`"))
+        if version := heading_version(r["section"], package):
+            return Change(package, version)
     return Change(package, problem="the source does not say in which version this changed")
 
 

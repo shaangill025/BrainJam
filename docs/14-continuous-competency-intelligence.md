@@ -43,6 +43,7 @@ A punctuation change can matter, for example in a version number or an operator.
 **Working now** (`src/brain/currency/compare.py`). `brain refresh`, `brain change list` and `brain change show REV` use these rules, also for a file that was ingested again. In addition to the table:
 
 - The word after a number counts as its unit, so "5 s" to "5 ms" is `signal`. Signs, currencies and operators count too.
+- Sections are compared first at the same place, with the headings above them. So "Bug fixes" of one release is not compared with "Bug fixes" of another.
 - A section with a new heading and a changed value keeps the tier `signal`. `moved` means that only the place or the heading changed.
 - A shell prompt (`$ `) before a command and a new link target are cosmetic.
 - If more than half of the old words are in removed sections, the result has `review_page`. It can be a rewrite, or an error page that looks like success.
@@ -118,7 +119,7 @@ A verdict from a model is only a proposal. Only a person's verdict opens a reass
 **What an `affected` verdict does** (`src/brain/currency/recheck.py`)
 
 - It opens one check for each skill that requires the claim, or a claim that this one replaced, and that reached level 2 at some time. Several claims of one release are one check.
-- The version comes from `--since`, from the stored version of the source, or from the heading of a changelog. All changes with the same package and version are one release. Without a version, a release is one new revision.
+- The version comes from `--since`, from the stored version of the source, or from the heading of a changelog, also the heading above a part such as "Bug fixes" ([15 §4](15-temporal-and-project-relationships.md#4-project-applicability)). All changes with the same package and version are one release. Without a version, a release is one new revision.
 - With a version, old questions about the claim end before it (`<0.28.0`), and the registered projects set `urgency` ([15 §4](15-temporal-and-project-relationships.md#4-project-applicability)). Without projects it is `when_relevant`. Without a version, the old questions are `obsolete`, and `urgency` is `now`.
 - A check closes when each of its claims has a correct answer that is observed, without help, not multiple choice, for this version, and to a question that was written after the verdict. So the key of an old question cannot close it.
 - If the user grades this answer down later, the check is open again. Only the user can waive a check, in a terminal.

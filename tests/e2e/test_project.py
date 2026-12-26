@@ -7,7 +7,7 @@ from pathlib import Path
 
 import jsonschema
 from test_backup import move_away, tree
-from test_candidates import C, LOG, NEW, PKG, lib  # noqa: F401
+from test_candidates import C, GONE, LOG, NEW, PKG, compare, lib, propose  # noqa: F401
 from test_learner import Learner
 from test_recheck import climb, decide, rechecks, release
 from test_refresh import changes, put, run
@@ -327,6 +327,49 @@ def test_a_source_without_a_version_and_each_version_of_a_changelog(web, site):
     put(site, NEW.replace("## 0.28.0", "## 0.28.1\n\n* One more correction was made.\n\n## 0.28.0").split("\n## 0.27.0")[0] + "\n", "/CHANGELOG.md")
     rev = run(web, doc)["changed"][0]["to_rev"]
     assert {(a["version"], a["projects"][0]["result"]) for a in changes(web, "show", rev)["applicability"]} == {("0.28.1", LATER), ("0.28.0", NOW), (None, UNKNOWN)}  # the entry that is gone is no change in 0.27.0
+
+
+def parts(*releases):
+    """A changelog as pytest writes it: the name before each version, and the same parts in each release."""
+    return "# Changelog\n" + "".join(f"\n## {head}\n" + "".join(f"\n### {name}\n\n* {text}\n" for name, text in body.items()) for head, body in releases)
+
+
+def versions(brain, rev):
+    return {(a["version"], s) for a in changes(brain, "show", rev)["applicability"] for s in a["sections"]}
+
+
+def test_a_changelog_with_names_and_parts(web, site):
+    for name, v in {"old": "0.27.0", "new": "0.28.1"}.items():
+        project(web, name, {"httpx": v})
+    first = ("httpx 0.27.0 (2026-01-05)", {"New features": "The `retries` argument works again.", "Bug fixes": "A closed pool is not used any more."})
+    second = ("HTTPX 0.28.0 (2026-02-05)", {"Removals": "The `proxies` argument was removed for ever.", "Bug fixes": "The `trust_env` value is read only one time.", "Python 3.14": "It works with this Python."})
+    doc = web("ingest", put(site, parts(first), "/CHANGELOG.md"), "--subject", PKG)["doc_id"]
+    put(site, parts(second, first), "/CHANGELOG.md")
+    rev = run(web, doc)["changed"][0]["to_rev"]
+    assert versions(web, rev) == {("0.28.0", s) for s in ("HTTPX 0.28.0 (2026-02-05)", "Removals", "Bug fixes", "Python 3.14")} and answers(web, rev) == {"old": LATER, "new": NOW}
+    # a new release with the same words in one part, and a correction in an old release: each change keeps its own version
+    third = ("httpx 0.28.1", {"Bug fixes": "A closed pool is not used any more."})
+    put(site, parts(third, second, (first[0], {**first[1], "Bug fixes": "A closed pool is never used for a second request."})), "/CHANGELOG.md")
+    rev = run(web, doc)["changed"][0]["to_rev"]
+    assert versions(web, rev) == {("0.28.1", "httpx 0.28.1"), ("0.28.1", "Bug fixes"), ("0.27.0", "Bug fixes")}
+    # no guess: a pre-release, and the version of something else
+    put(site, parts(("httpx 0.29.0rc1", {"Changes": "The pool has a new limit."}), ("Python 3.15", {"Notes": "It is not tested."}), ("Version 0.29.0 beta 2", {"More": "The timeout has a new default."}), third, second, first) + "\n## 0.30.0\n\n### 0.30.0 beta 1\n\n#### Deep\n\n* The cookies have a new name.\n", "/CHANGELOG.md")
+    rev = run(web, doc)["changed"][0]["to_rev"]
+    assert {(v, s) for v, s in versions(web, rev) if s != "Bug fixes"} == {("0.29.0rc1", "httpx 0.29.0rc1"), ("0.30.0", "0.30.0"), *((None, s) for s in ("Changes", "Python 3.15", "Notes", "Version 0.29.0 beta 2", "More", "0.30.0 beta 1", "Deep"))}
+
+
+def test_a_check_gets_its_version_from_the_heading_above(lib, site):  # noqa: F811
+    x = Learner(lib)
+    x.k = x("competency", "add", "Send requests through another server", "--requires", C)["competency_id"]
+    x.old = climb(x, x.k, [C])
+    project(lib, "legacy", {"httpx": "0.27.2"})
+    put(site, LOG.replace("## 0.27.0", f"## httpx 0.28.0 (2026-02-05)\n\n### Removals\n\n* {GONE}\n\n## 0.27.0"), "/CHANGELOG.md")
+    rev = run(lib, lib.logdoc)["changed"][0]["to_rev"]
+    propose(lib, compare(lib), **{C[4:]: {"verdict": "affected", "rev": rev, "quote": GONE}})
+    decide(x, C)
+    r, = rechecks(x)
+    assert (r["release"], r["target_version"], r["urgency"], r["claims"][0]["section"]) == (f"{PKG}@0.28.0", "0.28.0", "before_migration", "Removals")
+    assert {i["applies"] for i in x("show", x.k)["items"]} == {"<0.28.0"}  # the old questions are still correct for `legacy`
 
 
 def test_backup_restore_and_export(lib, site):  # noqa: F811

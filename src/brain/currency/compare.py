@@ -20,6 +20,7 @@ class Change(NamedTuple):
     tier: str
     old: str
     new: str
+    path: str = ""  # the section with the headings above it: "Changelog > 9.2.0 > Bug fixes"
 
 
 def compare(old: str, new: str) -> list[Change]:
@@ -36,7 +37,9 @@ def compare(old: str, new: str) -> list[Change]:
                 i = waiting[k].popleft()
                 pairs[j] = i
                 del left[i], right[j]
-    match(lambda s: s)                       # the same text under the same heading
+    match(lambda s: s)  # the same text at the same place; a changelog has "Bug fixes" in each release
+    match(lambda s: s[1].strip() and s[2].lower())  # the same place
+    match(lambda s: s[:2])  # the same text under the same heading
     match(lambda s: (s[0].lower(), bool(s[1].strip())))  # the same heading; a text that moved below a new heading is not an empty text
     match(lambda s: s[1].strip() and (s[1],))  # the same text under another heading
     if len(left) <= PAIRS and len(right) <= PAIRS:
@@ -47,18 +50,18 @@ def compare(old: str, new: str) -> list[Change]:
                 pairs[j] = i
                 del left[i], right[j]
     out = []
-    for j, (name, text) in enumerate(b):
+    for j, (name, text, path) in enumerate(b):
         if j not in pairs:
-            out.append(Change(name, "added", "", text))
+            out.append(Change(name, "added", "", text, path))
             continue
-        before, was = a[pairs[j]]
+        before, was, _ = a[pairs[j]]
         kind = tier(was, text)
         if before.lower() != name.lower():  # a changed value stays visible under a new heading
-            out.append(Change(f"{before} → {name}", "moved" if kind in (None, "cosmetic") else kind, was, text))
+            out.append(Change(f"{before} → {name}", "moved" if kind in (None, "cosmetic") else kind, was, text, path))
         elif kind:
-            out.append(Change(name, kind, was, text))
-    out += [Change(a[i][0], "removed", a[i][1], "") for i in sorted(left)]
-    size = lambda parts: sum(len(re.findall(r"\w+", t)) for _, t in parts)
+            out.append(Change(name, kind, was, text, path))
+    out += [Change(a[i][0], "removed", a[i][1], "", a[i][2]) for i in sorted(left)]
+    size = lambda parts: sum(len(re.findall(r"\w+", t)) for _, t, _ in parts)
     if a and size([a[i] for i in left]) > size(a) / 2:
         out.insert(0, Change(None, "removed", "", ""))  # another page, an error page, or a complete rewrite
     order = [pairs[j] for j in sorted(pairs)]
@@ -87,11 +90,11 @@ def differences(change: Change) -> tuple[str, str]:
     return "\n".join(gone).strip(), "\n".join(come).strip()
 
 
-def _split(text: str) -> list[tuple[str, str]]:
+def _split(text: str) -> list[tuple[str, str, str]]:
     out = []
     for s in sections(text):
         body = text[s.start:s.end]
-        out.append((s.locator, (body if s.locator == "start" and not re.match(r"#{1,6} ", body) else body.partition("\n")[2]).strip("\n")))
+        out.append((s.locator, (body if s.locator == "start" and not re.match(r"#{1,6} ", body) else body.partition("\n")[2]).strip("\n"), s.path))
     return out
 
 
