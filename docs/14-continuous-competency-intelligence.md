@@ -129,6 +129,21 @@ A verdict from a model is only a proposal. Only a person's verdict opens a reass
 - One trial with a simulated learner on 2026-12-24: an agent asked a probe without a warning, taught only the difference after a wrong answer, and a new question closed the check. The level stayed. The agent used an exact key for an answer in a sentence, so one correct practice answer was stored as wrong; the skill now forbids this. The trial shows that the steps work, not that people learn from them.
 - **Limit:** a source change reaches only skills that name the claim with `--requires`. The list cannot show a skill without this link.
 
+**What uses the claim** (CUR-06, `brain change effect [CLAIM]`, `src/brain/currency/effect.py`, 2026-12-26)
+
+| Place | In the list if | It leaves the list when |
+|---|---|---|
+| The claim in its page | The claim is `current` or `under_review` | A new claim replaces it, or the user sets it to `current` |
+| A line in `wiki/` or `learning/` | It names the ID of the claim | It names the new claim |
+| A study file | It links only the page, and no claim. This is shown as "maybe" | The claim is not active any more |
+| A question from before the verdict | It names the claim. Or it names no claim, but its skill requires this one: then nobody knows what it asks | – |
+| A skill | It names the claim | – |
+
+- Without a name, the list has the claims that the user called affected and that still leave work. With a name, it also works before a verdict.
+- It changes nothing. An agent corrects the places after the user agrees.
+- `notes/` and `personal/` belong to the user. They are never searched, so the user must look there.
+- **Limit:** a text that repeats the claim in its own words, without a link, is not found.
+
 **Prerequisites do not cascade automatically.** The Examen project removed its dependency-based drift check because it flagged every dependent question (R2-04). Dependents are shown as information.
 
 ## 4. What S3 showed on a real release

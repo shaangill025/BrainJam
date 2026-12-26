@@ -60,6 +60,7 @@ brain forget SOURCE [--allow] [--private]        (the removal: only the user, in
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--kind K] [--sensitivity L]
 brain crawl <seed> --scope … [--dry-run]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
+brain change effect [CLAIM]
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
 brain status [--cost]  (not built)             brain dashboards [knowledge]
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
