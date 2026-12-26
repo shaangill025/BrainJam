@@ -14,7 +14,7 @@
 
 ### Six states that must stay separate (CUR-09)
 
-| State | How it is stored |
+| State | Its records |
 |---|---|
 | A claim changed | `claim.state = superseded`. The new claim has `[supersedes:: …]`. |
 | A claim does not apply here | `claim.applies` excludes the project version. The claim stays `current`. |
@@ -22,6 +22,21 @@
 | The learner misunderstood | `misconception` with an occurrence |
 | Never assessed | No attempt. Status `never_assessed`. |
 | The question is obsolete | `item.applies` excludes the target version. `validity = obsolete` only if no version is left. Reason `item_obsolete`. |
+
+**Working now** (`src/brain/currency/states.py`, 2026-12-26). `brain learner status` and `brain learner show` give the `states` of each skill. A state is derived each time and is not stored. It never changes a level. A skill can have several states.
+
+| State in `brain` | Text for the user | Shown while | About the person? |
+|---|---|---|---|
+| `never_assessed` | NOT ASKED YET | No answer is recorded | Not known |
+| `forgotten` | FORGOTTEN | A later check failed, and no correct answer closed it | Yes |
+| `misunderstood` | WRONG IDEA | A wrong idea is suspected, confirmed or back again. A suspicion has the text POSSIBLE WRONG IDEA, and `certain` is false | Yes |
+| `claim_changed` | THE RULE CHANGED, not you | A recheck after a source change is open | No |
+| `claim_not_applicable` | NOT FOR YOUR PROJECTS | Each registered project that has the package uses a version outside the range of the newest claim | No |
+| `item_obsolete` | OLD QUESTION | A question is about an old rule, and no newer question about the same rule replaces it | No |
+
+- If the version of one project is not clear, or is a pre-release of a limit, `claim_not_applicable` is not shown.
+- **Limit:** `forgotten` means that a later check failed. It does not prove why.
+- **Limit:** a rule that changed is shown only for skills with an open recheck. A skill below level 2 gets none, because it is still being learned.
 
 ## 2. Change classes
 
