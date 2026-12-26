@@ -26,6 +26,7 @@ These records explain the change from v0.4 to v0.5. All have status **Accepted**
 | [ADR-0020](0020-permissive-pdf-extraction.md) | Permissive PDF extraction | Amends v0.4 extractor table |
 | [ADR-0021](0021-no-graph-database.md) | No graph database | New |
 | [ADR-0022](0022-other-tools-connect-through-sourceitem.md) | Other tools connect through SourceItem | New. User decision. |
+| [ADR-0023](0023-full-go-for-currency-in-daily-use.md) | Full go for currency in daily use, with a checkpoint | New. User decision. |
 
 ## Material deviations from v0.4
 

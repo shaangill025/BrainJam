@@ -52,11 +52,13 @@ def collect(cfg: Config) -> dict:
         known = {r["claim_id"]: r["state"] for r in c.execute("SELECT claim_id, state FROM claim ORDER BY claim_id")}
         places = {f["claim_id"]: f["page"] for f in found}
         changed = candidates.waiting(c)
+        compare = None if old or not claims.synced(c) else sorted({i for g in comparison.pending(cfg, c).values() for i in g["claims"]})
+        later = {k for k, rows in changed.items() if candidates.only_words(rows) and known.get(k) == "current" and k not in (compare or ())}
         data = {"at": now(), "sources": docs, "due": _due(docs), "pages": pages, "check": report, "old_claims": old,
                 "claims": known, "places": places, "monitoring": coverage.monitoring(c, {k: d for k, d in docs.items() if d["rev_id"]}, rests),
-                "decide": sorted({k for k, s in known.items() if s == "under_review"} | changed.keys()), "changed": sorted(changed),
+                "decide": sorted({k for k, s in known.items() if s == "under_review"} | changed.keys() - later), "later": sorted(later), "changed": sorted(changed),
                 "removed": [] if old else [k for k in rests if k not in places],
-                "compare": None if old or not claims.synced(c) else sorted({i for g in comparison.pending(cfg, c).values() for i in g["claims"]}),
+                "compare": compare,
                 "unread": _unread(c), **_findings(c, docs), "backup": _backup(c)}
         c.execute("ROLLBACK")
     finally:
@@ -124,6 +126,7 @@ def attention(d: dict) -> list[dict]:
             ("unread_versions", d["unread"], "{} not checked against the claims", ("new version of a source is", "new versions of sources are"), "brain change list"),
             ("compare_claims", len(d["compare"] or []), "{} not compared with the new text of a source", ("claim is", "claims are"), "brain change compare"),
             ("due_sources", len(d["due"]["due"]) + len(d["due"]["overdue"]), "{} due for a check", ("source is", "sources are"), "brain schedule list --due"),
+            ("later_claims", len(d["later"]), "{} for a short look: only the words of a quote are gone, and a model says that the claim is still correct", ("claim waits", "claims wait"), "brain claim list --recheck"),
             ("backup", int(d["backup"]["old"]), f"The last backup is from {d['backup']['at'][:10]}." if d["backup"]["at"] else "There is no backup.", None, "brain backup"),
             ("queued_sources", count["queued"], "{} to be worked into the wiki", ("source waits", "sources wait"), "brain dashboards --json"),
             ("downloads", waiting, "{} for the download", ("address waits", "addresses wait"), "brain work")]
@@ -221,6 +224,8 @@ def _claims_part(d: dict) -> list[str]:
     name = lambda key: link(d["places"][key], key, f"^{key}") if key in d["places"] else f"`{key}`"
     if d["decide"]:
         out += ["", "**Your decision is needed.** See the reasons with `brain claim list --recheck`:", "", *_some(d["decide"], lambda k: f"{name(k)}: {'a source change can affect it' if k in d['changed'] else 'under review'}")]
+    if d["later"]:
+        out += ["", f"**Read later.** Only the words of a quote are gone, and a model says that the claim is still correct ({len(d['later'])}):", "", *_some(d["later"], name)]
     out += ["", f"**Monitored:** {m['monitored']} of {m['tracked']} active claims rest on a source that is checked on schedule. For the others, nobody looks for changes."]
     for why, text in WHY.items():
         if keys := [x["claim_id"] for x in m["not_monitored"] if x["why"] == why]:

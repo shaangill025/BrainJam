@@ -101,6 +101,12 @@ def waiting(c, private: bool = False) -> dict[str, list[dict]]:
     return out
 
 
+def only_words(rows: list[dict]) -> bool:
+    """Is only the text of a quote gone, and did a model that read each of these changes say that the claim is still correct? Such an alarm is
+    seldom right, so it is shown after the others. It stays open: only the user closes it."""
+    return bool(rows) and all(x.get("opinion", {}).get("verdict") == "unaffected" for x in rows)
+
+
 def judged(c, claim_id: str, doc_id: str, seq: int) -> bool:
     """Did the rule or a person already treat what happened to this source after this evidence? Only changes of form need no candidate."""
     rows = c.execute("""SELECT e.tier, EXISTS (SELECT 1 FROM claim_impact i JOIN change_event x USING(change_id) WHERE i.claim_id=?1 AND x.to_rev=e.to_rev AND i.basis<>'llm') AS seen

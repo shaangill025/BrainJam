@@ -107,6 +107,7 @@ The rules for changed sections and changelog names were removed on 2026-12-24. O
 - `propose` stores all answers or none. Each claim of the task must have an answer. An `affected` answer needs a quote that the program finds in a changed section, old or new.
 - If the claims or sources changed after the task was made, the answers are refused.
 - `to_compare` is the number of claims that nobody compared with the newest sources yet. A claim that is not in the list is safe only as far as the comparison is right.
+- **The list is sorted** (2026-12-26). `read` is `later` if only the words of a quote are gone, and a model that read each of these changes says `unaffected`. All other claims are `first`, also one that no model has read. Nothing is hidden, and the verdict works in the same way.
 - A model can raise an alarm. It cannot close a lost quote, and it cannot change the state of a claim.
 - Private texts are not in the task without `--private`. Their revisions are in `hidden`, and the claims stay in `to_compare`.
 - An alarm closes when the user decides `affected` or `unaffected`, when the claim has newer evidence, or, for a lost quote, when the words are in the text again. `uncertain` leaves it open.

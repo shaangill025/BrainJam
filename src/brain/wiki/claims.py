@@ -139,6 +139,8 @@ def report(cfg: Config, *, state: str | None = None, source: str | None = None, 
             raise BrainError("REVISION_UNKNOWN", f"No source {source[:80]}", "Give a document or a revision, for example res_d971caabd13a")
         here = {f["claim_id"]: f for f in read(cfg, synced(c), quotes=False)}
         newest = {r[0]: r[1] for r in c.execute("SELECT doc_id, max(seq) FROM revision GROUP BY doc_id")}
+        # these claims are not proved to be safe: nobody compared them with a new revision yet
+        late = {i for g in comparison.pending(cfg, c).values() for i in g["claims"]}
         texts, claims = {}, []
         for r in c.execute("SELECT * FROM claim ORDER BY claim_id").fetchall():
             if only and r["claim_id"] != only or state and r["state"] != state:
@@ -159,12 +161,13 @@ def report(cfg: Config, *, state: str | None = None, source: str | None = None, 
             one = {"claim_id": r["claim_id"], "state": r["state"], "class": r["class"], "text": f["text"] if f else last_text(cfg, r["claim_id"]), "page": f["page"] if f else None, "line": f["line"] if f else None,
                    "subject": r["subject"], "applies": r["applies"], "successor_id": r["successor_id"], "evidence": evidence, "missing": active and not f, "candidates": waiting.get(r["claim_id"], []),
                    "recheck": active and (r["state"] == "under_review" or bool(changed) or r["claim_id"] in waiting)}
+            one["read"] = None if not one["recheck"] else "later" if r["state"] == "current" and not changed and r["claim_id"] not in late and candidates.only_words(one["candidates"]) else "first"
             if only:
                 one["history"] = [dict(h) for h in c.execute("SELECT at, old_state, new_state, run_id, by FROM claim_state_event WHERE claim_id=? ORDER BY rowid", (only,))]
             if one["recheck"] or not recheck:
                 claims.append(one)
-        # these claims are not proved to be safe: nobody compared them with a new revision yet
-        late = {i for g in comparison.pending(cfg, c).values() for i in g["claims"]}
+        if recheck:
+            claims.sort(key=lambda x: x["read"] == "later")
         return {"contract": "ClaimList/1", "ok": True, "commit": synced(c), "claims": claims, "to_compare": len(late)}
     finally:
         c.close()

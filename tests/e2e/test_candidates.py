@@ -131,6 +131,33 @@ def test_lost_words_wait_for_the_user(lib, site):
     assert set(waiting(lib)) == {A} and new != last
 
 
+def test_alarms_are_sorted_and_none_is_hidden(lib, site):
+    read = lambda: [(x["claim_id"], x["read"]) for x in lib("claim", "list", "--recheck")["claims"]]
+    lines = lambda: subprocess.run([Path(sys.executable).parent / "brain", "claim", "list", "--recheck"], capture_output=True, text=True, env=lib.env).stdout
+    todo = lambda: {x["what"]: x["count"] for x in lib("dashboards")["pages"][0]["attention"]}
+    put(site, {"Timeouts": "Nine.", "Pools": "Ten.", "Proxies": "Other words."})
+    new = run(lib, lib.doc)["changed"][0]["to_rev"]
+    assert read() == [(A, "first"), (B, "first"), (C, "first")] and "READ LATER" not in lines()  # no model has read the change
+    propose(lib, compare(lib), bbbbbbbb={"verdict": "uncertain", "rev": new})
+    assert read() == [(B, "first"), (A, "later"), (C, "later")]
+    text = lines()
+    assert text.index(B) < text.index("READ LATER, 2") < text.index(A) < text.index(C) and "2 of 9" in text
+    assert (todo()["decide_claims"], todo()["later_claims"]) == (1, 2)
+    page = (lib.vault / "dashboards/knowledge.md").read_text()
+    assert "**Read later.**" in page and page.index("Your decision is needed") < page.index(B) < page.index("Read later") < page.index(A)
+    assert claims(lib.w, "show", A)[A]["read"] == "later" and claims(lib.w, "show", D)[D]["read"] is None
+    assert claims(lib.w, "set", A, "under_review")[A]["read"] == "first" and (todo()["decide_claims"], todo()["later_claims"]) == (2, 1)  # the user looks at it already
+    assert claims(lib.w, "set", A, "current")[A]["read"] == "later"
+    # a newer change that no model has read moves them back
+    put(site, NEW, "/CHANGELOG.md")
+    log = run(lib, lib.logdoc)["changed"][0]["to_rev"]
+    assert {r for _, r in read()} == {"first"} and "later_claims" not in todo()
+    propose(lib, compare(lib), cccccccc={"verdict": "affected", "rev": log, "quote": GONE})
+    assert read() == [(B, "first"), (C, "first"), (A, "later")]  # one alarm of a model is sufficient
+    # the user decides about each of them in the same way
+    assert decide(lib, A, "affected")["read"] == "first" and decide(lib, B, "unaffected")["read"] is None and read() == [(A, "first"), (C, "first")]
+
+
 def test_several_sources_and_newer_claims(lib, site):
     put(site, {**BASE, "Proxies": "Use `proxy` to send all requests to another server.", "Old": "Older versions had a `proxies` argument for this."})
     doc = run(lib, lib.doc)["changed"][0]["to_rev"]
