@@ -1,6 +1,7 @@
 """End-to-end tests only (ADR-0019). Each test runs the installed `brain` command against a temporary vault with real Git and SQLite."""
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -81,3 +82,17 @@ def web(ready, site):
     limits()
     ready.limits = limits
     return ready
+
+
+def table_rows(text):
+    """The rows of all tables, split as Markdown does it: at each `|` without a backslash. Each row must have as many cells as the head of its table."""
+    out, width = [], 0
+    for line in text.split("\n"):
+        if not line.startswith("|"):
+            width = 0
+            continue
+        cells = [x.strip() for x in re.split(r"(?<!\\)\|", line)]
+        assert cells[0] == cells[-1] == "" and len(cells) == (width or len(cells)), line
+        width = len(cells)
+        out += [cells[1:-1]] if line.startswith("| ") else []
+    return out

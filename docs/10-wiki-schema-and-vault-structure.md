@@ -18,7 +18,7 @@ $BRAIN_VAULT_PATH/                 Git repository
   notes/                           Written by the user only
   learning/                        Study guides, curricula, exercises
   personal/                        goals.md, sessions/
-  dashboards/                      Generated: knowledge, competency. Planned: changes, review-queue
+  dashboards/                      Generated: knowledge, competency, one page for each registered project. Planned: changes, review-queue
   assets/<doc_id>/                 Images that pages use
 
 $BRAIN_DATA_DIR/                   Outside the vault
@@ -91,6 +91,8 @@ A tracked claim adds inline fields and an Obsidian block ID:
 
 A claim that replaces another one adds `[supersedes:: clm-…]`.
 
+A decision of the user is a line with `[decision:: DATE]` in a page of `wiki/projects/`. It links the claims that it depends on. It needs no source, because it is not a statement about the world. The rules are in [15 §5](15-temporal-and-project-relationships.md#5-project-page).
+
 A reader without the application sees the statement, the version range and the quote. Dataview can query the fields. Nothing requires it.
 
 | Class | Needs | Checked by code |
@@ -137,7 +139,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there are two: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)) and `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
+`brain dashboards` writes the generated pages. Today there are three kinds: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 

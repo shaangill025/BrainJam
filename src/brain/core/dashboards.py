@@ -33,7 +33,8 @@ def link(path: str, text: str | None, heading: str = "") -> str:
 
 
 def table(head: list[str], rows: list[list]) -> list[str]:
-    line = lambda cells: "| " + " | ".join(map(str, cells)) + " |"
+    """A `|` in a cell, as in a link with a name, gets a backslash. Without it, the cell ends there."""
+    line = lambda cells: "| " + " | ".join(re.sub(r"(?<!\\)\|", r"\\|", str(x)) for x in cells) + " |"
     return [line(head), "|" + "|".join("---:" if rows and isinstance(x, int) else "---" for x in (rows[0] if rows else head)) + "|", *map(line, rows)]
 
 
@@ -56,6 +57,18 @@ def write(cfg: Config, name: str, build) -> tuple[str, str | None]:
     text = "\n".join(build()).encode() + b"\n\n"
     write_atomic(cfg.vault, rel, text + f"<!-- brain:{sha(text)} -->\n".encode())
     return rel, f"{FOLDER}/{copy.name}" if copy else None
+
+
+def drop(cfg: Config, pattern: str) -> list[str]:
+    """Delete generated pages. One with changes by hand stays, and its path is returned."""
+    left = []
+    for p in sorted((cfg.vault / FOLDER).glob(pattern)):
+        rel = f"{FOLDER}/{p.name}"
+        if safe_path(cfg.vault, rel) == cfg.vault.resolve() / rel and p.is_file() and ours(p.read_bytes()):
+            p.unlink()
+        else:
+            left.append(rel)
+    return left
 
 
 def ours(data: bytes) -> bool:
