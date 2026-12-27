@@ -224,8 +224,8 @@ def test_e2e_41_the_limit_for_sources(wiki, host):  # noqa: F811
     a = Agent(wiki.b, host)
     a.h("kb_read", id=revs[0])  # counts before the start too
     a.begin()
-    a.h("kb_read", id=revs[0], start=5)
     assert a.add(0, fact(revs[1], A, small.format(0)))["left"]["sources"] == 0
+    a.h("kb_read", id=revs[0], start=5)  # the same source again is not one more
     for name in (revs[2], f"[[{revs[2]}]]", f" {revs[2]} ", f"{revs[2]}#S1"):
         assert "small source" not in json.dumps(a.h("kb_read", fails="LIMIT_SOURCES", id=name))
     a.write("concepts/p1.md", page(1, fact(revs[3], B, small.format(2))), fails="LIMIT_SOURCES")
@@ -434,9 +434,20 @@ def test_bad_pages_do_not_become_a_proposal(agent, wiki):  # noqa: F811
     agent.swap(p, "not there", "x", fails="WIKI_PLACE")
     agent.h("wiki_write", fails="USAGE", page="wiki/concepts/p5.md")
     agent.write("concepts/p5.md", page(5, "[[res_aaaaaaaaaaaa.r1]]"), fails="REVISION_UNKNOWN")
+    agent.write("projects/shop.md", page(5, "- We use one server. [decision:: 2026-12-27]"), fails="USER_DECISION")
     agent.again(p, page(0, "Good."))
     done = agent.submit("A title\n\nBrain-Approved: yes\nBrain-Run: run-x")
     assert done["ok"] and wiki.b.git("log", "-1", "--format=%(trailers:key=Brain-Approved)", done["commit"]) == "" and wiki.b.git("log", "-1", "--format=%s", done["commit"]).startswith("ingest: A title Brain-Approved")
+
+
+def test_a_decision_of_the_user_stays(agent, wiki):  # noqa: F811
+    decision = "- We use one server. [decision:: 2026-12-01]"
+    wiki.add(0, f"Text.\n\n{decision}")
+    agent.begin()
+    for new in ("", decision.replace("12-01", "12-27"), decision.replace("one", "two"), f"{decision}\n{decision}"):
+        agent.again("concepts/p0.md", page(0, f"Text.\n\n{new}"), fails="USER_DECISION")
+    agent.swap("concepts/p0.md", "Text.", "Better text.")
+    assert agent.submit()["status"] == "proposed"
 
 
 # ---- private texts

@@ -411,9 +411,9 @@ def _flat(text: str) -> str:
 
 
 def _blame(vault: Path, head: str, name: str) -> dict[int, tuple[str, str]]:
-    """Line number to (commit, text). Follows lines that moved, also from another file."""
+    """Line number to (commit, text). Follows lines that moved, also from another file. Git does not follow less than 40 letters, but an entry of the index is often shorter."""
     found, commit, number = {}, "", 0
-    for line in git_bytes(vault, "blame", "--porcelain", "-w", "-M", "-C", head, "--", name).decode(errors="replace").split("\n"):
+    for line in git_bytes(vault, "blame", "--porcelain", "-w", "-M", "-C5" if index.is_index(name) else "-C", head, "--", name).decode(errors="replace").split("\n"):
         if m := re.match(r"([0-9a-f]{40,64}) \d+ (\d+)", line):
             commit, number = m.group(1), int(m.group(2))
         elif line.startswith("\t"):

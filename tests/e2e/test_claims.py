@@ -148,7 +148,10 @@ def test_words_that_left_the_source(wiki):
 
 def test_a_private_text_that_is_not_here(wiki):
     wiki.rev = wiki.b("ingest", wiki.b.file("p.md", f"# P\n\n{OLD}\n"), "--url", "https://e.org/p", "--sensitivity", "private")["rev_id"]
-    wiki.add(0, sourced(wiki, A, OLD))
+    wiki.begin()
+    files = wiki.edit("concepts/p0.md", page(0, sourced(wiki, A, OLD))), wiki.index("p0"), wiki.log("p0")
+    r = wiki.run("commit", "-m", "p0", *files, code=2)
+    assert {q["about"] for q in r["questions"]} == {"private_text"} and wiki.run("commit", "-m", "p0", *files, "--approve", r["approval"])["claims"] == {"added": [A]}
     new = wiki.b("ingest", wiki.b.file("p2.md", f"# P\n\n{OLD} More.\n"), "--url", "https://e.org/p", "--sensitivity", "private")["rev_id"]
     assert claims(wiki, "list", "--recheck") == {}
     (wiki.b.data / "restricted" / f"{new}.md").unlink()

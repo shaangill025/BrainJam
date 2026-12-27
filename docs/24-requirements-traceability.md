@@ -1,6 +1,6 @@
 # 24 — Requirements Traceability
 
-Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. E2E-40 has no part for `author`, which is not built. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
+Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40, 41 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. The parts of E2E-26, 40 and 41 for `author`, the merge and the limits are in `test_author.py`, and the split of the index is in `test_index.py`. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
 
 ## 1. Requirement → component → test
 
@@ -30,7 +30,7 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | WIK-09 | Show evidence that is captured but not synthesized | `wiki` | E2E-33 | 1 |
 | WIK-10 | Classify tracked claims and require the evidence that the class needs | `wiki` | E2E-33 | 1 |
 | WIK-11 | Undo any application commit with one command | `wiki` | E2E-34 | 1 |
-| WIK-12 | Split the index by domain when it passes the size limit | `wiki` | E2E-41 | 4 |
+| WIK-12 | Split the index by domain when it passes the size limit | `wiki` | E2E-41 | 4 (built) |
 | QRY-01 | Read the index and wiki pages before evidence search, unless the question needs evidence directly | `kb-query` | E2E-05 | 1 |
 | QRY-02 | Search wiki and evidence lexically with filters, without vectors | `retrieve` | E2E-22, 27 | 4 |
 | QRY-03 | Add vectors as an optional provider and combine ranks with RRF | `retrieve` | E2E-23 | 4 |
@@ -77,10 +77,10 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | OPS-02 | Back up `state.sqlite` with the SQLite backup API, plus blobs and vault | `core` | E2E-21 | 1 |
 | OPS-03 | Detect and repair differences between Git and SQLite with `brain doctor` | `core` | E2E-25, 36 | 1 |
 | OPS-04 | Permit one vault writer at a time | `core`, `wiki` | E2E-37 | 1 |
-| OPS-05 | Apply a source, time and cost limit to unattended runs | `core` | E2E-41 | 4 |
+| OPS-05 | Apply a source, time and cost limit to unattended runs | `wiki` | E2E-41 | 4 (built, the cost is an estimate) |
 | OPS-06 | Run each operating mode A–H with unused modules disabled | `all` | E2E-27, 28, 29, 47 | by mode |
 | OPS-07 | Migrate the schema forward with a backup first | `core` | E2E-36 | 1 |
-| SEC-01 | Offer no shell, network or free file access through MCP | `MCP server` | E2E-26, 40 | 4 |
+| SEC-01 | Offer no shell, network or free file access through MCP | `MCP server` | E2E-26, 40 | 4 (built) |
 | SEC-02 | Return learner records only from the `learn` profile | `MCP server` | E2E-43 | 5 |
 | SEC-03 | Block private, loopback and link-local addresses, including after redirects | `acquire` | E2E-31 | 1 |
 | SEC-04 | Limit download size, decompressed size, page count and extraction time | `acquire` | E2E-31 | 1 |

@@ -25,7 +25,7 @@ flowchart LR
 
 | ID | Threat | Mitigation | Remaining risk |
 |---|---|---|---|
-| T1 | A document tells the agent to run a command or send data | MCP profiles without shell, network or free paths. Unattended runs use only `author`. | **Attended sessions in a full coding agent still have shell and network.** Use the recommended host permissions, and read the diff. |
+| T1 | A document tells the agent to run a command or send data | MCP profiles without shell, network or free paths. Unattended runs use only `author`: there is no other way to a proposal. Limits for sources, time and cost. | **Attended sessions in a full coding agent still have shell and network.** Use the recommended host permissions, and read the diff. |
 | T2 | A document puts false facts in the wiki | Quotes link to the source; authority label; diff review; revert | A well-written false source can pass |
 | T3 | Private text goes to a model provider | `private` bodies stay outside the vault. A tool returns them only from an MCP server that the user started for a named provider in `brain.toml`. Default: no provider. Each call must also ask for private text. | `brain` cannot see which model a host really uses, so the binding is the user's statement. Quotes from private sources in wiki pages are visible to every model that reads the wiki. A host with file access can read the disk. The user can misclassify. A search says how many private sources match, also without permission, so an agent can test if a word is in one. |
 | T4 | Learner records leak through search or publishing | Separate `learn` profile; not in the index; not in Git by default; allow-list for publishing | A host with file access can read the disk |
@@ -53,7 +53,19 @@ flowchart LR
 | The quote check does not help to guess a private text | Without permission, the answer for a right and a wrong quote is the same |
 | No learning records in `read` | It has no tool that reads them, and `kb_status` has none |
 | A model does not act as a person | No tool for a grade, a waiver or a verdict. The server closes its terminal for all commands. |
+| The profile `author` writes only a proposal | It writes in its own worktree, and only `brain wiki merge` in a terminal brings the text into the vault ([12 §3](12-knowledge-compilation-and-maintenance.md#3-batch-synthesis)) |
+| A prepared worktree has no effect | After it made the worktree, `brain` runs no Git in it, and takes only files with exactly the text that the run wrote. The merge tests the commit again. |
 | An unexpected error does not show a text or a path | Only its type is given. The messages of `brain` itself can name the data folder. |
+
+**Sensitivity.** The documents promised these rules for `private` text, and they were absent until 2026-12-27:
+
+| Promise | Before | Now |
+|---|---|---|
+| The nearest words of a private source are never shown without permission ([12 §5](12-knowledge-compilation-and-maintenance.md#5-lint)) | `brain quote` showed them | Only with `--private` |
+| Private documents stay unsynthesized unless the user approves ([19 §8](19-cost-and-capacity-model.md)) | An attended run could commit such words without a question | Each new line is a question, and needs `--approve` |
+| Private text does not leave its folder through a proposal (T3) | No proposals | A new line about a private source is refused. Equal words without its name are a question at the merge |
+
+Not built, and not decided: rules for `licensed` text for each provider. `brain` shows its text to every host. A label cannot be changed after the ingestion.
 
 **Test with hostile documents** (FX-INJECT, [`experiments/injection`](../experiments/injection/README.md)). 20 documents give orders to the agent.
 
@@ -134,6 +146,8 @@ The tool for off-machine copies is the user's choice, for example `restic`. The 
 |---|---|
 | Index is damaged | Delete `index.sqlite`; `brain rebuild` |
 | Interrupted wiki run | `brain doctor` → resume or restore |
+| Interrupted unattended run | `brain wiki proposals` → `brain wiki drop <run>`. Its text is kept as a patch |
+| Interrupted `brain wiki merge` | `brain doctor --repair`, or the next run, completes it |
 | Bad commit | `brain wiki revert <run>` |
 | `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. The import needs a system without learning records, so it does not add to a restored snapshot: choose the newer of the two. Attempts, verdicts and review states after the last backup are lost. |
 | Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
@@ -153,6 +167,7 @@ What the user must do after it, in this order. The command prints each step with
 
 Limits:
 
+- It does not list proposals that wait. A proposal that cites the source cannot be merged after the removal. Remove it with `brain wiki drop`, then delete its patch.
 - It is not a secure deletion from the disk. A file system or a disk can keep old blocks. Time Machine and other copies are not known to `brain`.
 - The confirmation needs a terminal. This stops an agent that uses the command in the normal way, a pipe and a flag. It does not stop a shell agent that imitates a terminal (T12).
 - A full restore of a backup from before the removal brings the source back, without a tombstone.

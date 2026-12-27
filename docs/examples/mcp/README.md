@@ -6,6 +6,7 @@ These files are examples. `brain` does not install them. Read a file before you 
 |---|---|
 | [`read.mcp.json`](read.mcp.json) | Search and read. No learning records |
 | [`learn.mcp.json`](learn.mcp.json) | The same, and the tools of a tutor |
+| [`author.mcp.json`](author.mcp.json) | Search and read, and the tools to write a proposal. For a run that nobody watches |
 | [`only-brain.settings.json`](only-brain.settings.json) | Permissions: the tools of `brain` run without a question. Shell, file and web tools are closed |
 
 ## Use one
@@ -17,9 +18,28 @@ The host starts the server and ends it. Nothing runs after that. Use one profile
 
 Do not use these files together with the files in [`host-permissions`](../host-permissions/README.md): those close all MCP tools.
 
+## A run that nobody watches
+
+1. Set the limits and the prices of your model in `brain.toml`:
+
+   ```toml
+   [unattended]
+   max_sources = 5
+   max_minutes = 30
+   max_cost_usd = 5
+   max_cost_usd_month = 25
+   usd_per_million_in = 4
+   usd_per_million_out = 20
+   ```
+
+2. Start the host with `author.mcp.json` and `only-brain.settings.json`, as above, and give it the task.
+3. Look at the result: `brain wiki proposals`. Merge it in a terminal: `brain wiki merge <run>`. Or remove it: `brain wiki drop <run>`.
+
+The cost is an estimate, so set a limit at your model provider also. The limits and the isolated worktree protect only if the host has no shell and no file tools. This profile never opens private texts.
+
 ## Private texts
 
-By default, the server shows no private text. To permit it for one provider, do both steps:
+By default, the server shows no private text. To permit it for one provider in `read` or `learn`, do both steps:
 
 1. In `brain.toml`: `[mcp]`, and below it `private_providers = ["anthropic"]`
 2. In `args` of the server: `"--provider", "anthropic"`

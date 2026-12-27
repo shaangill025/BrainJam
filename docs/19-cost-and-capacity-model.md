@@ -91,7 +91,7 @@ Synthesis dominates. Change detection is almost free. Its real cost is the user'
 
 - Hash and ETag checks before extraction. Section comparison before a model call.
 - No model call for a candidate-free change.
-- `max_cost_usd` and `max_tokens` for each unattended run and each month. The application estimates before the start and stops at the limit.
+- `max_cost_usd` for each unattended run and `max_cost_usd_month` for each month. `brain` estimates the cost at each call and stops at the limit ([12 §3](12-knowledge-compilation-and-maintenance.md#3-batch-synthesis)).
 - Wiki pages are the cache for synthesis.
 - Batch prices are half of normal prices at both checked vendors. Use them for unattended synthesis.
 - `brain status --cost` shows cost by operation.

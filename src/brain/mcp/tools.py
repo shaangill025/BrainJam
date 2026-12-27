@@ -76,8 +76,8 @@ class Tool:
     fields: dict = field(default_factory=dict)
     required: str = ""
     writes: bool = False
-    author: bool = False  # it works on the proposal of this server and gets that in place of `run`
     own: tuple | None = None  # the other fields are a message with a contract, and the command checks it
+    author: bool = False  # it works on the proposal of this server and gets that in place of `run`
 
     def rule(self) -> dict:
         return thing(self.required, **self.fields) if self.own is None else {"type": "object", "properties": {k: self.fields[k] for k in self.own}}

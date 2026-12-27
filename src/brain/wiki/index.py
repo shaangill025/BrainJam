@@ -7,6 +7,7 @@ from collections import Counter
 
 MAIN, FOLDER = "wiki/index.md", "wiki/index/"
 BYTES, ENTRIES = 40_000, 200
+ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 LINK = re.compile(r"\[\[([^\]|#]+)")
 
 
@@ -31,12 +32,12 @@ def file_for(domain: str, taken: set[str]) -> str:
 
 
 def split(files: dict[str, str], domain, taken: set[str]) -> dict[str, str]:
-    """Move each entry of the main index to the file of its domain. `domain(key)` is None for a line that is not an entry of a page; it stays."""
+    """Move each entry of the main index to the file of its domain. `domain(key)` is None for a line that is not an entry of a page; it stays, as each line that is not a list item."""
     out, kept, last = {n: t.rstrip("\n").split("\n") for n, t in files.items() if n != MAIN}, [], None
     code = False
     for line in files[MAIN].rstrip("\n").split("\n"):
         code ^= line.lstrip().startswith("```")
-        about = domain(key(line)) if LINK.search(line) and not code else None
+        about = domain(key(line)) if ITEM.match(line) and LINK.search(line) and not code else None
         if about:
             last = file_for(about, taken)
             out.setdefault(last, [f"# {' '.join(about.split())}", ""]).append(line.strip())

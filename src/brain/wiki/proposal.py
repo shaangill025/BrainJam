@@ -148,6 +148,8 @@ class Work:
             data = (content.rstrip("\n") + "\n").encode()
         except UnicodeEncodeError:
             raise BrainError("USAGE", "The text is not valid Unicode")
+        if _decisions(content) != _decisions(self._base(name).decode(errors="replace")):
+            raise BrainError("USER_DECISION", f"{name} would have a new, a changed or no longer the same line with [decision:: …]", "Only the user decides. Leave these lines as they were", 4)
         with _state(self.cfg) as c:
             private.refuse(c, name, content, self._base(name).decode(errors="replace"))
             fresh = {r for r in REVISION.findall(content) if r not in self.known}
@@ -243,6 +245,10 @@ class Work:
 
 def _tokens(text: str) -> int:
     return len(text.encode(errors="replace")) // 3 + 1  # English has about 4 characters in a token; this is a little more than the real number
+
+
+def _decisions(text: str) -> list[str]:
+    return sorted(x.strip() for x in text.replace("\r\n", "\n").split("\n") if "[decision::" in x)
 
 
 def _name(path: str) -> str:
