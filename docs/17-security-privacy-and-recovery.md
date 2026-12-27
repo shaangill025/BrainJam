@@ -80,6 +80,12 @@ Implemented in `src/brain/acquire/fetch.py`, the only module that opens connecti
 
 Captured text is for private use. `raw/` is never published. Published pages use short quotes with links. The bodies of `licensed` documents, such as paid courses, and of `private` documents are outside the vault, so no Git remote receives them.
 
+**Titles in the Git log.** The commit message of a stored source has its title only if the source is `public`. For `private` and `licensed` it has the revision ID: `acquire: file_<hash>.r1`. Limits:
+
+- Commits made before this change (2026-12-27) keep the title. `brain` does not rewrite history. The history step of `brain forget` removes the title of a source from these messages, but it is for a source that you want to remove completely.
+- **The provenance file in `raw/` is in the vault and in Git, and it still has the title, author and address of the source.** Only the text is outside. So a person who can read the whole vault can read the title. Give `--title` a neutral text if the title itself is private; this does not hide the address. `brain work` uses the document ID as the title for private pages that it downloads.
+- The message of a wiki commit comes from the agent or the user, and `brain` does not check it for titles. The `kb-ingest` skill says to use the revision ID for these sources.
+
 ## 6. Credentials
 
 API keys come from the environment or the operating system keychain. They are never in `brain.toml`, the vault, SQLite or logs. Run records store model names and token counts, not prompts. Prompt logging for debugging is off by default and has a clear warning.

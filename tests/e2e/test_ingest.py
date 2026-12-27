@@ -1,6 +1,7 @@
 import json
 
 import jsonschema
+import pytest
 from conftest import ROOT, codes
 
 URL = "https://Example.org/docs/a?utm_source=x&b=2&a=1#top"
@@ -88,6 +89,26 @@ def test_e2e_33_private_text_stays_out_of_the_vault(ready):
     kept = ready.data / f"restricted/{r['rev_id']}.md"
     assert "marmalade" in kept.read_text() and kept.stat().st_mode & 0o077 == 0
     assert ready("doctor")["findings"] == []
+
+
+@pytest.mark.parametrize("label", ["private", "licensed"])
+def test_title_of_a_closed_source_is_not_in_the_git_log(ready, web, site, label):
+    def subject():
+        assert "alary" not in ready.git("log", "--all", "--format=%B") + ready.git("reflog")
+        return ready.git("log", "-1", "--format=%s")
+
+    for text in ("# Salary talk\n\nOne.\n", "# Salary talk\n\nTwo.\n"):  # also a later revision
+        rev = ready("ingest", ready.file("p.md", text), "--url", URL, "--sensitivity", label)["rev_id"]
+        assert subject() == f"acquire: {rev}"
+    page = "<html><head><title>Salary page</title></head><body><main><h1>Salary page</h1><p>%s words of this page.</p>" + "<p>The page has sufficient text to be stored as a source.</p>" * 20 + "</main></body></html>"
+    url = site.add("/pay", page % "The first")
+    rev = web("ingest", url, "--sensitivity", label)["rev_id"]
+    assert subject() == f"acquire: {rev}"
+    site.add("/pay", page % "Quite different")
+    web("refresh", url)
+    assert subject() == f"acquire: {rev[:-1]}2"
+    ready("ingest", ready.file("open.md", "# Open talk\n\nThree.\n"))
+    assert subject() == "acquire: Open talk" and ready("doctor")["findings"] == []
 
 
 def test_e2e_26_active_content_is_removed_outside_code(ready):

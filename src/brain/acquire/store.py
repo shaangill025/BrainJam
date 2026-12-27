@@ -56,7 +56,8 @@ def store(cfg: Config, data: bytes, body: str, meta: dict, *, sensitivity: str, 
         run = new_id("run")
         with db.transaction(c):  # one writer: the comparison and the insert cannot be separated
             done = put(cfg, c, data, body, meta, sensitivity=sensitivity, steps=steps, etag=etag, last_modified=last_modified, triage=triage, asked=asked, doc_id=doc_id)
-            commit = commit_as_brain(cfg.vault, done["paths"], f"acquire: {' '.join(meta['title'].split())[:80]}", run, "acquire")
+            name = " ".join(meta["title"].split())[:80] if sensitivity == "public" else done["rev_id"]  # the log goes to each remote and is hard to change
+            commit = commit_as_brain(cfg.vault, done["paths"], f"acquire: {name}", run, "acquire")
             if commit:
                 start_run(c, run, "acquire")
                 finish_run(c, run, commit)
