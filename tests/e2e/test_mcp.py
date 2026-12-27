@@ -10,6 +10,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+from conftest import ROOT
 from test_candidates import A, NEW, lib  # noqa: F401
 from test_injection import Watched, files, where
 from test_learner import RUBRIC, SAID
@@ -177,6 +178,16 @@ def test_e2e_40_the_tools_of_each_profile(ready, host):
         assert {t["name"] for t in h.ask("tools/list", profile="learn")["result"]["tools"]} == names
         h("kb_index", fails="USAGE", profile="learn")
         assert h.end() == ""
+
+
+def test_the_examples_start_these_profiles(ready, host):
+    folder = ROOT / "docs/examples/mcp"
+    for profile, names in (("read", READ), ("learn", LEARN)):
+        server, = json.loads((folder / f"{profile}.mcp.json").read_text())["mcpServers"].values()
+        assert server == {"command": "brain", "args": ["mcp", "--profile", profile]}
+        assert {t["name"] for t in host(ready, *server["args"][2:]).ask("tools/list")["result"]["tools"]} == names
+    rules = json.loads((folder / "only-brain.settings.json").read_text())["permissions"]
+    assert rules["allow"] == ["mcp__brain"] and {"Bash", "Read", "Edit", "Write", "WebFetch"} <= set(rules["deny"])
 
 
 def test_the_forms_that_the_host_sees_are_the_contracts(ready, host):
