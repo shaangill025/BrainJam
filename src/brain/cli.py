@@ -151,6 +151,12 @@ def _parser() -> Parser:
     s.add_argument("--all", action="store_true", help="all changed files, also edits of the user")
     s = wiki.add_parser("revert", parents=[common], help="undo one run with a new commit")
     s.add_argument("run", help="run ID or commit")
+    wiki.add_parser("split-index", parents=[common], help="divide wiki/index.md by domain when it passes 200 pages or 40 kB; revert undoes it")
+    wiki.add_parser("proposals", parents=[common], help="list the unattended runs that work, wait for you or were abandoned")
+    s = wiki.add_parser("merge", parents=[common], help="show a proposal of an unattended run; you can then merge it, only in a terminal")
+    s.add_argument("run")
+    s = wiki.add_parser("drop", parents=[common], help="remove a proposal; its changes are kept as a patch")
+    s.add_argument("run")
     s = wiki.add_parser("mark-agent", parents=[common], help="an agent made this commit under the user's name; do not protect its lines")
     s.add_argument("commit")
     claim = sub.add_parser("claim", help="tracked claims: state, evidence and history").add_subparsers(dest="action", required=True, parser_class=Parser)
@@ -240,7 +246,8 @@ def _parser() -> Parser:
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
-    s.set_defaults(private=True)  # the MCP server sets it
+    s.add_argument("--private", action="store_true", help="for a private source: also show the nearest words if the quote is wrong")
+    s.set_defaults(closed=False)  # the MCP server sets it: no answer about a private source
     s = sub.add_parser("search", parents=[common], help="find passages in the wiki and in stored sources by their words")
     s.add_argument("query", nargs="+", help="""words; or, inside single quotes: '"an exact phrase" -excluded'""")
     s.add_argument("--layer", choices=["wiki", "evidence"], help="default: both, as two lists")
@@ -278,7 +285,7 @@ def _parser() -> Parser:
     s.add_argument("--data-dir")
     s.add_argument("--keep-vault", action="store_true", help="restore only the data folder and connect it to the vault that is there")
     s = sub.add_parser("mcp", help="tools for an agent over standard input and output; the agent program starts it")
-    s.add_argument("--profile", required=True, choices=["read", "learn"], help="read: search and read. learn: also the learning records")
+    s.add_argument("--profile", required=True, choices=["read", "learn", "author"], help="read: search and read. learn: also the learning records. author: read, and write one proposal for the wiki within the limits of brain.toml")
     s.add_argument("--provider", metavar="NAME", help="who receives the answers. Private texts need this name in [mcp] of brain.toml")
     return p
 
@@ -293,12 +300,15 @@ def _call(*command: str, **values) -> dict:
 def _run(a) -> tuple[dict, int]:
     if a.command == "mcp":
         from .mcp.server import serve
+        if a.profile == "author":
+            from .wiki.proposal import Work
+            raise SystemExit(serve(a.profile, a.provider, _call, Work(load())))
         raise SystemExit(serve(a.profile, a.provider, _call))
     if a.command in ("doctor", "restore"):
         from .currency import forget
         from .learner import report
-        from .wiki import claims, run
-        doctor.CHECKS[:] = [run.diagnose, forget.diagnose, claims.diagnose, report.diagnose]
+        from .wiki import claims, proposal, run
+        doctor.CHECKS[:] = [run.diagnose, proposal.diagnose, forget.diagnose, claims.diagnose, report.diagnose]
     if a.command == "init":
         from .wiki.setup import init
         return init(resolve(a.vault, a.data_dir), a.existing), 0
@@ -421,6 +431,11 @@ def _run(a) -> tuple[dict, int]:
             return run.abort(load(), a.files, a.all), 0
         if a.action == "revert":
             return run.revert(load(), a.run)
+        if a.action == "split-index":
+            return run.split_index(load())
+        if a.action in ("proposals", "merge", "drop"):
+            from .wiki import proposal
+            return proposal.merge(load(), a.run, ask=not a.json) if a.action == "merge" else (proposal.report(load()) if a.action == "proposals" else proposal.drop(load(), a.run), 0)
         return run.mark_agent(load(), a.commit), 0
     if a.command == "claim":
         from .wiki import claims
@@ -431,7 +446,7 @@ def _run(a) -> tuple[dict, int]:
         return _learner(load(), a), 0
     if a.command == "quote":
         from .core.quotes import verify
-        found = verify(load(), a.revision, a.text, a.private)
+        found = verify(load(), a.revision, a.text, a.private, a.closed)
         return found, 0 if found["found"] else 2
     options = dict(title=a.title, author=a.author, kind=a.kind, subject=a.subject, subject_version=a.subject_version, sensitivity=a.sensitivity)
     if a.source.lower().startswith(("http://", "https://")):
@@ -989,6 +1004,11 @@ def _text(result: dict) -> str:
     if result.get("contract") == "ForgetResult/1":
         from .currency.forget import text
         return text(result)
+    if result.get("contract") == "MergeResult/1":
+        from .wiki.proposal import text
+        return text(result)
+    if result.get("contract") == "ProposalList/1":
+        return "\n".join(f"{x['run_id']} {x['state'].upper()} since {x['started_at'][:16]}, about {x['cost_usd']:.2f} US dollars: {words(x['title']) if x['title'] else x['op']}" for x in result["proposals"]) or "No proposals"
     if result.get("contract") == "ProjectList/1":
         return _project_text(result)
     if result.get("contract") == "TriageResult/1":
@@ -1005,7 +1025,7 @@ def _text(result: dict) -> str:
     out = [f"{k}: {show(k, v)}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text", "untrusted_fields") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
     out += _same_text(result)
     out += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
-    out += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
+    out += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']} has new words of a private source: {words(q['text'])}" if q["about"] == "private_text" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
     return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {show('detail', f['detail'])}" for f in result.get("findings", [])])
 
 

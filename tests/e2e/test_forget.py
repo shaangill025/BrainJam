@@ -57,7 +57,7 @@ def person(brain, *args, typed="forget", meanwhile=None, env=None, stop=None):
                 asked = True
                 if meanwhile:
                     meanwhile()
-                os.write(main, typed.encode() + b"\n")
+                os.write(main, (typed(out.decode()) if callable(typed) else typed).encode() + b"\n")
                 if stop is not None:
                     stop()
                     p.kill()

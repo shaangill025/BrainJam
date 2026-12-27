@@ -7,7 +7,7 @@ description: Answer a question from the user's own knowledge wiki and stored sou
 
 Read `SCHEMA.md` in the vault first. It is the authority. This file gives only the order of work.
 
-1. **Index.** Read `wiki/index.md` and open the pages that fit, at most five. Follow their links if necessary. If they answer the question, go to step 4. Do not search the sources without a reason.
+1. **Index.** Read `wiki/index.md` (if it lists files in `wiki/index/`, read the one of the domain) and open the pages that fit, at most five. Follow their links if necessary. If they answer the question, go to step 4. Do not search the sources without a reason.
 2. **Search** if the index does not lead to an answer, or if the user wants an exact quote or a specific source: `brain search '<words>' --json`.
    - The result has two lists: `wiki` and `evidence`. Use the wiki first.
    - Search finds words, not meanings. Use the important nouns. If the result is weak, try other words for the same thing two or three times.
