@@ -397,3 +397,12 @@ def test_a_page_that_the_user_removed_does_not_come_back(web, site, docs):
     assert web.sql("SELECT count(*) FROM job WHERE target_id=?", doc) == [(0,)] and work(web)["failed"] == 0
     assert crawl(web, docs, "--dry-run")["excluded_by_reason"]["removed"] == 1
     clean(web)
+
+
+def test_a_page_that_was_removed_before_the_crawl_gets_no_request(web, site):
+    seed, a = page(site, "/d/", "/d/a"), page(site, "/d/a")
+    gone(web, web("ingest", a)["doc_id"])
+    site.requests.clear()
+    crawl(web, seed)
+    w = work(web)
+    assert (w["stored"], w["failed"], w["waiting"], crawl(web, seed)["excluded_by_reason"]) == (1, 0, 0, {"removed": 1}) and asked(site) == ["/d/"]
