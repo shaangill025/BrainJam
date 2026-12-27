@@ -1,0 +1,53 @@
+# Rules for `brain` in Codex. An example: read it, then copy it to ~/.codex/rules/. It is active in every session, not only in one profile.
+#
+# "allow" runs the command OUTSIDE the sandbox: brain needs its data folder and the network. After your yes it leaves the sandbox only if the agent
+# also asks for that, and else it fails. A yes with this request has no limit any more.
+# A rule sees only the start of a command. It cannot see `--private` at the end. So each command that knows `--private` asks.
+# There is no rule for `brain` alone: the strictest rule wins, so it would also ask for the commands that are allowed here.
+
+# These have no --private, fetch nothing and change nothing
+prefix_rule(pattern = ["brain", "quote"], decision = "allow", match = ["brain quote rev_1 'some words' --json"])
+prefix_rule(pattern = ["brain", "wiki", ["status", "check"]], decision = "allow", match = ["brain wiki check --json"], not_match = ["brain wiki commit -m x wiki/a.md"])
+
+prefix_rule(
+    pattern = ["brain", ["search", "read", "digest"]],
+    decision = "prompt",
+    justification = "Look for --private: your yes sends private text to the model provider.",
+    match = ["brain search 'x y' --private --json", "brain read res_1"],
+)
+prefix_rule(
+    pattern = ["brain", ["claim", "change", "schedule", "review", "project"]],
+    decision = "prompt",
+    justification = "Look for --private, and for a decision that is yours: decide, set, waive.",
+    match = ["brain change decide clm-1 affected --reason x", "brain claim list --json"],
+)
+prefix_rule(
+    pattern = ["brain", "wiki", ["begin", "commit", "abort", "revert", "mark-agent"]],
+    decision = "prompt",
+    justification = "This makes or removes a commit in your vault. Read the diff of wiki/ before you say yes.",
+    match = ["brain wiki commit -m x wiki/a.md"],
+)
+prefix_rule(
+    pattern = ["brain", ["ingest", "import", "crawl", "work", "refresh"]],
+    decision = "prompt",
+    justification = "This uses the network. Look at the complete address: it can carry private words to a server.",
+    match = ["brain ingest https://example.org/a --json"],
+)
+prefix_rule(
+    pattern = ["brain", "forget"],
+    decision = "prompt",
+    justification = "In a session this only shows what it would remove. The real removal needs you in a terminal. Look for --private and --allow.",
+    match = ["brain forget res_1 --json"],
+)
+prefix_rule(
+    pattern = ["brain", "learner"],
+    decision = "prompt",
+    justification = "This reads or changes your learning records.",
+    match = ["brain learner attempt add f.json --json"],
+)
+prefix_rule(
+    pattern = ["brain", ["init", "doctor", "migrate", "dashboards", "rebuild", "backup", "restore", "mcp"]],
+    decision = "forbidden",
+    justification = "No skill needs this command from an agent. Start it yourself in a terminal.",
+    match = ["brain restore /x"],
+)

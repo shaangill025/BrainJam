@@ -1,0 +1,30 @@
+# Teach and ask questions. The agent changes only its files for questions and answers.
+# An example: read it, copy it to ~/.codex/, then start in the vault: codex --profile tutor
+approval_policy = "on-request"
+approvals_reviewer = "user"
+default_permissions = "tutor"
+allow_login_shell = false
+web_search = "disabled"
+
+[features]
+apps = false
+multi_agent = false
+plugins = false
+browser_use = false
+computer_use = false
+
+[permissions.tutor]
+description = "Read the vault, write only in /tmp/brain-tutor"
+
+# There is no "deny" for a folder here: one such line keeps also the permitted `brain` commands in the sandbox, and then they fail.
+# It is not necessary: a file that is not named here is closed, also the data folder of brain, ~/.ssh and ~/.aws.
+[permissions.tutor.filesystem]
+":minimal" = "read"
+":slash_tmp" = "read"
+"/tmp/brain-tutor" = "write"
+
+[permissions.tutor.filesystem.":workspace_roots"]
+"." = "read"
+
+[permissions.tutor.network]
+enabled = false
