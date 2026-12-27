@@ -268,6 +268,14 @@ def test_pages_that_are_here_already(web, site, docs):
     assert web.sql(f"SELECT triage FROM document WHERE canonical_url='{docs}'") == [("queued",)]
 
 
+def test_a_new_text_of_a_page_keeps_its_place_in_the_queue(web, site):
+    seed = page(site, "/d/")
+    web("ingest", seed)
+    page(site, "/d/", body="<p>One more sentence.</p>")
+    crawl(web, seed)
+    assert work(web)["stored"] == 1 and web.sql("SELECT triage, (SELECT count(*) FROM revision) FROM document") == [("queued", 2)]
+
+
 def test_an_ingest_during_the_crawl_does_not_lose_the_links(web, site, docs):
     crawl(web, docs)
     web("ingest", docs)  # the first page is stored now, but nobody read its links
@@ -335,7 +343,8 @@ def course(site):
         <h2>Week 2</h2><a href="l2">Lecture two</a><iframe src="https://www.youtube-nocookie.com/embed/ABCDEFGHIJK"></iframe><a href="http://{files.host}/other/x.pdf">Extra</a>
         <a href="https://www.youtube.com/@channel">Channel</a><a href="/cs/hw.zip">Homework</a><nav><a href="/cs/help">Help</a></nav>""")
     page(site, "/cs/l1", body='<h2>Notes</h2><a href="/cs/l1/notes">Notes</a><a href="/cs/l2">Next</a>')
-    for x in ("/cs/l1/notes", "/cs/l2", "/cs/staff", "/cs/help"):
+    page(site, "/cs/l2", "/cs/l1/notes")
+    for x in ("/cs/l1/notes", "/cs/staff", "/cs/help"):
         page(site, x)
     yield f"http://{site.host}/cs/", files
     files.close()
@@ -365,12 +374,13 @@ def test_e2e_02_a_course_keeps_order_and_sections(web, site, course):
 
 
 def test_the_order_does_not_depend_on_which_page_came_first(web, site, course):
-    """The first lecture fails at first, so the pages below it arrive last."""
+    """The first lecture fails at first, so its notes are found through the second one. Later they move to their place."""
     seed, _ = course
     order = [x["url"] for x in crawl(web, seed, "--course", "--dry-run")["pages"]]
     site.add("/cs/l1", "x", status=503)
     crawl(web, seed, "--course")
     work(web)
+    assert [x["url"] for x in crawl(web, seed)["pages"]] != order
     page(site, "/cs/l1", body='<h2>Notes</h2><a href="/cs/l1/notes">Notes</a><a href="/cs/l2">Next</a>')
     write(web, "UPDATE job SET not_before=NULL")
     work(web)
@@ -383,6 +393,7 @@ def test_a_page_that_the_user_removed_does_not_come_back(web, site, docs):
     doc = next(x["doc_id"] for x in crawl(web, docs)["pages"] if x["url"].endswith("/guide/a"))
     gone(web, doc)
     r = crawl(web, docs)
-    assert r["excluded_by_reason"]["removed"] == 1 and docs + "a" not in [x["url"] for x in r["pages"] + r["excluded"]] and work(web)["stored"] == 0
+    assert r["excluded_by_reason"]["removed"] == 1 and docs + "a" not in [x["url"] for x in r["pages"] + r["excluded"]]
+    assert web.sql("SELECT count(*) FROM job WHERE target_id=?", doc) == [(0,)] and work(web)["failed"] == 0
     assert crawl(web, docs, "--dry-run")["excluded_by_reason"]["removed"] == 1
     clean(web)
