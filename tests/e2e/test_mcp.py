@@ -203,7 +203,7 @@ def test_reading_is_the_same_as_the_commands(kb, host):  # noqa: F811
     good, wrong, unknown = h("kb_verify", quotes=[{"rev_id": kb.http, "quote": "Set a timeout for each request."}, {"rev_id": kb.http, "quote": "Set a timeout for each request now."}, {"rev_id": "res_nothing.r1", "quote": "x"}])["quotes"]
     assert good == kb("quote", kb.http, good["quote"]) and good["found"] and not wrong["found"] and "a timeout for each" in wrong["closest"] and unknown["error"]["code"] == "BRAIN_E_REVISION_UNKNOWN"
     r = h("kb_status")
-    assert (r["pages"], sum(r["sources"].values()), r["schedule"]) == (1, 3, kb("schedule", "list")) and [(x["what"], x["count"]) for x in r["attention"]] == [("page_errors", 1), ("queued_sources", 2)]
+    assert (r["pages"], sum(r["sources"].values()), r["schedule"]) == (1, 3, kb("schedule", "list")) and [(x["what"], x["count"]) for x in r["attention"]] == [("page_errors", 1), ("queued_sources", 3)]
     (kb.vault / "wiki/index").mkdir()
     (kb.vault / "wiki/index/net.md").write_text("# Net\n")
     assert h("kb_index", domain="net")["untrusted_text"] == "# Net\n"

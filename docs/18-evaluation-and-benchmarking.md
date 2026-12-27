@@ -97,7 +97,7 @@ All targets are engineering goals. None is a measured result.
 | B1 | Keyword search | Wiki first | Recall, answer correctness, time |
 | B2 | Conventional RAG over evidence | Wiki first | Correctness, citations, tokens per answer |
 | B3 | Minimal LLM Wiki, no code | Wiki with `brain` | Broken quotes, lost human text, effort |
-| B4 | Lexical | Hybrid | Recall@5. Keep vectors only if the gain is ≥ 5 points. |
+| B4 | Lexical | Hybrid | Recall@5. Keep vectors only if the gain is ≥ 5 points. **Decided 2026-12-26:** lexical found 30 of 30, so no gain is possible on this set ([result](../experiments/search-quality/README.md)). |
 | B5 | Learning without currency | Learning with currency | Errors on changed rules after 30 days |
 | B6 | Full topic review | Targeted relearning | H3: delayed independent score and time |
 | B7 | Shikhu | Prototype | H2: important gaps found |
