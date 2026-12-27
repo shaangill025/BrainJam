@@ -7,7 +7,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-from conftest import codes
+from conftest import codes, table_rows
 from test_dashboards import EVIL, dump, files, untimed
 from test_learner import RUBRIC, SCHEMA, Learner
 from test_misconceptions import IDEA, add, error
@@ -25,6 +25,7 @@ class Page:
         r = self.b("dashboards", "competency", env=self.x.env(at))
         jsonschema.validate(r, {"$ref": "#/$defs/DashboardResult", **SCHEMA})
         self.result, self.one, self.text = r, r["pages"][0], self.path.read_text()
+        table_rows(self.text)
         return self.text
 
     def todo(self):
@@ -34,7 +35,7 @@ class Page:
         return re.search(rf"^## {title}\n(.*?)(?=^## |^<!-- )", self.text, re.S | re.M)[1]
 
     def row(self, title, skill="Set an HTTPX timeout"):
-        cells = [[c.strip() for c in line.strip("| ").split("|")] for line in self.part(title).split("\n") if line.startswith("| ")]
+        cells = table_rows(self.part(title))
         return next((dict(zip(cells[0][1:], r[1:])) for r in cells[1:] if r[0] == skill), None)
 
 

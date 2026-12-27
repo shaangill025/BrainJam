@@ -49,6 +49,8 @@ Track a statement only if it can change, is tested, or supports a decision. Use 
 | `observation` | Date and context |
 | `experiment` | Procedure, environment, result |
 
+A decision of the user is a line in `projects/`: `- What and why. [[page#^clm-xxxxxxxx]] [decision:: 2026-12-27]`. It links the claims that it depends on. Write one only with the user. Only the user changes its date.
+
 If the meaning changes, write a new claim with `[supersedes:: clm-…]`. Keep the old one with its version range.
 
 ## 6. Writing

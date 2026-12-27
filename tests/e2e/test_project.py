@@ -96,7 +96,7 @@ def test_e2e_20_affected_now_later_or_not(lib, site):  # noqa: F811
     assert (a["package"], a["version"], a["sections"]) == (PKG, "0.28.0", ["0.28.0"])
     assert {p["name"]: (p["result"], p["versions"], p["why"]) for p in a["projects"]} == {
         "service": (NOW, ["0.28.1"], "uses 0.28.1, and the change is in 0.28.0"), "legacy": (LATER, ["0.27.2"], "uses 0.27.2, and the change comes with 0.28.0"),
-        "tools": (NO, [], f"{PKG} is not in uv.lock"), "web": (UNKNOWN, [], "no uv.lock at the top of the folder")}
+        "tools": (NO, [], f"{PKG} is not in uv.lock"), "web": (UNKNOWN, [], "no lock file for Python at the top of the folder")}
     out = text(lib, "change", "show", x.log)
     assert "AFFECTED NOW: service (read " in out and "with a later upgrade: legacy" in out and "UNKNOWN: web" in out and "not relevant: tools" in out
     # the user decides, and the most urgent project sets the urgency of the check
@@ -137,13 +137,13 @@ def test_a_later_upgrade_comes_before_checks_that_no_project_needs(lib, site):  
     assert kinds() == first
 
 
-def test_the_folder_is_read_only_at_two_names(ready):
-    root = folder(ready, "service", {"uv.lock": uv({"httpx": "0.28.1", "Zope.Interface": "6.0"}), "package-lock.json": npm({"node_modules/vite": {"version": "5.0.1"}}), "secret.env": "TOKEN=abc-secret-value", "setup.py": "open('ran', 'w')", "poetry.lock": "x"})
+def test_the_folder_is_read_only_at_the_names_of_lock_files(ready):
+    root = folder(ready, "service", {"uv.lock": uv({"httpx": "0.28.1", "Zope.Interface": "6.0"}), "package-lock.json": npm({"node_modules/vite": {"version": "5.0.1"}}), "secret.env": "TOKEN=abc-secret-value", "setup.py": "open('ran', 'w')", "Cargo.lock": "x"})
     (root / "sub").mkdir()
     (root / "sub/uv.lock").write_text(uv({"django": "5.0"}))
     before = state(root)
     r = cmd(ready, "add", root, "--name", "My service")["projects"][0]
-    assert (r["name"], r["folder"], r["folder_status"], [(f["file"], f["status"], f["packages"]) for f in r["files"]]) == ("My service", os.path.realpath(root), "found", [("uv.lock", "read", 2), ("package-lock.json", "read", 1)])
+    assert (r["name"], r["folder"], r["folder_status"], [(f["file"], f["status"], f["packages"]) for f in r["files"] if f["status"] != "missing"]) == ("My service", os.path.realpath(root), "found", [("uv.lock", "read", 2), ("package-lock.json", "read", 1)])
     assert packages(ready, r["project_id"]) == {"pkg:pypi/httpx": ["0.28.1"], "pkg:pypi/zope-interface": ["6.0"], "pkg:npm/vite": ["5.0.1"]}
     cmd(ready, "scan")
     assert "2 packages" in text(ready, "project", "list")

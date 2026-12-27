@@ -65,7 +65,7 @@ brain change effect [CLAIM]
 brain digest [--days N] [--private]
 brain review list [--all] | pages [DOMAIN] [--all] | add FILE --model NAME | decide FINDING accepted|dismissed --reason TEXT
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
-brain status [--cost]  (not built)             brain dashboards [knowledge|competency|coverage]
+brain status [--cost]  (not built)             brain dashboards [knowledge|competency|projects|coverage]
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
@@ -94,7 +94,7 @@ brain mcp --profile read|learn [--provider NAME]            (`author`: not built
 
 `brain dashboards` is built for `dashboards/knowledge.md` and `dashboards/competency.md`. Its output is `DashboardResult/1`: the path, what needs attention with the command for each entry, and the complete lists: queued and failed sources and open findings, or the numbers of each skill. It writes only in `dashboards/`. If `copy` is not null, the user had changed the page: the agent must say so and name the copy. The rules are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
 
-`brain project` is built for `uv.lock` and `package-lock.json`. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
+`brain project` is built for eight lock files of Python and JavaScript. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
 
 ## 5. MCP server
 
