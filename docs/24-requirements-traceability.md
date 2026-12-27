@@ -67,9 +67,9 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | CUR-08 | Close a reassessment only with an observed, independent, correct attempt for the same competency and the new version, or a user waiver with a reason | `currency` | E2E-17 | 2 |
 | CUR-09 | Separate the six states: claim changed, claim not applicable, forgotten, misunderstood, never assessed, item obsolete | `currency` | E2E-44 | 7 (built) |
 | CUR-10 | Report monitored coverage and the date of the last check | `currency` | E2E-44 | 7 (built) |
-| PRJ-01 | Read dependency versions from lock files in registered folders, without changes and without running code | `project` | E2E-19, 20 | 2 (`uv.lock` and `package-lock.json`, invented projects and one real one), 8 |
+| PRJ-01 | Read dependency versions from lock files in registered folders, without changes and without running code | `project` | E2E-19, 20 | 2 (`uv.lock` and `package-lock.json`, invented projects and one real one), 8 (six more files, invented projects) |
 | PRJ-02 | Classify a change per project: affects now, affects a later upgrade, not relevant | `project` | E2E-20 | 2 (fixture), 8 |
-| PRJ-03 | Link architecture decisions and competencies to a project page | `project`, `wiki` | E2E-19 | 8 |
+| PRJ-03 | Link architecture decisions and competencies to a project page | `currency`, `project`, `wiki` | E2E-19 | 8 (invented projects) |
 | EFF-01 | Record each intervention with method, reason and time | `learner` | E2E-16, 38 | 2 |
 | EFF-02 | Support randomized matched-topic comparisons with a fixed primary outcome | `learner` | E2E-45 | 9 |
 | EFF-03 | Never report session count, time or immediate quiz score as learning | `learner` | E2E-43 | 5 |

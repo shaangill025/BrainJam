@@ -58,6 +58,18 @@ def write(cfg: Config, name: str, build) -> tuple[str, str | None]:
     return rel, f"{FOLDER}/{copy.name}" if copy else None
 
 
+def drop(cfg: Config, pattern: str) -> list[str]:
+    """Delete generated pages. One with changes by hand stays, and its path is returned."""
+    left = []
+    for p in sorted((cfg.vault / FOLDER).glob(pattern)):
+        rel = f"{FOLDER}/{p.name}"
+        if safe_path(cfg.vault, rel) == cfg.vault.resolve() / rel and p.is_file() and ours(p.read_bytes()):
+            p.unlink()
+        else:
+            left.append(rel)
+    return left
+
+
 def ours(data: bytes) -> bool:
     """Is this exactly what the program wrote? Everything else can have the user's text."""
     m = MARK.fullmatch(data)

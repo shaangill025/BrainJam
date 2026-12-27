@@ -108,7 +108,7 @@ def claim_text(line: str) -> str:
 
 
 def without_source(page: str) -> list[tuple[int, str]]:
-    """The paragraphs, list items and tables of a page that have no footnote and no class: (first line number, the text).
+    """The paragraphs, list items and tables of a page that have no footnote, no class and no decision: (first line number, the text).
 
     Not reported: headings, questions, a sentence that only introduces a list, text shorter than a quote must be, and a list or table whose
     introduction or parent item has a source. This looks at the form only. It cannot know if a sentence needs a source."""
@@ -135,7 +135,7 @@ def without_source(page: str) -> list[tuple[int, str]]:
     out, led, parents = [], False, []
     for i, kind, indent, texts in blocks:
         whole = CODE_SPAN.sub("`x`", " ".join(texts))
-        proved = bool(FOOTNOTE.search(whole) or "[class::" in whole)
+        proved = bool(FOOTNOTE.search(whole) or "[class::" in whole or "[decision::" in whole)  # a decision is not a statement about the world
         plain = FOOTNOTE.sub("", whole).rstrip("*_ ")
         if kind == "item":
             parents = [(n, ok) for n, ok in parents if n < indent]
@@ -376,7 +376,7 @@ class _Check:
         return rev, quote, True
 
     def _claim(self, name: str, i: int, full: str, line: str, evidence: list, superseded: list, page_id: str) -> int:
-        block, kind = re.search(r"\^(clm-\S*)\s*$", line), re.search(r"\[class::\s*([^\]]*)\]", line)
+        block, kind = re.search(r"(?<!#)\^(clm-\S*)\s*$", line), re.search(r"\[class::\s*([^\]]*)\]", line)
         if not block and not kind:
             return 0
         if not block:

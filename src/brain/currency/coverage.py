@@ -48,19 +48,14 @@ def gaps(cfg: Config, private: bool = False) -> dict:
     c = db.open_state(cfg.state)
     try:
         docs = _stored(c)
-        about = {}
-        for d in docs.values():
-            if d["subject"] or d["doc_id"] in registry.mappings(c):
-                about.setdefault(applicability.package_of(c, d), []).append(d)
+        about = by_package(c, docs)
         named, others, old, unclear = registry.in_use(c)
         packages, suggest = [], {}
         for name, projects in named.items():
             mine = about.get(name, [])
-            on = [d for d in mine if schedule.standing(d)[0] in ("waiting", "due")]
-            why = None if on else "no_source" if not mine else "overdue" if any(schedule.standing(d)[0] == "overdue" for d in mine) else "no_schedule" if any(map(schedule.fetchable, mine)) else "no_web_source"
-            packages.append({"package": name, "projects": projects, "watched": bool(on), "why": why, "changelog": any(applicability.is_log(d) for d in on),
-                             "last_checked_at": max((d["last_checked_at"] for d in on or mine if d["last_checked_at"]), default=None), "sources": [d["doc_id"] for d in mine]})
-            for d in mine if why == "no_schedule" else ():
+            state = watching(mine)
+            packages.append({"package": name, "projects": projects, **state, "sources": [d["doc_id"] for d in mine]})
+            for d in mine if state["why"] == "no_schedule" else ():
                 if schedule.fetchable(d):
                     suggest.setdefault(d["doc_id"], {"claims": [], "packages": []})["packages"].append(name)
         state = monitoring(c, docs, tracked(c))
@@ -77,6 +72,22 @@ def gaps(cfg: Config, private: bool = False) -> dict:
                 "suggest": [{"doc_id": k, "title": None if hidden(docs[k]) else docs[k]["title"], "url": None if hidden(docs[k]) else docs[k]["canonical_url"], "private": hidden(docs[k]), **v} for k, v in sorted(suggest.items())]}
     finally:
         c.close()
+
+
+def by_package(c, docs: dict) -> dict[str | None, list]:
+    """The stored sources about each package."""
+    about, said = {}, registry.mappings(c)
+    for d in docs.values():
+        if d["subject"] or d["doc_id"] in said:
+            about.setdefault(applicability.package_of(c, d), []).append(d)
+    return about
+
+
+def watching(mine: list) -> dict:
+    """Does somebody look for changes of a package with these sources? `why` says why not."""
+    on = [d for d in mine if schedule.standing(d)[0] in ("waiting", "due")]
+    why = None if on else "no_source" if not mine else "overdue" if any(schedule.standing(d)[0] == "overdue" for d in mine) else "no_schedule" if any(map(schedule.fetchable, mine)) else "no_web_source"
+    return {"watched": bool(on), "why": why, "changelog": any(applicability.is_log(d) for d in on), "last_checked_at": max((d["last_checked_at"] for d in on or mine if d["last_checked_at"]), default=None)}
 
 
 def _stored(c) -> dict:
