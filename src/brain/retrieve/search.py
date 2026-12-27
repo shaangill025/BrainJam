@@ -130,7 +130,7 @@ def _with_children(text: str, parts: list, s) -> str:
 
 def _page(vault: Path, name: str) -> Path:
     want = name.removesuffix(".md").strip("/").lower()
-    pages = [p for p in sorted((vault / "wiki").rglob("*.md")) if p.resolve().is_relative_to(vault.resolve())]
+    pages = [p for p in sorted((vault / "wiki").rglob("*.md")) if index.inside(p, vault)]
     for p in pages:
         if want and want in (p.stem.lower(), p.relative_to(vault).as_posix().removesuffix(".md").lower()):
             return p

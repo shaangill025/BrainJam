@@ -14,6 +14,7 @@ from conftest import ROOT
 from pdf_fixture import PAPER, pdf
 from site_fixture import PARAGRAPH, Site
 from test_forget import gone
+from test_mcp import host  # noqa: F401
 from test_work import load, write
 
 SCHEMA = json.loads((ROOT / "docs/schemas/contracts.schema.json").read_text())
@@ -526,6 +527,21 @@ def test_a_crawl_with_no_other_page_goes_as_a_whole(web, site):
     doc = doc_of(web, seed)
     assert web("forget", doc)["removes"]["crawls"][0]["whole"] and "the whole record of this crawl" in gone(web, doc)
     assert [web.sql(f"SELECT count(*) FROM {t}") for t in ("collection", "collection_member", "job")] == [[(0,)]] * 3 and in_database(web, "quokka") == set()
+
+
+def test_the_status_of_the_mcp_server_with_crawls(web, site, animals, host):  # noqa: F811
+    """Pages that wait, failed, were stored or were removed. No address of a page is in the answer."""
+    page(site, "/d/a", "/d/lost")
+    crawl(web, animals)
+    h = host(web)
+    assert h("kb_status")["sources"] == {"captured": 1}
+    work(web, "--limit", "2")
+    r = h("kb_status")
+    assert r["sources"] == {"captured": 3, "indexed": 2} and [(x["what"], x["count"]) for x in r["attention"]] == [("downloads", 3)]
+    work(web)
+    gone(web, doc_of(web, animals + "quokka"))
+    r = h("kb_status")
+    assert r["sources"] == {"failed": 1, "indexed": 7} and r["attention"] == [] and "/d/" not in json.dumps(r) and h.end() == ""
 
 
 def test_a_stopped_removal_is_repaired(web, site, animals):

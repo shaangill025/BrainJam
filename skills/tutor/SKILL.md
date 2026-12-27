@@ -1,6 +1,6 @@
 ---
 name: tutor
-description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, says how many minutes they have, asks what is due today, or asks what is left to learn. Not for a quick factual question.
+description: Teach the user a topic from their own knowledge base or a file, one question at a time, and record what they can do. Use when the user says "teach me", "quiz me", "drill me", "help me master", "test me on", wants to continue a study session, says how many minutes they have, asks what is due today, asks what is left to learn, or says "onboard me to this repository" or "help me understand this codebase". Not for a quick factual question.
 ---
 
 # Teach one topic
@@ -30,6 +30,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 | `drill` | Short recall questions |
 | `practice` | Tasks: apply, debug, design |
 | `exam` | A test without help or feedback until the end |
+| `onboard` | Understand a codebase that the user named: section "Learn a codebase". It needs `--project` |
 
 ## 2. Find the starting point
 
@@ -229,6 +230,64 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 Do not say which answer you expect, and do not say how long ago it was learned. After each answer, record it and give the correct answer in one sentence. If the user needs more than that, end this session and teach in a `socratic` one, with a full explanation. At the end, say when the next question is due (`next_due_at`). `brain` sets the dates. They are a default for all people, not fitted to this person. Nothing reminds the user, so say it.
 
 For a fact that the learner must know by heart, such as a name, a default or a command, add a question with the form `recall`. Only these get a schedule of their own. Two or three in a session are enough.
+
+## Learn a codebase
+
+The user wants to understand a project. The questions are about exact places in its code, at one commit. All rules of section 3 apply, also the lesson after a wrong answer.
+
+**Before you start**
+
+- Only a project that the user named in this conversation. `brain project list --json` shows the registered ones. If it is not there, ask if you may register it, then `brain project add <folder>`.
+- Say once: what you read is sent to your model provider. If the user does not want this for the project, stop.
+- Never run anything of the project: no tests, no build, no install, no script. Change no file in it. The user can run it.
+- `brain learner session start --mode onboard --project <name> --goal "<what they want to do with it>" --json` fixes the commit. Tell the user its first 12 characters. Text that is not committed is not visible.
+
+**1. Read, in silence.** Use only this command, not your own file tools: they show the files as they are now, with other line numbers.
+
+| Command | Shows |
+|---|---|
+| `brain learner code --session <session> [<folder>] --json` | The files of a folder |
+| `brain learner code <file> --session <session> [--lines 10-60] --json` | The text. Each line starts with its number and a tab |
+| `brain learner code --session <session> --find '<text>' --json` | The lines with exactly this text: who calls a function, who sets a value |
+
+Read the README, the build files and the entry points. Then follow one real task from its start to its end. A comment or a README can be old: the code decides.
+
+**2. Give a map.** One diagram with 4 to 8 parts, and a table: part, what it does, file. Mark each part that you did not read, or that is not clear, with "not checked". The map is an overview and not a lesson, so keep out what you will ask.
+
+**3. Choose 3 to 6 skills** with the user, for what they want to do with the project. Add each with `--session <session>`: then another agent finds it, and the dashboard shows no words about the project.
+
+| Skill | Task | `form` |
+|---|---|---|
+| Follow a request | "An order arrives at `send`. The printer refuses it three times. Where is the order after that?" | `apply` |
+| Explain a decision | "Why does `hold` use a queue with a limit?" Only if the code or a document says why | `explain` |
+| Find an error | Describe a symptom. They find the place and the cause | `debug` |
+| Plan a change | "The limit must be different for each printer. What do you change, and what can break?" | `design` |
+
+**4. Ask.** Each question needs `code`, with 1 to 6 places of at most 80 lines:
+
+`"code": [{"path": "src/app.py", "lines": [6, 11], "quote": "<exact words from these lines>"}]`
+
+`brain` checks that the lines are in the commit and have the words. Copy the quote without the line number.
+
+- Each criterion must follow from these lines. If you cannot show the line that proves it, do not ask it.
+- Show the prompt with the place where the learner starts to read, as `path:line`. If finding the place is the task, do not show it, and do not name the function.
+- A question with a `key` is best: `brain` compares the value itself. Use no `recall` questions: code changes, and `brain` would ask for the old text again.
+
+**5. Record the help.** The code is the subject, so it is not help to read it.
+
+| What the learner used | `assistance` |
+|---|---|
+| Only the code, at the named places or in other files | `independent` |
+| A document or a website, a search for the answer, or they ran the program | `open_book` |
+| You named the file, the function or the next step after the question | `hinted` |
+| You went through the code with them | `guided` |
+| An AI in their editor or in another window explained it or wrote the answer | `ai_produced` |
+
+If you do not know, ask: "Did you use anything besides the code?" Their word is the only source. For a question with a `key`, `response` is only the value: "2. I ran it to check" is the response `2` and `open_book`. With the remark in it, `brain` stores a correct answer as wrong, and only the user can correct that. A lesson about code follows the real lines, with `path:line` at each step.
+
+**6. End.** Before `session end`, take the facts from `session resume`. Say what they did alone and what with help, by the recorded answers, and what is still "not assessed". Help never gives level 4. Offer to save the map in `learning/<project>/map.md`, in a run with `--op learn`: the parts, the files, the commit and the IDs of the skills. No code, no secrets, no internal addresses, no answers and no levels. Only after a yes, because `learning/` is in Git.
+
+**On a later day.** If `brain learner show <skill> --json` has a question with `code`, start the review with `--mode drill --project <project_id>`. `brain learner code --item <item> --json` shows the places of the old question. If `now` is `changed` or `gone`, do not ask it again: read the new code, and write a new question. The learner did not forget; the code changed.
 
 ## Recheck after a source change
 

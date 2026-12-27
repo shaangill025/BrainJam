@@ -118,10 +118,16 @@ def _pages(vault: Path) -> dict[str, dict]:
     found = {}
     for p in sorted((vault / "wiki").glob("*/**/*.md")):
         rel = p.relative_to(vault).as_posix()
-        if p.is_file() and p.resolve().is_relative_to(vault.resolve()) and not rel.startswith(("wiki/index/", "wiki/log/")):
+        if p.is_file() and inside(p, vault) and not rel.startswith(("wiki/index/", "wiki/log/")):
             s = p.stat()
             found[rel] = {"stamp": f"{s.st_mtime_ns}|{s.st_size}|{s.st_ino}"}
     return found
+
+
+def inside(page: Path, vault: Path) -> bool:
+    """A link in wiki/ may not lead out of the vault, or to what the application or the user keeps about the learner."""
+    real, root = page.resolve(), vault.resolve()
+    return real.is_relative_to(root) and real.relative_to(root).parts[0] not in ("personal", "dashboards")
 
 
 def _revisions(cfg: Config) -> dict[str, dict]:

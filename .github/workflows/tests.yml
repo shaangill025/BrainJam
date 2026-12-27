@@ -17,7 +17,7 @@ jobs:
   e2e:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false  # a failure on one system must not hide the others
       matrix:
@@ -41,7 +41,7 @@ jobs:
     name: macOS
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       actions: write
     env:

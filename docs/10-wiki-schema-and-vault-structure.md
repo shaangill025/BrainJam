@@ -18,7 +18,7 @@ $BRAIN_VAULT_PATH/                 Git repository
   notes/                           Written by the user only
   learning/                        Study guides, curricula, exercises
   personal/                        goals.md, sessions/
-  dashboards/                      Generated: knowledge. Planned: competency, changes, review-queue
+  dashboards/                      Generated: knowledge, competency. Planned: changes, review-queue
   assets/<doc_id>/                 Images that pages use
 
 $BRAIN_DATA_DIR/                   Outside the vault
@@ -137,7 +137,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there is one: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)). `competency.md` (BL-53), `changes.md` and `review-queue.md` are not built.
+`brain dashboards` writes the generated pages. Today there are two: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)) and `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 

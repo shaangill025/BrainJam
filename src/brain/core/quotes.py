@@ -89,11 +89,13 @@ def check_length(quote: str) -> bool:
     return code or len(_flat(quote)) >= 25 and len(quote.split()) >= 5
 
 
-def verify(cfg, rev_id: str, quote: str) -> dict:
+def verify(cfg, rev_id: str, quote: str, private: bool = True) -> dict:
     from .revisions import read_revision
     if not re.fullmatch(r"[a-z]+_[A-Za-z0-9]+\.r\d+", rev_id):
         raise BrainError("REVISION_UNKNOWN", f"{rev_id[:80]} is not a revision ID", "Example: res_d971caabd13a.r1")
     meta, body = read_revision(cfg.vault, cfg.data, rev_id)
+    if meta["sensitivity"] == "private" and not private:  # also "not found" would say something about the text
+        raise BrainError("PRIVATE_TEXT", f"{rev_id} is private. The quote was not checked.", "Only the user can permit it", 4)
     source = Source(body)
     locator = source.find(quote)
     place = {"line": source.line(quote) + _empty_start(cfg, meta)} if locator and str(meta.get("extractor")).startswith("code@") else {}

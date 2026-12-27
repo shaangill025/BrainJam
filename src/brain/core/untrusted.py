@@ -6,6 +6,7 @@ import unicodedata
 FIELDS = {
     "SearchResult/1": ["title", "heading", "locator", "url", "untrusted_text"],
     "ReadResult/1": ["title", "locator", "sections", "url", "untrusted_text"],
+    "CodeView/1": ["path", "untrusted_text"],
     "ChangeList/1": ["title", "section", "sections", "url", "untrusted_old", "untrusted_new"],
     "ComparisonTask/1": ["title", "section", "url", "quote", "untrusted_old", "untrusted_new"],
     "IngestResult/1": ["title", "outline", "url"],
@@ -22,6 +23,7 @@ FIELDS = {
     "Digest/1": ["title"],
     "RecheckList/1": ["section", "reason"],
     "EvidenceRef/1": ["quote", "locator", "closest"],
+    "QuoteCheck/1": ["quote", "locator", "closest"],
     "CheckResult/1": ["detail"],  # an error about a quote shows the nearest words of the source
     "WikiRun/1": ["detail"],
 }

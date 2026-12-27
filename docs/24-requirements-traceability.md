@@ -1,6 +1,6 @@
 # 24 — Requirements Traceability
 
-Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33 and 36 exist **in part**, for web pages, PDF, HTML, Markdown and text files. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
+Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. E2E-40 has no part for `author`, which is not built. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
 
 ## 1. Requirement → component → test
 
@@ -145,7 +145,7 @@ E2E-01 to E2E-30 are the scenarios in [25](25-end-to-end-scenarios.md) with the 
 | E2E-40 MCP limits | List tools in each profile. Try a path escape, a level change, an attempt that claims a human grade, a human verdict, and a `private` read with a provider that is not allowed. | No such tool, or refused. |
 | E2E-41 Unattended work | Run synthesis with a low limit while an attended run is open. Merge the proposal. Dismiss a finding and lint again. Pass the index size limit. | Stops at the limit. The attended run is not blocked. Claims enter the registry only at the merge. The finding does not return. The index is split. |
 | E2E-42 Dispute and exchange | Dispute a grade, void an item, export, import into an empty system | Original attempt remains. The level is computed again. Both systems report the same status. |
-| E2E-43 Learner privacy and reports | Read reports; search for a misconception through `read` | No result. Reports show separate dimensions and "not assessed", and no learning claim from time or session count. |
+| E2E-43 Learner privacy and reports | Read reports; search for a misconception through `read` | No result. Reports show separate dimensions and "not assessed", and no learning claim from time or session count. The search through the MCP profile `read` belongs to BL-52. |
 | E2E-44 Six states and coverage | Create one example of each state | Six different texts. Unmonitored subjects and last check dates are shown. |
 | E2E-45 Matched trial | Assign six pairs, record outcomes, make the report | Assignment is random and fixed. The grader input hides the condition. Raw data is shown. |
 | E2E-46 Publishing | Publish one allowed page and one private page | Only the allowed page leaves. Applies only if publishing is built. |

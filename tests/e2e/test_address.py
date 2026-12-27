@@ -11,6 +11,7 @@ from conftest import ROOT
 from pdf_fixture import pdf
 from site_fixture import ARTICLE, PARAGRAPH, Site
 from test_claims import claims, sourced
+from test_mcp import host, permit  # noqa: F401
 from test_refresh import age, run
 from test_run import Wiki
 from test_work import load
@@ -199,6 +200,22 @@ def test_e2e_39_code_is_copied(net):
     r = ingest(net, BLOB + SHA + "/src/a.py")
     assert net("quote", r["rev_id"], "def f(x): if x:")["line"] == 4 and net("quote", r["rev_id"], "# not a heading")["line"] == 3
     assert "line" not in net("quote", r["rev_id"], "these words are not in the file at all", code=2)
+
+
+def test_the_line_in_a_code_file_through_the_mcp_server(net, host):  # noqa: F811
+    """The same answer as the command. For a private file there is no line without the yes of the user, also not in the refusal."""
+    net.hosts.add(RAW + "main/src/a.py", CODE, "text/plain; charset=utf-8")
+    net.hosts.add(RAW + "main/src/b.py", CODE + "x = 1\n", "text/plain; charset=utf-8")
+    words = "def f(x): if x:"
+    public, private = ingest(net, BLOB + "main/src/a.py")["rev_id"], ingest(net, BLOB + "main/src/b.py", "--sensitivity", "private")["rev_id"]
+    permit(net, "anthropic")
+    h = host(net, "read", "--provider", "anthropic")
+    ask = lambda rev, text, **more: h("kb_verify", quotes=[{"rev_id": rev, "quote": text}], **more)["quotes"][0]
+    assert ask(public, words) == net("quote", public, words) and ask(public, words)["line"] == 2
+    for text in (words, "def g(y): if y:"):
+        q = ask(private, text)
+        assert set(q) == {"rev_id", "quote", "found", "error"} and q["error"]["code"] == "BRAIN_E_PRIVATE_TEXT" and "line" not in json.dumps(q)
+    assert ask(private, words, private=True)["line"] == 2
 
 
 def test_e2e_39_locators_resolve(net, site):
