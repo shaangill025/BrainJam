@@ -137,7 +137,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there are two: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)) and `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
+`brain dashboards` writes the generated pages. Today there are three: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)) and `dashboards/coverage.md` ([11 §5](11-ingestion-and-retrieval.md#dashboards)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for all.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 

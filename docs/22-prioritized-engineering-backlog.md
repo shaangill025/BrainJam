@@ -52,11 +52,11 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | BL-26 | Durable jobs, leases, retry, `brain work` (**done** 2026-12-24 for downloads) | 1 | M | E2E-01 |
 | BL-27 | `brain import`: xarchive reader, `SourceItem/1` lines, configured tools (**done** 2026-12-24) | 1 | S | E2E-01 |
 | BL-28 | `site` connector with dry run and limit report (**done** 2026-12-26) | 1 | M | E2E-03 |
-| BL-29 | `course` connector with order and sections (**done** 2026-12-26, videos wait for BL-31) | 1 | S | E2E-02 |
+| BL-29 | `course` connector with order and sections (**done** 2026-12-26) | 1 | S | E2E-02 |
 | BL-30 | arXiv and GitHub resolvers (**done** 2026-12-26) | 1 | S | E2E-04, 39 |
-| BL-31 | YouTube captions with time windows | 2 | S | E2E-39 |
-| BL-32 | `clipper` connector | 2 | S | E2E-39 |
-| BL-33 | Triage rules and coverage dashboard | 1 | S | E2E-01 |
+| BL-31 | YouTube captions with time windows (**done** 2026-12-27 for files of the user; no download, because YouTube does not permit it) | 2 | S | E2E-39 |
+| BL-32 | `clipper` connector (**done** 2026-12-27) | 2 | S | E2E-39 |
+| BL-33 | Triage rules and coverage dashboard (**done** 2026-12-27) | 1 | S | E2E-01 |
 | BL-34 | Optional Docling extractor | 3 | S | E2E-39 |
 
 ## Phase 4, search, MCP, maintenance

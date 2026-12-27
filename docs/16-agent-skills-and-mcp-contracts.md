@@ -60,11 +60,12 @@ brain forget SOURCE [--allow] [--private]        (the removal: only the user, in
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--kind K] [--sensitivity L]
 brain crawl [ADDRESS] [--dry-run] [--course] [--prefix P] [--also A] [--depth N] [--max-pages N] [--max-mb N] [--queries] [--private]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
+brain triage run [--dry-run] [--all] [--private] | set queued|indexed SOURCE…
 brain change effect [CLAIM]
 brain digest [--days N] [--private]
 brain review list [--all] | pages [DOMAIN] [--all] | add FILE --model NAME | decide FINDING accepted|dismissed --reason TEXT
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
-brain status [--cost]  (not built)             brain dashboards [knowledge|competency]
+brain status [--cost]  (not built)             brain dashboards [knowledge|competency|coverage]
 brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE

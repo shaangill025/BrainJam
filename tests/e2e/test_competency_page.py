@@ -177,7 +177,7 @@ def test_it_only_writes_its_page_and_keeps_changes_by_hand(dash, x):
     dash()
     copy = dash.one["copy"]
     assert re.fullmatch(r"dashboards/competency\.edited-\d{8}T\d{6}Z\.md", copy) and "My note" in (b.vault / copy).read_text() and copy in dash.text and codes(dash.result) == {"DASHBOARD_EDITED"}
-    assert [p["path"] for p in b("dashboards")["pages"]] == ["dashboards/knowledge.md", "dashboards/competency.md"] and b.git("status", "--porcelain") == ""
+    assert [p["path"] for p in b("dashboards")["pages"]] == ["dashboards/knowledge.md", "dashboards/competency.md", "dashboards/coverage.md"] and b.git("status", "--porcelain") == ""
     b.git("add", "-f", "dashboards/competency.md")
     dash()
     assert codes(dash.result) == {"DASHBOARD_IN_GIT"}

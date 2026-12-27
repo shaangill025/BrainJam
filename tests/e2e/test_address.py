@@ -219,7 +219,7 @@ def test_the_line_in_a_code_file_through_the_mcp_server(net, host):  # noqa: F81
 
 
 def test_e2e_39_locators_resolve(net, site):
-    """PDF, both versions of a paper, a text and a code file of a repository, and a clipped page. A transcript waits for BL-31."""
+    """PDF, both versions of a paper, a text and a code file of a repository, and a clipped page. The transcript is in test_captions.py."""
     paper(net, "2401.01234", {"v1": ONE, "v2": TWO})
     net.hosts.add(RAW + "main/README.md", f"# Tool\n\nWords.\n\n## Waiting\n\n{ONE}\n", "text/plain")
     net.hosts.add(RAW + "main/a.py", CODE, "text/plain")
