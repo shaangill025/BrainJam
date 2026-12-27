@@ -1,0 +1,48 @@
+{
+ "questions": 30,
+ "pages": 9,
+ "sources": 21,
+ "count page@5": {
+  "found": 16,
+  "of": 16,
+  "missed": []
+ },
+ "count source@1": {
+  "found": 25,
+  "of": 27,
+  "missed": [
+   "q34",
+   "q38"
+  ]
+ },
+ "count source@10": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ },
+ "count source@5": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ },
+ "search page@5": {
+  "found": 16,
+  "of": 16,
+  "missed": []
+ },
+ "search source@1": {
+  "found": 27,
+  "of": 27,
+  "missed": []
+ },
+ "search source@10": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ },
+ "search source@5": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ }
+}

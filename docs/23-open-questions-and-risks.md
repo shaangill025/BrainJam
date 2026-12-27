@@ -11,8 +11,8 @@
 | OQ-3 | How will the user get the X bookmark export? | User | **Closed 2026-12-24** | The user chose open-source tools such as xarchive ([ADR-0022](adr/0022-other-tools-connect-through-sourceitem.md)). `brain` reads the export. X terms forbid scraping without consent; the user knows this. The official endpoint `GET /2/users/{id}/bookmarks` ($0.001 for each post, [pricing](https://docs.x.com/x-api/getting-started/pricing)) stays possible as another tool. |
 | OQ-4 | Is the existing Research vault imported? | User | After Phase 1 | No import |
 | OQ-5 | Does trafilatura keep code blocks and tables well enough? | Spike | **Closed 2026-12-23** | No (S10). The default is `markdownify` with code protection. |
-| OQ-6 | Which embedding model: `bge-small-en-v1.5` or `granite-embedding-small-english-r2`? The download needs approval. | B4 test | Phase 4 | No vectors |
-| OQ-7 | How long do 50,000 embeddings take on this Mac? | Measurement | Phase 4 | Unknown. Run in the background with a limit. |
+| OQ-6 | Which embedding model: `bge-small-en-v1.5` or `granite-embedding-small-english-r2`? The download needs approval. | B4 test | Phase 4 | **Closed 2026-12-26:** no vectors, see [`experiments/search-quality`](../experiments/search-quality/README.md) |
+| OQ-7 | How long do 50,000 embeddings take on this Mac? | Measurement | Phase 4 | **Closed 2026-12-26:** no vectors, see [`experiments/search-quality`](../experiments/search-quality/README.md) |
 | OQ-8 | Which provider may read `private` documents? | User | Phase 4 | None |
 | OQ-9 | Are personal session notes tracked in Git? | User | Phase 5 | No |
 | OQ-10 | Does the Obsidian Git plugin run hooks in the same way on this machine? | Test | Phase 1 | Do not depend on it. The `commit` command is the gate. |
