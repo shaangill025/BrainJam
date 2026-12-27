@@ -10,6 +10,8 @@ FIELDS = {
     "ChangeList/1": ["title", "section", "sections", "url", "untrusted_old", "untrusted_new"],
     "ComparisonTask/1": ["title", "section", "url", "quote", "untrusted_old", "untrusted_new"],
     "IngestResult/1": ["title", "outline", "url"],
+    "ImportResult/1": ["notes"],  # the name of a clip is the title of a page
+    "TriageResult/1": ["title", "url"],
     "CrawlResult/1": ["url", "section", "label", "title", "reason", "leads_to"],
     "RefreshResult/1": ["title", "section", "url"],
     "ScheduleList/1": ["title", "url"],

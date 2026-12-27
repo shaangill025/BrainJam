@@ -9,10 +9,13 @@ from ..core.git import commit_as_brain
 from ..core.ids import new_id, now
 from ..core.paths import write_atomic
 from ..core.revisions import finish_run, read_revision, register_revision, render_raw, scan_raw, sha, start_run
-from .address import paper_version, rule
+from .address import paper_version, rule, video
 from .convert import convert_html
 from .fetch import Refused
 from .text import canonical_url, normalize, outline
+
+
+ASKED = "asked"  # the user named this source: it is queued, and no rule of `brain triage` changes that
 
 
 def doc_id_for(url: str) -> str:
@@ -45,7 +48,7 @@ def same_source(c, url: str) -> list[tuple[str, str]]:
     return [(r["doc_id"], r["canonical_url"]) for r in rows if (other := rule(r["canonical_url"])) and other.name == source.name]
 
 
-def store(cfg: Config, data: bytes, body: str, meta: dict, *, sensitivity: str, steps: tuple = (), etag=None, last_modified=None, triage: str = "queued", contents: list[str] | None = None,
+def store(cfg: Config, data: bytes, body: str, meta: dict, *, sensitivity: str, steps: tuple = (), etag=None, last_modified=None, triage: str = ASKED, contents: list[str] | None = None,
           asked: str | None = None, doc_id: str | None = None) -> dict:
     """Store one source in one commit. A source that the user asked for enters the synthesis queue."""
     c = db.open_state(cfg.state)
@@ -65,7 +68,7 @@ def store(cfg: Config, data: bytes, body: str, meta: dict, *, sensitivity: str, 
 
 
 def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str, doc_id: str | None = None, steps: tuple = (), etag=None, last_modified=None,
-        triage: str = "queued", scan: bool = True, asked: str | None = None) -> dict:
+        triage: str = ASKED, scan: bool = True, asked: str | None = None) -> dict:
     """Write files and rows for one source, inside the caller's transaction. The caller commits `paths` to Git before the transaction ends.
     `meta` needs kind, origin, canonical_url, title and extractor. `steps` are addresses that led to the final one. `asked` is the
     address as the user gave it: a document from before the arXiv and GitHub rules can have it."""
@@ -97,6 +100,9 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         version in (None, last["subject_version"]) or number and not last["subject_version"] and before in (None, number)) else None
     if number and not same:  # a version of a paper does not change, so an earlier revision can already have it
         same = c.execute("SELECT * FROM revision WHERE doc_id=? AND subject_version=? AND body_sha256=? AND extractor=? AND seq>? ORDER BY seq DESC", (doc_id, version, meta["body_sha256"], meta["extractor"], through)).fetchone()
+    if triage == ASKED:
+        c.execute("DELETE FROM job WHERE stage='triage' AND target_id=?", (doc_id,))
+        triage = "queued"
     paths = []
     if same:
         rev_id, path, version = same["rev_id"], same["md_path"], same["subject_version"]
@@ -114,7 +120,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
             register_revision(c, m, p)
             paths.append(p)
         rev_id, path = revisions[len(again)][0]["rev_id"], paths[len(again)]
-        c.execute("UPDATE document SET triage=? WHERE doc_id=?", (triage, doc_id))
+        c.execute("UPDATE document SET triage=?1 WHERE doc_id=?2 AND NOT (?1='indexed' AND triage='queued')", (triage, doc_id))  # an import does not end a choice
     c.execute("UPDATE document SET triage=? WHERE doc_id=? AND triage='skipped'", (triage, doc_id))  # it is wanted after all
     if not older:
         c.execute("UPDATE document SET last_checked_at=?, etag=?, last_modified=? WHERE doc_id=?", (now(), etag, last_modified, doc_id))
@@ -126,9 +132,9 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         c.execute("""INSERT INTO document_alias SELECT ?1, ?2, 'url', ?3 WHERE NOT EXISTS (SELECT 1 FROM document WHERE canonical_url=?1)
                      ON CONFLICT(alias) DO NOTHING""", (name, doc_id, now()))
         c.execute("UPDATE finding SET status='fixed', decided_by='brain', decided_at=? WHERE rule='fetch' AND target=? AND status='open'", (now(), name))
-    # The job of a crawl also collects the links of the page, so it stays until `work` did that
-    c.execute("""UPDATE job SET status='done', updated_at=?1 WHERE stage='fetch' AND status<>'done' AND (input_key='first' OR status='dead')
-                 AND (target_id=?2 OR target_id IN (SELECT doc_id FROM document WHERE merged_into=?2))""", (now(), doc_id))
+    # The job of a crawl also collects the links of the page, so it stays until `work` did that. A video has no links, and `work` never requests it.
+    c.execute("""UPDATE job SET status='done', updated_at=?1 WHERE stage='fetch' AND status<>'done' AND (input_key='first' OR status='dead' OR ?3)
+                 AND (target_id=?2 OR target_id IN (SELECT doc_id FROM document WHERE merged_into=?2))""", (now(), doc_id, bool(address and video(address))))
     newest = c.execute("SELECT rev_id FROM revision WHERE doc_id=? ORDER BY seq DESC LIMIT 1", (doc_id,)).fetchone()[0]
     return {"doc_id": doc_id, "rev_id": rev_id, "path": path, "paths": paths, "body": body, "status": "unchanged" if same else "new_revision" if last else "new_document",
             "subject_version": version, "newest_rev": newest, "same_text_as": _same_text(c, doc_id)}

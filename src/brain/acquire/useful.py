@@ -3,16 +3,18 @@ The rules are strict on purpose: a short page with real sentences stays, and als
 import re
 from urllib.parse import urlsplit
 
+from .address import VIDEO
+
 FEWEST = 25  # words, with the words of links
 SHORT = 200  # an error page is short; an article about error 404 is not
 ERROR = re.compile(r"""^\W*(?:error\W*)?(?:404|410)\W*(?:$|error|page|not\b|[-|:–—])|^\W*not\ found\b|^\W*(?:access\ denied|just\ a\ moment|attention\ required)\W*(?:$|\|)
                        |\b(?:page|site|content|course|link)\s+(?:not\ found|archived|unavailable|no\ longer\ (?:available|exists))\b""", re.I | re.X)
-VIDEO = re.compile(r"(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$")
 WORD = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|\w{2,}")  # Chinese, Japanese and Korean have no spaces, so each sign counts
 
 
 def video(url: str) -> str | None:
-    return "YouTube pages have no transcript here, and brain cannot read captions yet" if VIDEO.search((urlsplit(url).hostname or "").lower()) else None
+    """Its robots.txt closes the address of the captions, and its terms forbid programs. The official interface gives captions only to who can edit the video."""
+    return "YouTube does not permit programs to read videos or captions. If you have the captions as a .vtt or .srt file: brain ingest FILE --url ADDRESS" if VIDEO.search((urlsplit(url).hostname or "").lower()) else None
 
 
 def problem(title: str | None, body: str) -> str | None:

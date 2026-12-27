@@ -237,8 +237,9 @@ def test_e2e_41_the_limit_for_sources(wiki, host):  # noqa: F811
 
 def test_e2e_41_the_limit_for_time(wiki, host):  # noqa: F811
     limits(wiki.b, max_minutes=0.2)
-    a, start = Agent(wiki.b, host), time.time()
+    a = Agent(wiki.b, host)
     a.begin()
+    start = time.time()  # the server counts from its own start, which was before this
     a.add(0)
     limits(wiki.b, max_minutes=60)  # a change of the file does not reach a run that works
     time.sleep(max(12.5 - (time.time() - start), 0))
@@ -578,3 +579,27 @@ def test_the_server_starts_only_git(wiki, host):  # noqa: F811
     assert w.programs() == {"git"} and w.events("socket.connect") == []
     ours = tuple(str(p) for x in (wiki.b.data, w.tmp) for p in (x, x.resolve()))
     assert {p for what in w.events("open") for p in what if not p.startswith(ours) and p != os.devnull} == set()
+
+
+def test_a_choice_of_the_user_survives_a_merge_and_an_undo(wiki, host):  # noqa: F811
+    """`brain triage` keeps its choice in `job`. Each of the three sections of brain.toml reaches its own part."""
+    b, doc = wiki.b, wiki.rev[:-3]
+    secret = b("ingest", b.file("z.md", f"# Zebra\n\n{SECRET}\n"), "--sensitivity", "private")["rev_id"]
+    settings = b.data / "brain.toml"
+    settings.write_text(settings.read_text() + '[triage]\nlimit = 7\n[mcp]\nprivate_providers = ["me"]\n[unattended]\nmax_sources = 3\n')
+    assert SECRET in host(b, "read", "--provider", "me")("kb_read", id=secret, private=True)["untrusted_text"] and b("triage", "run", "--dry-run")["rules"]["limit"] == 7
+    b("triage", "set", "queued", wiki.rev)
+    choice = b.sql("SELECT target_id, last_error FROM job WHERE stage='triage'")
+    assert choice == [(doc, '{"by": "user"}')]
+    a = Agent(b, host)
+    assert a.begin()["left"]["sources"] == 3
+    a.add(0, fact(wiki.rev, A))
+    a.submit(sources=[wiki.rev])
+    state = lambda: b.sql("SELECT triage FROM document WHERE doc_id=?", doc) + b.sql("SELECT target_id, last_error FROM job WHERE stage='triage'")
+    assert state() == [("queued",), *choice]
+    merged(b, a.id)
+    b("triage", "run")
+    assert state() == [("synthesized",), *choice]
+    wiki.run("revert", a.id)
+    b("triage", "run")
+    assert state() == [("queued",), *choice] and b("doctor")["ok"]
