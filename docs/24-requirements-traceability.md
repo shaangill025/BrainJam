@@ -1,6 +1,6 @@
 # 24 — Requirements Traceability
 
-Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33 and 36 exist **in part**, for web pages, PDF, HTML, Markdown and text files. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
+Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. E2E-40 has no part for `author`, which is not built. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
 
 ## 1. Requirement → component → test
 

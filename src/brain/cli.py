@@ -219,6 +219,7 @@ def _parser() -> Parser:
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
+    s.set_defaults(private=True)  # the MCP server sets it
     s = sub.add_parser("search", parents=[common], help="find passages in the wiki and in stored sources by their words")
     s.add_argument("query", nargs="+", help="""words; or, inside single quotes: '"an exact phrase" -excluded'""")
     s.add_argument("--layer", choices=["wiki", "evidence"], help="default: both, as two lists")
@@ -255,10 +256,23 @@ def _parser() -> Parser:
     s.add_argument("--vault", help="default: the original place")
     s.add_argument("--data-dir")
     s.add_argument("--keep-vault", action="store_true", help="restore only the data folder and connect it to the vault that is there")
+    s = sub.add_parser("mcp", help="tools for an agent over standard input and output; the agent program starts it")
+    s.add_argument("--profile", required=True, choices=["read", "learn"], help="read: search and read. learn: also the learning records")
+    s.add_argument("--provider", metavar="NAME", help="who receives the answers. Private texts need this name in [mcp] of brain.toml")
     return p
 
 
+def _call(*command: str, **values) -> dict:
+    """For the MCP server: the function behind a command. The values do not go through the parser, so none of them can become an option."""
+    a = _parser().parse_args([*command, "--json"])
+    vars(a).update(values)
+    return label(_run(a)[0])
+
+
 def _run(a) -> tuple[dict, int]:
+    if a.command == "mcp":
+        from .mcp.server import serve
+        raise SystemExit(serve(a.profile, a.provider, _call))
     if a.command in ("doctor", "restore"):
         from .currency import forget
         from .learner import report
@@ -385,7 +399,7 @@ def _run(a) -> tuple[dict, int]:
         return _learner(load(), a), 0
     if a.command == "quote":
         from .core.quotes import verify
-        found = verify(load(), a.revision, a.text)
+        found = verify(load(), a.revision, a.text, a.private)
         return found, 0 if found["found"] else 2
     options = dict(title=a.title, author=a.author, kind=a.kind, subject=a.subject, subject_version=a.subject_version, sensitivity=a.sensitivity)
     if a.source.lower().startswith(("http://", "https://")):

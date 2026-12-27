@@ -22,6 +22,7 @@ FIELDS = {
     "Digest/1": ["title"],
     "RecheckList/1": ["section", "reason"],
     "EvidenceRef/1": ["quote", "locator", "closest"],
+    "QuoteCheck/1": ["quote", "locator", "closest"],
     "CheckResult/1": ["detail"],  # an error about a quote shows the nearest words of the source
     "WikiRun/1": ["detail"],
 }
