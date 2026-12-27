@@ -2,7 +2,7 @@
 
 Question: a user learned a library in version 2.4, and now version 3.1 exists. Does `brain` find what is no longer true, and only that?
 
-For this, the true changes must be known. So `netkit` is invented: a small HTTP client with two versions, its documentation, a changelog and three projects. It is not related to a real package with this name. It is the set `FX-SYN` of [document 20](../../docs/20-evaluation-framework.md).
+For this, the true changes must be known. So `netkit` is invented: a small HTTP client with two versions, its documentation, a changelog and three projects. It is not related to a real package with this name. It is the set `FX-SYN` of [document 20](../../docs/20-architecture-4-validation-experiment.md).
 
 ## Content
 
