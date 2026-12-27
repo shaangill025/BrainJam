@@ -10,7 +10,7 @@ from .core.errors import BrainError
 from .core.untrusted import explain, label, lines, words
 
 
-DASHBOARDS = ("knowledge",)  # each has a part in `_dashboards`
+DASHBOARDS = ("knowledge", "competency")  # each has a part in `_dashboards`
 
 
 class Parser(argparse.ArgumentParser):
@@ -159,6 +159,13 @@ def _parser() -> Parser:
     s.add_argument("--new", type=Path, metavar="FILE", help="add the question from this file with one Item/1 object, and give it out")
     s.add_argument("--session", required=True)
     s.add_argument("--no-lesson", action="store_true", help="give out the question although a lesson must come first, because the user wants to try again")
+    s = learner.add_parser("code", parents=[common], help="read the code of the project of a session at its commit; brain runs nothing and reads no uncommitted text")
+    s.add_argument("path", nargs="?", default="", help="a file or a folder of the project; default: its top folder")
+    how = s.add_mutually_exclusive_group(required=True)
+    how.add_argument("--session")
+    how.add_argument("--item", help="show the places of this question, and if the newest commit still has them")
+    s.add_argument("--lines", metavar="FIRST-LAST")
+    s.add_argument("--find", metavar="TEXT", help="list the lines with this exact text")
     s = learner.add_parser("taught", parents=[common], help="record that a skill was explained or practised with help")
     s.add_argument("competency")
     s.add_argument("--session")
@@ -171,6 +178,7 @@ def _parser() -> Parser:
     s.add_argument("--requires", action="append", default=[], metavar="CLAIM", help="a claim of the wiki that must stay true; can be repeated")
     s.add_argument("--supported-by", action="append", default=[], metavar="CLAIM")
     s.add_argument("--after", action="append", default=[], metavar="COMPETENCY", help="a skill to learn first")
+    s.add_argument("--session", help="the open session that will ask about it")
     s = group.add_parser("retire", parents=[common], help="take a skill out of the lists; its records stay")
     s.add_argument("competency")
     group = learner.add_parser("item", help="questions").add_subparsers(dest="verb", required=True, parser_class=Parser)
@@ -181,6 +189,8 @@ def _parser() -> Parser:
     s.add_argument("--mode", required=True, choices=["study", "socratic", "drill", "practice", "exam", "onboard", "relearn"])
     s.add_argument("--goal")
     s.add_argument("--minutes", type=int)
+    s.add_argument("--project", help="name or ID: questions can be about the code of this registered project; `onboard` needs it")
+    s.add_argument("--commit", help="with --project: the commit that all questions are about; default: the newest")
     s = group.add_parser("resume", parents=[common], help="show the facts that are necessary to continue; default: the newest open session")
     s.add_argument("session", nargs="?")
     s = group.add_parser("end", parents=[common])
@@ -405,10 +415,13 @@ def _dashboards(cfg: Config, names) -> dict:
     from .core import dashboards
     pages, findings = [], []
     for name in names:
-        from .currency import knowledge  # one module for each page: collect, render, attention, details
-        data = knowledge.collect(cfg)
-        path, copy = dashboards.write(cfg, name, lambda: knowledge.render(data, dashboards.kept(cfg, name)))
-        pages.append({"name": name, "path": path, "copy": copy, "attention": knowledge.attention(data), "details": knowledge.details(data)})
+        if name == "knowledge":  # one module for each page: collect, render, attention, details
+            from .currency import knowledge as page
+        else:
+            from .learner import dashboard as page
+        data = page.collect(cfg)
+        path, copy = dashboards.write(cfg, name, lambda: page.render(data, dashboards.kept(cfg, name)))
+        pages.append({"name": name, "path": path, "copy": copy, "attention": page.attention(data), "details": page.details(data)})
         if copy:
             findings.append({"severity": "warn", "code": "DASHBOARD_EDITED", "target": path, "detail": f"The page was changed by hand. That version is now {copy}. Move your text to notes/: dashboards/ is not in Git or in the backup."})
         if dashboards.in_git(cfg, path):
@@ -424,13 +437,19 @@ def _learner(cfg: Config, a) -> dict:
         if a.requires or a.supported_by:
             from .wiki import claims
             claims.ensure(cfg)
-        return done(competency_id=records.add_competency(cfg, a.statement, target=a.target, required=a.requires, supporting=a.supported_by, prerequisites=a.after))
+        return done(competency_id=records.add_competency(cfg, a.statement, target=a.target, required=a.requires, supporting=a.supported_by, prerequisites=a.after, session=a.session))
     if what == ("competency", "retire"):
         return done(competency_id=records.retire(cfg, a.competency))
     if what == ("item", "add"):
         return done(item_id=records.add_item(cfg, a.file))
     if what == ("session", "start"):
-        return done(session_id=records.start(cfg, a.mode, a.goal, a.minutes))
+        if a.commit and not a.project:
+            raise BrainError("USAGE", "--commit needs --project")
+        if not a.project:
+            return done(session_id=records.start(cfg, a.mode, a.goal, a.minutes))
+        from .project import code
+        where = code.fix(cfg, a.project, a.commit or "HEAD")
+        return done(session_id=records.start(cfg, a.mode, a.goal, a.minutes, where), **where)
     if what == ("session", "end"):
         return done(session_id=records.end(cfg, a.session))
     if what == ("session", "resume"):
@@ -463,7 +482,14 @@ def _learner(cfg: Config, a) -> dict:
     if a.action == "ask":
         if bool(a.item) == bool(a.new):
             raise BrainError("USAGE", "Name a question, or use --new with a file")
-        return records.add_item(cfg, a.new, a.session, a.no_lesson) if a.new else records.ask(cfg, a.item, a.session, a.no_lesson)
+        from .project import code
+        return records.add_item(cfg, a.new, a.session, a.no_lesson, lambda *place: code.place(cfg, *place)) if a.new else records.ask(cfg, a.item, a.session, a.no_lesson)
+    if a.action == "code":
+        from .project import code
+        if a.lines and a.find or a.item and (a.path or a.lines or a.find):
+            raise BrainError("USAGE", "Use --lines or --find with a session, and --item alone")
+        where = records.code_of(cfg, a.session, a.item)
+        return code.places(cfg, a.item, where) if a.item else code.view(cfg, where, a.path, a.lines, a.find)
     if a.action == "due":
         from .currency import applicability, recheck
         from .learner import schedule
@@ -582,9 +608,28 @@ def _exchange_text(r: dict) -> str:
     return "\n".join(out)
 
 
+def _places_text(code: dict | None) -> list[str]:
+    return [f"   {words(p['path'])}, lines {p['lines'][0]} to {p['lines'][1]}, commit {code['commit'][:12]}" for p in code["places"]] if code else []
+
+
+def _code_text(r: dict) -> str:
+    out = [f"{r['project']}, commit {r['commit'][:12]}{'' if r['newest'] else ' (NOT THE NEWEST)'}"]
+    if "places" in r:
+        now = {"same": "the newest commit has the same lines", "changed": "CHANGED in the newest commit", "gone": "NOT IN THE NEWEST COMMIT"}
+        for p in r["places"]:
+            out += [f"{words(p['path'])}: {now[p['now']]}", *lines(p["untrusted_text"])]
+    elif "entries" in r:
+        out += [words(x["path"] + ("/" if x["kind"] == "folder" else "")) + ("" if x["kind"] in ("file", "folder") else f" ({x['kind']}, not followed)") for x in r["entries"]]
+    elif "found" in r:
+        out += [f"{words(x['path'])}:{x['line']} {words(x['untrusted_text'])}" for x in r["found"]] + ([f"{r['count'] - len(r['found'])} more"] if r["count"] > len(r["found"]) else [] if r["found"] else ["Not found"])
+    else:
+        out += [words(r["path"]), *lines(r["untrusted_text"])] + ([f"[Continue with --lines {r['next']}-{r['total_lines']}]"] if r["next"] else [])
+    return "\n".join(out)
+
+
 def _learner_text(r: dict) -> str:
     if r["contract"] == "Question/1":
-        return r["prompt"]
+        return "\n".join([r["prompt"], *_places_text(r.get("code"))])
     if r["contract"] == "SessionState/1":
         return "\n".join([f"{r['session_id']}: {r['mode']}, {r['goal'] or 'no goal'}, started {r['started_at'][:10]}, {len(r['asked_item_ids'])} questions", *(line for x in r["competencies"] for line in _level_text(x)), f"Next: {r['next_focus']}"])
     if r["contract"] == "LearnerStatus/1":
@@ -595,7 +640,8 @@ def _learner_text(r: dict) -> str:
         return "\n".join(out + [line for x in r["competencies"] for line in _level_text(x)]) or "No skills yet"
     out = _level_text(r["status"]) if r["status"] else [f"{r['competency_id']} {r['statement']}", "   retired"]
     questions = {x["item_id"]: x for x in r["items"]}
-    out += [f"   question {x['item_id']} ({x['form']}{'' if x['validity'] == 'usable' else ', ' + x['validity']}): {x['prompt']}" for x in r["items"]]
+    for x in r["items"]:
+        out += [f"   question {x['item_id']} ({x['form']}{'' if x['validity'] == 'usable' else ', ' + x['validity']}): {x['prompt']}", *(f"   {line}" for line in _places_text(x.get("code")))]
     out += [f"   {x['at'][:10]} {x['attempt_id']} {x['final_outcome']}{', ' + x['error_kind'] if x['error_kind'] else ''}, {questions[x['item_id']]['form']}, {x['assistance'].replace('_', ' ')}: {' '.join(x['response'].split())[:200]}" for x in r["attempts"]]
     out += [f"   {x['at'][:10]} taught: {x['method']} ({x['reason']})" for x in r["taught"]]
     return "\n".join(out + [f"   {x['at'][:10]} level {x['level']}: {'; '.join(x['because'])}" for x in r["levels"]])
@@ -814,6 +860,8 @@ def _text(result: dict) -> str:
         return _task_text(result)
     if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1", "SessionState/1"):
         return _learner_text(result)
+    if result.get("contract") == "CodeView/1":
+        return _code_text(result)
     if result.get("contract") == "DueList/1":
         return _due_text(result)
     if result.get("contract") == "SessionPlan/1":

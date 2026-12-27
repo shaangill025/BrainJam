@@ -145,7 +145,7 @@ E2E-01 to E2E-30 are the scenarios in [25](25-end-to-end-scenarios.md) with the 
 | E2E-40 MCP limits | List tools in each profile. Try a path escape, a level change, an attempt that claims a human grade, a human verdict, and a `private` read with a provider that is not allowed. | No such tool, or refused. |
 | E2E-41 Unattended work | Run synthesis with a low limit while an attended run is open. Merge the proposal. Dismiss a finding and lint again. Pass the index size limit. | Stops at the limit. The attended run is not blocked. Claims enter the registry only at the merge. The finding does not return. The index is split. |
 | E2E-42 Dispute and exchange | Dispute a grade, void an item, export, import into an empty system | Original attempt remains. The level is computed again. Both systems report the same status. |
-| E2E-43 Learner privacy and reports | Read reports; search for a misconception through `read` | No result. Reports show separate dimensions and "not assessed", and no learning claim from time or session count. |
+| E2E-43 Learner privacy and reports | Read reports; search for a misconception through `read` | No result. Reports show separate dimensions and "not assessed", and no learning claim from time or session count. The search through the MCP profile `read` belongs to BL-52. |
 | E2E-44 Six states and coverage | Create one example of each state | Six different texts. Unmonitored subjects and last check dates are shown. |
 | E2E-45 Matched trial | Assign six pairs, record outcomes, make the report | Assignment is random and fixed. The grader input hides the condition. Raw data is shown. |
 | E2E-46 Publishing | Publish one allowed page and one private page | Only the allowed page leaves. Applies only if publishing is built. |

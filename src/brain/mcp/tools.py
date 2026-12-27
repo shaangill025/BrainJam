@@ -174,10 +174,22 @@ def _session(run, x):
     return run("learner", "session", action, "x", session=x.get("session_id"))
 
 
+CODE = "Questions about the code of a project use the commands for now: brain learner ask --new FILE --session SESSION"
+
+
+def _ask(run, *command, **values):
+    try:
+        return run("learner", "ask", *command, **values)
+    except BrainError as e:
+        raise BrainError("CODE_MISSING", e.message, CODE) if e.code == "BRAIN_E_CODE_MISSING" else e  # the hint of the command names a field that the tool does not have
+
+
 def _item(run, x):
+    if "code" in x:  # the answer of brain would say if a guess about private code is right
+        raise BrainError("USAGE", "learn_item takes no places in code", CODE)
     session, no_lesson = x.pop("session_id", None), x.pop("no_lesson", False)
     if session:
-        return run("learner", "ask", "--session", "x", new=Message("Item/1", x), session=session, no_lesson=no_lesson)
+        return _ask(run, "--session", "x", new=Message("Item/1", x), session=session, no_lesson=no_lesson)
     return run("learner", "item", "add", "x", file=Message("Item/1", x))
 
 
@@ -192,7 +204,7 @@ LEARN = READ + (
          {"competency_id": SKILL, "private": PRIVATE}),
     Tool("learn_plan", "What to do in the time that the user has, with a reason for each choice.", lambda run, x: run("learner", "plan", "--minutes", "5", **x), {"minutes": number(5, 480)}, "minutes"),
     Tool("learn_session", "Start, resume or end a study session. Without session_id, resume takes the newest open session.", _session,
-         {"action": one_of("start", "resume", "end"), "session_id": SESSION, "mode": one_of("study", "socratic", "drill", "practice", "exam", "onboard", "relearn"), "goal": text(), "minutes": number(1, 1440)}, "action", True),
+         {"action": one_of("start", "resume", "end"), "session_id": SESSION, "mode": one_of("study", "socratic", "drill", "practice", "exam", "relearn", about="to learn a codebase, use the commands"), "goal": text(), "minutes": number(1, 1440)}, "action", True),
     Tool("learn_competency", "Add a skill: one thing that a person can do.",
          lambda run, x: run("learner", "competency", "add", "x", **{{"claims": "requires"}.get(k, k): v for k, v in x.items()}),
          {"statement": text(), "target": number(1, 5, "the level to reach; default: 4"), "claims": many(CLAIM, "claims of the wiki that must stay true"), "supported_by": many(CLAIM, "claims that help"), "after": many(SKILL, "skills to learn first")},
@@ -204,7 +216,7 @@ LEARN = READ + (
           "claims": many(CLAIM, "the claims that the question tests"), "misconceptions": many(thing("id predicts", id=text("mis-…"), predicts=text("the wrong answer that this idea leads to")))},
          "competency_id form prompt", True, ("session_id", "no_lesson")),
     Tool("learn_ask", "Give out a stored question again in an open session, for example a recall question that is due.",
-         lambda run, x: run("learner", "ask", "x", "--session", "x", item=x["item_id"], session=x["session_id"], no_lesson=x.get("no_lesson", False)), {"item_id": ITEM, "session_id": SESSION, "no_lesson": NO_LESSON}, "item_id session_id", True),
+         lambda run, x: _ask(run, "x", "--session", "x", item=x["item_id"], session=x["session_id"], no_lesson=x.get("no_lesson", False)), {"item_id": ITEM, "session_id": SESSION, "no_lesson": NO_LESSON}, "item_id session_id", True),
     Tool("learn_intervention", "Record that you explained a skill or practised it with help. Never record a lesson that you did not give.",
          lambda run, x: run("learner", "taught", "x", "--method", "x", "--reason", "x", competency=x["competency_id"], session=x.get("session_id"), method=x["method"], reason=x["reason"]),
          {"competency_id": SKILL, "session_id": SESSION, "method": text("for example: worked example, contrast, explanation"), "reason": text()}, "competency_id method reason", True),

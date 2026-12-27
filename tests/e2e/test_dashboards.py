@@ -24,7 +24,7 @@ class Page:
         self.b, self.path = brain, brain.vault / "dashboards/knowledge.md"
 
     def __call__(self, *args):
-        r = self.b("dashboards", *args)
+        r = self.b("dashboards", *(args or ("knowledge",)))
         jsonschema.validate(r, {"$ref": "#/$defs/DashboardResult", **SCHEMA})
         self.result, self.one = r, r["pages"][0]
         self.text = self.path.read_text()

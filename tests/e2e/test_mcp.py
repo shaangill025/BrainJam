@@ -14,6 +14,8 @@ from conftest import ROOT
 from test_candidates import A, NEW, lib  # noqa: F401
 from test_injection import Watched, files, where
 from test_learner import RUBRIC, SAID
+from test_onboard import APP, LOOP, Tour
+from test_onboard import SAID as TOLD
 from test_refresh import put, run
 from test_review import clash, two  # noqa: F401
 from test_run import SCHEMA
@@ -194,7 +196,7 @@ def test_the_forms_that_the_host_sees_are_the_contracts(ready, host):
     tools = {t["name"]: t["inputSchema"] for t in host(ready, "learn").ask("tools/list")["result"]["tools"]}
     for tool, contract, own in (("learn_item", "Item", {"session_id", "no_lesson"}), ("learn_attempt", "Attempt", set()), ("learn_misconception", "Misconception", set()), ("change_propose", "ComparisonResult", {"model"})):
         want, got = SCHEMA["$defs"][contract], tools[tool]
-        assert set(got["properties"]) - own == set(want["properties"]) - {"contract"} and set(got["required"]) - own == set(want["required"]) - {"contract"}, tool
+        assert set(got["properties"]) - own == set(want["properties"]) - {"contract", "code"} and set(got["required"]) - own == set(want["required"]) - {"contract"}, tool
         for name, rule in want["properties"].items():
             if "enum" in rule:
                 assert got["properties"][name]["enum"] == rule["enum"], (tool, name)
@@ -408,6 +410,43 @@ def test_e2e_40_no_verdict_for_the_user(lib, site, host):  # noqa: F811
     assert h("claim_list", state="current") == lib("claim", "list", "--state", "current") and h("change_effect", claim_id=A) == lib("change", "effect", A)
     assert h("change_show", revision=task["changes"][0]["to_rev"]) == lib("change", "show", task["changes"][0]["to_rev"])
     h("change_effect", fails="CLAIM_UNKNOWN", claim_id="clm-nothing")
+
+
+def test_a_codebase_is_learned_with_the_commands(ready, host):
+    x = Tour(ready)
+    began = x.begin()
+    s, code = began["session_id"], {"project_id": began["project_id"], "commit": x.commit}
+    q = x.new(s, LOOP)
+    h = host(ready, "learn")
+    modes = next(t for t in h.ask("tools/list")["result"]["tools"] if t["name"] == "learn_session")["inputSchema"]["properties"]["mode"]["enum"]
+    assert set(modes) == {"study", "socratic", "drill", "practice", "exam", "relearn"}
+    before = rows(ready)
+    h("learn_session", fails="USAGE", action="start", mode="onboard")
+    h("learn_session", fails="USAGE", action="start", mode="onboard", project="parcel")
+    new = {"session_id": s, "competency_id": x.k, "form": "explain", "prompt": "And then?", "criteria": RUBRIC}
+    said = [h("learn_item", fails="USAGE", **new, code=[place]) for place in (LOOP, LOOP | {"quote": "a wrong guess"}, LOOP | {"path": "no/such.py"}, LOOP | {"lines": [900, 901]})]
+    said += [h("learn_item", fails="USAGE", **new, code=None), h("learn_item", fails="USAGE", **{k: v for k, v in new.items() if k != "session_id"}, code=[LOOP])]
+    assert all(e == said[0] for e in said)  # right or wrong: the same answer
+    e = h("learn_item", fails="CODE_MISSING", **new)
+    assert "commands" in e["hint"] and '"code"' not in e["hint"]
+    plain = h("learn_item", competency_id=x.k, form="recall", prompt="How many?", key=["three"])["item_id"]
+    before["item"] = ready.sql("SELECT * FROM item")
+    assert "commands" in h("learn_ask", fails="CODE_MISSING", item_id=plain, session_id=s)["hint"]
+    assert rows(ready) == before and len(before["item"]) == 2
+    # what the commands started goes on here, and no line of the code goes out
+    now, again = h("learn_session", action="resume", session_id=s), h("learn_ask", item_id=q["item_id"], session_id=s)
+    assert now["code"] == code and now["mode"] == "onboard" and now["waiting_item_id"] == q["item_id"]
+    assert again == q and [(p["path"], p["lines"]) for p in again["code"]["places"]] == [("src/app.py", [6, 11])]
+    r = h("learn_attempt", session_id=s, item_id=q["item_id"], response=TOLD, assistance="hinted", purpose="practice", grader_model="m", criteria=[{"id": "held", "met": True, "learner_quote": TOLD}])
+    assert (r["attempt"]["outcome"], r["attempt"]["assistance"]) == ("correct", "hinted")
+    out = json.dumps([now, again, r, said, e, h("learn_context"), h("learn_session", action="end", session_id=s)])
+    assert not [line for line in APP.splitlines() if len(line.strip()) > 3 and json.dumps(line.strip())[1:-1] in out]
+    # a session about a project in another mode also takes a question without code
+    other = x.begin("study")["session_id"]
+    assert h("learn_item", **new | {"session_id": other})["contract"] == "Question/1"
+    x.root.rename(x.root.with_name("away"))  # the project is gone: the tools do not need it
+    assert h("learn_ask", item_id=q["item_id"], session_id=other)["code"] == q["code"]
+    assert h.end() == ""
 
 
 def test_e2e_43_learning_records_are_not_in_the_profile_read(ready, tutor, host):
