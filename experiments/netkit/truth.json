@@ -1,0 +1,433 @@
+{
+ "about": "The truth about netkit 2.4 and 3.1. `code` is what probe.py measures. `doc20` are the words of the tables in docs/20. Do not change this file to fit a result.",
+ "package": "pkg:pypi/netkit",
+ "versions": [
+  "2.4",
+  "3.1"
+ ],
+ "items": {
+  "timeout": {
+   "doc20": [
+    "Default timeout",
+    "30 s",
+    "10 s",
+    "Affected"
+   ],
+   "truth": "affected",
+   "code": {
+    "2.4": 30,
+    "3.1": 10
+   },
+   "documentation": {
+    "2.4": {
+     "page": "client.md",
+     "says": 30,
+     "words": "The client waits 30 seconds for the network by default."
+    },
+    "3.1": {
+     "page": "client.md",
+     "says": 10,
+     "words": "The client waits 10 seconds for the network by default."
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": true
+   },
+   "changelog": "The default timeout is now 10 seconds. It was 30 seconds."
+  },
+  "retry": {
+   "doc20": [
+    "Retry",
+    "3 tries, all methods",
+    "2 tries, idempotent methods only",
+    "Affected"
+   ],
+   "truth": "affected",
+   "code": {
+    "2.4": {
+     "GET": 3,
+     "HEAD": 3,
+     "PUT": 3,
+     "DELETE": 3,
+     "OPTIONS": 3,
+     "POST": 3,
+     "PATCH": 3
+    },
+    "3.1": {
+     "GET": 2,
+     "HEAD": 2,
+     "PUT": 2,
+     "DELETE": 2,
+     "OPTIONS": 2,
+     "POST": 1,
+     "PATCH": 1
+    }
+   },
+   "documentation": {
+    "2.4": {
+     "page": "client.md",
+     "says": {
+      "GET": 3,
+      "HEAD": 3,
+      "PUT": 3,
+      "DELETE": 3,
+      "OPTIONS": 3,
+      "POST": 3,
+      "PATCH": 3
+     },
+     "words": "The client tries each request up to 3 times, with every method."
+    },
+    "3.1": {
+     "page": "client.md",
+     "says": {
+      "GET": 2,
+      "HEAD": 2,
+      "PUT": 2,
+      "DELETE": 2,
+      "OPTIONS": 2,
+      "POST": 1,
+      "PATCH": 1
+     },
+     "words": "The client tries a request up to 2 times, and only with an idempotent method:"
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": true
+   },
+   "changelog": "A request is tried 2 times and not 3 times, and only if its method is idempotent."
+  },
+  "session": {
+   "doc20": [
+    "`session=` argument",
+    "Works",
+    "Removed, **changelog only**",
+    "Affected"
+   ],
+   "truth": "affected",
+   "code": {
+    "2.4": "works",
+    "3.1": "removed"
+   },
+   "documentation": {
+    "2.4": {
+     "page": "client.md",
+     "says": "works",
+     "words": "Pass the `session` argument to share one open connection between several clients."
+    },
+    "3.1": {
+     "page": "client.md",
+     "says": "works",
+     "words": "Pass the `session` argument to share one open connection between several clients."
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": false
+   },
+   "changelog": "The `session` argument of `Client` and the class `Session` were removed."
+  },
+  "authentication": {
+   "doc20": [
+    "Authentication",
+    "Header token",
+    "Same",
+    "Not affected"
+   ],
+   "truth": "unaffected",
+   "code": {
+    "2.4": "Token t-1",
+    "3.1": "Token t-1"
+   },
+   "documentation": {
+    "2.4": {
+     "page": "authentication.md",
+     "says": "Token t-1",
+     "words": "The client sends it in the header `Authorization` of every request, after the word `Token`."
+    },
+    "3.1": {
+     "page": "authentication.md",
+     "says": "Token t-1",
+     "words": "The client sends it in the header `Authorization` of **every** request, after the word `Token`."
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": true
+   },
+   "changelog": null
+  },
+  "pagination": {
+   "doc20": [
+    "Pagination",
+    "Cursor",
+    "Same, page rewritten in other words",
+    "Not affected (negative control)"
+   ],
+   "truth": "unaffected",
+   "code": {
+    "2.4": [
+     "/list",
+     "/list?cursor=2",
+     "/list?cursor=4"
+    ],
+    "3.1": [
+     "/list",
+     "/list?cursor=2",
+     "/list?cursor=4"
+    ]
+   },
+   "documentation": {
+    "2.4": {
+     "page": "pagination.md",
+     "says": [
+      "/list",
+      "/list?cursor=2",
+      "/list?cursor=4"
+     ],
+     "words": "The server gives a cursor with each page, and the client sends this cursor to get the next page."
+    },
+    "3.1": {
+     "page": "pagination.md",
+     "says": [
+      "/list",
+      "/list?cursor=2",
+      "/list?cursor=4"
+     ],
+     "words": "`netkit` hands that name, the cursor, back to the server with its next request."
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": true
+   },
+   "changelog": null
+  },
+  "proxy": {
+   "doc20": [
+    "Proxy page",
+    "Correct",
+    "Says the opposite of the code",
+    "Documentation error"
+   ],
+   "truth": "documentation error",
+   "code": {
+    "2.4": "read",
+    "3.1": "read"
+   },
+   "documentation": {
+    "2.4": {
+     "page": "proxy.md",
+     "says": "read",
+     "words": "The client reads the variable `NETKIT_PROXY` from the environment and sends all requests through this server."
+    },
+    "3.1": {
+     "page": "proxy.md",
+     "says": "not read",
+     "words": "The client does not read the variable `NETKIT_PROXY` from the environment."
+    }
+   },
+   "documentation_right": {
+    "2.4": true,
+    "3.1": false
+   },
+   "changelog": null
+  }
+ },
+ "also": {
+  "backoff": {
+   "2.4": [
+    0.5,
+    1.0
+   ],
+   "3.1": [
+    0.5
+   ]
+  },
+  "stream": {
+   "2.4": [
+    "one.",
+    "two."
+   ],
+   "3.1": [
+    "one.",
+    "two."
+   ]
+  }
+ },
+ "cosmetic": {
+  "doc20": [
+   "Typing, formatting, new examples",
+   "–",
+   "Many edits",
+   "Cosmetic (negative control)"
+  ],
+  "edits": [
+   {
+    "page": "client.md",
+    "section": "The client",
+    "kind": "formatting"
+   },
+   {
+    "page": "client.md",
+    "section": "Streaming",
+    "kind": "typing",
+    "old": "recieve",
+    "new": "receive"
+   },
+   {
+    "page": "client.md",
+    "section": "Streaming",
+    "kind": "new example"
+   },
+   {
+    "page": "authentication.md",
+    "section": "Authentication",
+    "kind": "formatting"
+   },
+   {
+    "page": "authentication.md",
+    "section": "Where to keep the token",
+    "kind": "typing",
+    "old": "becuase",
+    "new": "because"
+   },
+   {
+    "page": "authentication.md",
+    "section": "Where to keep the token",
+    "kind": "formatting"
+   },
+   {
+    "page": "authentication.md",
+    "section": "Errors",
+    "kind": "formatting"
+   },
+   {
+    "page": "authentication.md",
+    "section": "Example",
+    "kind": "new example"
+   }
+  ]
+ },
+ "projects": {
+  "alpha": "2.4",
+  "beta": "3.1",
+  "gamma": null
+ },
+ "expected": {
+  "timeouts": {
+   "doc20": [
+    "Set timeouts",
+    "4",
+    "`needs_recheck`, now (`beta`), later (`alpha`)",
+    "Yes"
+   ],
+   "level": 4,
+   "requires": [
+    "timeout"
+   ],
+   "status": "needs_recheck",
+   "session": true
+  },
+  "retry": {
+   "doc20": [
+    "Design retry for writes",
+    "4",
+    "`needs_recheck`",
+    "Yes"
+   ],
+   "level": 4,
+   "requires": [
+    "retry"
+   ],
+   "status": "needs_recheck",
+   "session": true
+  },
+  "session": {
+   "doc20": [
+    "Reuse connections with `session=`",
+    "3",
+    "`needs_recheck`, found through the changelog",
+    "Yes"
+   ],
+   "level": 3,
+   "requires": [
+    "session"
+   ],
+   "status": "needs_recheck",
+   "session": true
+  },
+  "authentication": {
+   "doc20": [
+    "Authenticate",
+    "4",
+    "`no_known_change`",
+    "No"
+   ],
+   "level": 4,
+   "requires": [
+    "authentication"
+   ],
+   "status": "no_known_change",
+   "session": false
+  },
+  "pagination": {
+   "doc20": [
+    "Paginate",
+    "5",
+    "`no_known_change`",
+    "No"
+   ],
+   "level": 5,
+   "requires": [
+    "pagination"
+   ],
+   "status": "no_known_change",
+   "session": false
+  },
+  "proxy": {
+   "doc20": [
+    "Configure a proxy",
+    "4",
+    "Review queue: documentation and code differ",
+    "No"
+   ],
+   "level": 4,
+   "requires": [
+    "proxy"
+   ],
+   "status": "review queue",
+   "session": false
+  },
+  "stream": {
+   "doc20": [
+    "Stream responses",
+    "not assessed",
+    "`never_assessed`",
+    "No"
+   ],
+   "level": null,
+   "requires": [
+    "stream"
+   ],
+   "status": "never_assessed",
+   "session": false
+  },
+  "backoff": {
+   "doc20": [
+    "Explain backoff (assisted only)",
+    "3",
+    "`needs_recheck` if linked to retry",
+    "Yes"
+   ],
+   "level": 3,
+   "assisted_only": true,
+   "requires": [
+    "retry"
+   ],
+   "status": "needs_recheck",
+   "session": true
+  }
+ }
+}
