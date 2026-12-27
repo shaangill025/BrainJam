@@ -41,6 +41,19 @@ def _parser() -> Parser:
     s.add_argument("--tool", help="run this tool from brain.toml and store its output")
     s.add_argument("--dry-run", action="store_true", help="show the counts and store nothing")
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
+    s = sub.add_parser("crawl", parents=[common], help="import one part of a site, or a course; without an address: list the crawls")
+    s.add_argument("seed", nargs="?", help="the first page; only pages below its path are read. The same address again, or the ID of the crawl, shows how far it is")
+    s.add_argument("--dry-run", action="store_true", help="read the pages for their links, show what would be downloaded and store nothing")
+    s.add_argument("--course", action="store_true", help="keep the order and the sections of a course, and list its videos")
+    s.add_argument("--prefix", help="another path than the one of the first page, for example /docs/")
+    s.add_argument("--also", action="append", metavar="ADDRESS", help="also download linked files below this address, for example slides on another site; can be repeated")
+    s.add_argument("--queries", action="store_true", help="also pages with a question mark in the address")
+    s.add_argument("--depth", type=int, help="links from the first page to the last one (default 5)")
+    s.add_argument("--max-pages", type=int, help="default 200")
+    s.add_argument("--max-mb", type=int, help="stop after this size in total (default 500)")
+    s.add_argument("--max-minutes", type=float, default=30, help="only for --dry-run")
+    s.add_argument("--sensitivity", choices=["public", "licensed", "private"])
+    s.add_argument("--private", action="store_true", help="also show the addresses of a crawl that is not public")
     s = sub.add_parser("work", parents=[common], help="download the linked pages that wait; stop with Ctrl-C and continue later")
     s.add_argument("--max-minutes", type=float, default=60)
     s.add_argument("--limit", type=int, help="start at most this many pages")
@@ -289,6 +302,14 @@ def _run(a) -> tuple[dict, int]:
     if a.command == "import":
         from .acquire.batch import import_items
         return import_items(load(), Path(a.file) if a.file else None, tool=a.tool, sensitivity=a.sensitivity, dry_run=a.dry_run)
+    if a.command == "crawl":
+        from .acquire.crawl import crawl, crawls
+        given = {k: v for k, v in vars(a).items() if k not in ("command", "json", "seed")}
+        if not a.seed:
+            if any(v not in (None, False) for k, v in given.items() if k != "max_minutes"):
+                raise BrainError("USAGE", "Give the address of the first page")
+            return crawls(load())
+        return crawl(load(), a.seed, **given, progress=(lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True)))
     if a.command == "work":
         from .acquire.work import recheck, work
         if a.recheck:
@@ -778,6 +799,32 @@ def _same_text(r: dict) -> list[str]:
     return out + ([f"SAME TEXT: {len(pairs) - 10} more. See them with --json."] if len(pairs) > 10 else [])
 
 
+LIMIT_NAMES = {"depth": "--depth", "max_pages": "--max-pages", "max_mb": "--max-mb", "addresses": "more than 10,000 addresses"}
+LEFT_OUT = {"depth": "too many links from the first page", "max_pages": "over the limit of pages", "max_mb": "over the limit of size", "robots": "robots.txt does not permit it", "removed": "you removed it with brain forget",
+            "nofollow": "the site asks programs not to follow the link", "query": "a question mark in the address (add --queries)", "file_type": "a file type that brain cannot read", "outside": "outside the site and path"}
+
+
+def _crawl_text(r: dict) -> str:
+    s, n, out, section = r["scope"], r["counts"], [], None
+    for x in r["pages"]:
+        if x["section"] != section:
+            section = x["section"]
+            out.append(f"## {words(section)}")
+        out.append(f"{x['position']}. {x['status'].replace('_', ' ')}: {words(' — '.join(v for v in (x['label'] or x['title'], x['url']) if v)) if x['url'] else '(private)'}")
+        out += [f"   {words(x['reason'])}"] if "reason" in x else []
+        out += [f"   the address leads to {words(x['leads_to'])}"] if "leads_to" in x else []
+    out += [f"LEFT OUT, {LEFT_OUT[why]}: {count}" for why, count in r["excluded_by_reason"].items()]
+    near = [x for x in r["excluded"] if x["reason"] != "outside" and x["url"]]
+    out += [f"   {x['reason']} {words(x['url'])}" for x in near[:20]] + (["   See all with --json"] if len(near) > 20 or "outside" in r["excluded_by_reason"] else [])
+    out.append(f"Limits: depth {s['depth']}, {s['max_pages']} pages, {s['max_mb']} MB. " + ("REACHED: " + ", ".join(LIMIT_NAMES[k] for k in r["reached"]) if r["reached"] else "None was reached."))
+    out.append(", ".join(f"{v} {k.replace('_', ' ')}" for k, v in n.items()))
+    if r["dry_run"]:
+        out.append("Nothing was stored." + ("" if r["stopped_by"] == "done" else f" THE LIST IS NOT COMPLETE (stopped: {r['stopped_by']})."))
+    elif n["waiting"]:
+        out.append("Download with: brain work. Each page can add more pages.")
+    return "\n".join(out)
+
+
 def _refresh_text(r: dict) -> str:
     out = _changes_text(r["changed"]) + [f"NOT CHECKED, {x['status']}: {x['reason']} {words(x['url'])}" for x in r["not_checked"]]
     out.append(f"{r['checked']} checked: {len(r['changed'])} changed, {r['cosmetic']} with only spacing or marks changed, {r['unchanged']} unchanged. {len(r['not_checked'])} not checked." + (f" {r['left']} left (stopped: {r['stopped_by']})." if r["left"] else ""))
@@ -874,6 +921,10 @@ def _text(result: dict) -> str:
         return _recheck_text(result)
     if result.get("contract") == "RefreshResult/1":
         return _refresh_text(result)
+    if result.get("contract") == "CrawlResult/1":
+        return _crawl_text(result)
+    if result.get("contract") == "CrawlList/1":
+        return "\n".join(f"{x['crawl_id']} {x['connector']} {x['seed'] or '(first page not shown)'}: " + ", ".join(f"{v} {k}" for k, v in x["counts"].items()) for x in result["crawls"]) or "No crawls. Start with: brain crawl <address> --dry-run"
     if result.get("contract") == "ReviewPages/1":
         return _review_pages_text(result)
     if result.get("contract") == "ReviewStored/1":

@@ -27,7 +27,8 @@ uv run brain init --vault ../knowledge/vault
 ```bash
 uv run brain ingest https://example.org/page
 uv run brain import xarchive_export.json --dry-run   # X bookmarks, exported with xarchive
-uv run brain work --max-minutes 30                    # download the pages they link to
+uv run brain crawl https://example.org/guide/ --dry-run   # one part of a site, or a course with --course
+uv run brain work --max-minutes 30                    # download the pages that wait
 uv run brain refresh                                  # fetch the cited pages again and show what changed
 ```
 

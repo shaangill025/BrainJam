@@ -134,6 +134,7 @@ Foreign keys have no cascade. A delete of evidence that something cites must fai
 | `document_alias` | Each address is replaced by its SHA-256 hash | An address is known again, but cannot be read |
 | `document_link` | Links from the document are deleted. Links to it stay. | `context` of a link is text of the document where the link starts |
 | `collection_member`, `job` | Deleted | – |
+| `collection` of a crawl | In `scope_json`, the address of the page is replaced by its hash; link words and section are deleted. For the first page, also `seed_url` and `title`. Without other pages, the row is deleted. | The other pages keep their order, and the page is known again |
 | `finding` | Deleted if it is about the document or its addresses | It can contain an address |
 | `claim`, `claim_state_event` | Stay. The state does not change. | Nobody judged the claim. It can be true without this source. `wiki check` reports a claim without evidence. |
 | `claim_evidence` | Rows of the document are deleted | They are quotes |

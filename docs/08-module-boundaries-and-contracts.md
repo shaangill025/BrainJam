@@ -50,7 +50,7 @@ Two shared services are in `core` for this reason: the registry of documents and
 | Responsibility | Fetch, archive, extract, identify, revise, crawl, refresh |
 | Accepts | URL, file, folder, export file, crawl scope |
 | Produces | `document`, `revision`, `raw/*.md`, blobs, `IngestResult` |
-| Interface | `ingest(source) -> IngestResult`, `crawl(scope, dry_run)`, `refresh(filter) -> [RevisionPair]`, `set_triage(doc, state)` |
+| Interface | `ingest(source) -> IngestResult`, `crawl(seed, scope, dry_run)`, `refresh(filter) -> [RevisionPair]`, `set_triage(doc, state)` |
 | State | `document_alias`, `document_link`, `collection*`, and the document fields for triage and refresh |
 | Required | HTTP client, HTML and PDF extractors |
 | Optional | Docling, yt-dlp, Playwright |

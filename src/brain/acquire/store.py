@@ -126,7 +126,8 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
         c.execute("""INSERT INTO document_alias SELECT ?1, ?2, 'url', ?3 WHERE NOT EXISTS (SELECT 1 FROM document WHERE canonical_url=?1)
                      ON CONFLICT(alias) DO NOTHING""", (name, doc_id, now()))
         c.execute("UPDATE finding SET status='fixed', decided_by='brain', decided_at=? WHERE rule='fetch' AND target=? AND status='open'", (now(), name))
-    c.execute("""UPDATE job SET status='done', updated_at=?1 WHERE stage='fetch' AND status<>'done'
+    # The job of a crawl also collects the links of the page, so it stays until `work` did that
+    c.execute("""UPDATE job SET status='done', updated_at=?1 WHERE stage='fetch' AND status<>'done' AND (input_key='first' OR status='dead')
                  AND (target_id=?2 OR target_id IN (SELECT doc_id FROM document WHERE merged_into=?2))""", (now(), doc_id))
     newest = c.execute("SELECT rev_id FROM revision WHERE doc_id=? ORDER BY seq DESC LIMIT 1", (doc_id,)).fetchone()[0]
     return {"doc_id": doc_id, "rev_id": rev_id, "path": path, "paths": paths, "body": body, "status": "unchanged" if same else "new_revision" if last else "new_document",

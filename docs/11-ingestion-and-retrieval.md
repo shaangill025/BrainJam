@@ -20,10 +20,10 @@ The stages up to **Index** use no model (ACQ-13).
 
 | Connector | Input | Notes | Phase |
 |---|---|---|---|
-| `url` | One URL | Uses a published Markdown version of the page if one exists | 1 |
+| `url` | One URL | A published Markdown version is not searched for. Give its address if you want it. | 1 |
 | `file` | File or folder | PDF, Markdown, HTML, text | 1 |
-| `site` | Seed, prefix, depth, limits | Scope model from the Website Ingestor | 3 |
-| `course` | `site` plus asset hosts | Keeps order and section in `collection_member` | 3 |
+| `site` | First page, prefix, depth, limits | `brain crawl`, see below | 3, done |
+| `course` | `site` plus asset hosts | `brain crawl --course`. Keeps order and section in `collection_member`. | 3, done |
 | `import` | The export or output of another tool | Built in: xarchive JSON. Any other tool through `SourceItem/1`. Does not contact X. | 3, done early |
 | `clipper` | Obsidian Web Clipper folder | Copies the file, then treats it as a document | 3 |
 | `rss`, `notion_in` | – | Deferred | – |
@@ -46,6 +46,74 @@ command = ["node", "/path/to/convert.js", "{file}"]
 ```
 
 There is no shell. The tool gets only `PATH`, `HOME`, `LANG` and `TMPDIR`. It has 15 minutes. If it fails, nothing is stored. The tool is **not** in a sandbox: it runs with the rights of the user.
+
+### Working now: a part of a site, or a course (`src/brain/acquire/crawl.py`)
+
+| Command | Effect |
+|---|---|
+| `brain crawl ADDRESS --dry-run` | Reads the pages for their links and shows what would be downloaded. Stores nothing. |
+| `brain crawl ADDRESS` | Registers the crawl. Requests nothing. The same command again, or the ID of the crawl, shows how far it is, or changes its limits. |
+| `brain work` | Downloads the pages. Each page adds the pages that it links to. Ctrl-C stops it, and the next `brain work` continues. |
+| `brain crawl` | Lists the crawls |
+
+**Scope.** Only pages of the same site below the path of the first page are requested.
+
+| First page | Part of the site |
+|---|---|
+| `/guide/` or `/guide` | `/guide` and all below `/guide/`, not `/guidebook` |
+| `/guide/intro.html` | All below `/guide/` |
+| `/guide/intro` with `--prefix /guide/` | All below `/guide/` |
+
+- The scope is checked again before each request, also after a redirect. A redirect out of the scope is not followed. The page is `failed`, and the dry run shows where the address leads.
+- `http` and `https` are one site. `www.` is another site.
+- An address with `..`, also in an encoded form, is outside.
+- `--also ADDRESS` permits linked files below one more address, for example slides on another host. Links in those pages are not followed.
+
+| Limit | Default | Option |
+|---|---|---|
+| Links from the first page | 5 | `--depth` |
+| Pages, with the ones that failed | 200 | `--max-pages` |
+| Size in total | 500 MB | `--max-mb` |
+
+Pages near the first page get the free places first. `reached` names each limit that left something out. A higher limit continues the same crawl. A lower limit takes out pages that wait; stored pages stay. The size is known only after a download, so the last page can pass this limit. The dry run does not download files, so it cannot know their size.
+
+**Left out.** Each address has one reason: `depth`, `max_pages`, `max_mb`, `robots` (robots.txt), `removed` (`brain forget`), `nofollow` (the site asks programs not to follow the link), `query` (a question mark in the address; `--queries` permits it), `file_type` (for example pictures, archives and slides in Office formats) or `outside`.
+
+**Order.** The order is the order of the links on the first page. The pages below a page come directly after it. It does not depend on which page was downloaded first. The section is the headings above the link, without the title of the page: `Week 1 > Notes`.
+
+**A course** (`--course`) has three differences:
+
+- Links in the content come before links in a menu.
+- A YouTube video or list is an item of the course, also without `--also`. No request is made. It is `failed` until `brain` can read captions (BL-31), so the gap is visible.
+- The report is the source for the course page: the agent writes it, not the program.
+
+**Stop and repeat**
+
+- The links of a page are recorded before the page is stored. After a crash, only the page in progress is requested again.
+- A finished page is not requested again. Use `brain refresh` for changed texts.
+- A page that you ingested before is requested once, for its links. It keeps its place in the synthesis queue. A page that you saved by hand is not requested.
+- An address that leads to another page of the crawl is not a second page.
+
+**A page that the user removes** (`brain forget`)
+
+- Its address, the words of the links to it and its section leave the crawl record. Also the words and headings that the page gave to other pages leave it, and the addresses outside the scope that only this page named.
+- The hash of its address and its place stay. So the other pages keep their order, and a later link does not bring the page or its address back.
+- If it was the first page, the crawl continues with its ID: `brain crawl crawl_<hash>`.
+- If no other page is left, the whole record goes.
+
+**Limits**
+
+- The dry run requests each web page once, at the normal rate: about 200 pages in 4 minutes. The real run requests them again.
+- A crawl does not look for new pages later.
+- Links that only JavaScript makes are not found. Sitemaps are not read. Of one page, the first 5,000 links count; of one crawl, 10,000 addresses.
+- Published Markdown versions are not preferred. `brain` needs the HTML page for the links, so this would be a second request for each page.
+- `/guide/` and `/guide/index.html` are two documents. The user is told that the text is equal.
+- In a table, the first column does not become a section.
+- Videos of other sites are `outside`.
+- If the database is lost and there is no backup, the order and the scope are lost too. `raw/` does not contain them.
+- After `brain forget`, the crawl record keeps the site and the path of the crawl. They show where a removed first page was. The other pages stay with their addresses, also if only the removed page named them. The preview says this.
+- An address that is found to lead to a removed page only after the removal stays in the record, with the words of its link. `brain` learns this only from the site.
+- After `brain forget --allow`, a page comes back into its crawl only when a page that is downloaded later links to it, or if it is the first page and you run `brain crawl` with its address. `brain ingest` stores it at any time.
 
 ## 3. Identity
 
@@ -126,7 +194,7 @@ Equal bodies at different URLs do not merge (ADR-0005). Both sources are stored,
 | PDF | `pypdfium2` with page markers | Docling | `page=N` |
 | Video | Captions with timestamps, 60–90 s windows, repeated lines removed | Whisper, later | `t=142s` |
 | Post | Export parser | – | Post ID |
-| Repo file | Raw file at a commit | – | Path and line |
+| Repo file | Raw file | – | Text: heading path. Code: `start`, and `line` in the result of `brain quote`. The path is in the address. |
 | EPUB | Later | – | Chapter |
 
 An extraction test compares the output with a stored reference for headings, code whitespace and tables (F10, F11). Spike S10 compared two converters on five pages. `trafilatura`, the earlier default, kept 330 of 480 code lines and lost all 19 headings of one page. `markdownify` with a rule for code blocks kept all code lines and headings. It does not remove page furniture by itself, so the extractor must select the main element.

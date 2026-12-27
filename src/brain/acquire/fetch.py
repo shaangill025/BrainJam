@@ -23,6 +23,7 @@ AGENT = "brain/0.1 (personal archive; one page at a time)"
 TOKEN = "brain"
 REDIRECTS = 5
 ROBOTS_BYTES = 512_000
+HTML = ("text/html", "application/xhtml+xml")
 
 
 class Refused(Exception):
@@ -31,6 +32,7 @@ class Refused(Exception):
     def __init__(self, status: str, reason: str, retryable: bool = False, answered: bool = False):
         super().__init__(reason)
         self.status, self.reason, self.retryable, self.answered = status, reason, retryable, answered
+        self.leads_to = None  # a redirect that was not followed
 
 
 class NotModified(Exception):
@@ -62,10 +64,11 @@ def _public(ip: str) -> bool:
 
 class Fetcher:
     def __init__(self, cfg: Config):
-        self.cfg, self.limits, self._robots = cfg, cfg.fetch, {}
+        self.cfg, self.limits, self._robots, self._silent = cfg, cfg.fetch, {}, set()
 
-    def get(self, url: str, known: dict | None = None) -> Page:
-        """`known` has the etag and last_modified of the last answer. The site can then answer 304 without the page."""
+    def get(self, url: str, known: dict | None = None, *, permit=None, pages_only: bool = False) -> Page:
+        """`known` has the etag and last_modified of the last answer. The site can then answer 304 without the page. `permit(url)` is asked before
+        each request, also after a redirect. `pages_only`: of a file that is not a web page, only the headers are read."""
         steps, ask = [], {}
         for name, header in (("etag", "If-None-Match"), ("last_modified", "If-Modified-Since")):
             value = (known or {}).get(name)
@@ -73,13 +76,17 @@ class Fetcher:
                 ask[header] = value
         for _ in range(REDIRECTS + 1):
             url = url.split("#")[0]
+            if permit and not permit(url):
+                e = Refused("failed", "The address leads out of the site and path that the user named")
+                e.leads_to = url
+                raise e
             if known_source := rule(url):  # before all checks, so they apply to the address that is requested
                 url = known_source.fetch
             rules, delay = self._rules(url)
             u = urlsplit(url)
             if not allowed(rules, (u.path or "/") + (f"?{u.query}" if u.query else "")):
                 raise Refused("blocked_by_robots", f"robots.txt of {u.hostname} does not permit this page")
-            status, headers, data = self._request(url, self.limits["max_bytes"], delay, ask=ask)
+            status, headers, data = self._request(url, self.limits["max_bytes"], delay, ask=ask, pages_only=pages_only)
             if status in (301, 302, 303, 307, 308) and headers.get("Location"):
                 steps.append(url)
                 url = urljoin(url, headers["Location"].strip())
@@ -89,6 +96,19 @@ class Fetcher:
             self._check_status(status)
             return Page(data, headers.get_content_type(), headers.get_content_charset(), url, steps, headers.get("ETag"), headers.get("Last-Modified"), headers.get_filename())
         raise Refused("failed", f"More than {REDIRECTS} redirects")
+
+    def permits(self, url: str, ask: bool = True) -> bool:
+        """What robots.txt says about this page. True if that is not known: `get` looks again before it requests the page. Without `ask`, no request."""
+        url = found.fetch if (found := rule(url)) else url
+        u = urlsplit(url)
+        origin = f"{u.scheme}://{u.netloc}"
+        if origin in self._silent or not ask and origin not in self._robots:
+            return True
+        try:
+            return allowed(self._rules(url)[0], (u.path or "/") + (f"?{u.query}" if u.query else ""))
+        except (Refused, BrainError):
+            self._silent.add(origin)
+            return True
 
     def answers(self, origin: str) -> bool:
         """True if the site sends any HTTP answer."""
@@ -151,7 +171,7 @@ class Fetcher:
             f.truncate()
             f.write(str(time.time()))
 
-    def _request(self, url: str, max_bytes: int, delay: float, truncate: bool = False, ask: dict | None = None):
+    def _request(self, url: str, max_bytes: int, delay: float, truncate: bool = False, ask: dict | None = None, pages_only: bool = False):
         u = urlsplit(url)
         if u.scheme not in ("http", "https") or not u.hostname:
             raise BrainError("URL_INVALID", f"Not a web address: {url[:200]}")
@@ -171,7 +191,7 @@ class Fetcher:
         try:
             conn.request("GET", path, headers={"User-Agent": AGENT, "Accept": "text/html, text/markdown;q=0.9, text/plain;q=0.8, */*;q=0.1", "Accept-Encoding": "gzip", "Connection": "close", **(ask or {})})
             r = conn.getresponse()
-            media = r.headers.get_content_maintype() in ("image", "audio", "video", "font")  # never stored, so not downloaded
+            media = r.headers.get_content_maintype() in ("image", "audio", "video", "font") or pages_only and r.headers.get_content_type() not in HTML  # not used, so not downloaded
             data = b"" if r.status != 200 or media else self._body(r, max_bytes, truncate)
             if conn.stopped:
                 raise TimeoutError

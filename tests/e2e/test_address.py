@@ -11,6 +11,7 @@ from conftest import ROOT
 from pdf_fixture import pdf
 from site_fixture import ARTICLE, PARAGRAPH, Site
 from test_claims import claims, sourced
+from test_mcp import host, permit  # noqa: F401
 from test_refresh import age, run
 from test_run import Wiki
 from test_work import load
@@ -192,7 +193,64 @@ def test_e2e_39_code_is_copied(net):
     net.hosts.add(RAW + "main/src/a.py", CODE, "text/plain; charset=utf-8")
     r = ingest(net, BLOB + "main/src/a.py")
     assert r["title"] == "ann/tool/blob/main/src/a.py" and r["outline"] == [] and f"\n````python\n{CODE}````\n".replace("python", "py") in text_of(net, r)
-    assert net("quote", r["rev_id"], 'return "<script>a  b</script> ```"')["found"]
+    q = net("quote", r["rev_id"], 'return "<script>a  b</script> ```"')
+    jsonschema.validate(q, {"$ref": "#/$defs/EvidenceRef", **SCHEMA})
+    assert (q["found"], q["line"]) == (True, 6)  # as an editor counts, with the empty lines
+    net.hosts.add(RAW + f"{SHA}/src/a.py", "\n\n" + CODE.replace("\n", "\r\n"), "text/plain; charset=utf-8")
+    r = ingest(net, BLOB + SHA + "/src/a.py")
+    assert net("quote", r["rev_id"], "def f(x): if x:")["line"] == 4 and net("quote", r["rev_id"], "# not a heading")["line"] == 3
+    assert "line" not in net("quote", r["rev_id"], "these words are not in the file at all", code=2)
+
+
+def test_the_line_in_a_code_file_through_the_mcp_server(net, host):  # noqa: F811
+    """The same answer as the command. For a private file there is no line without the yes of the user, also not in the refusal."""
+    net.hosts.add(RAW + "main/src/a.py", CODE, "text/plain; charset=utf-8")
+    net.hosts.add(RAW + "main/src/b.py", CODE + "x = 1\n", "text/plain; charset=utf-8")
+    words = "def f(x): if x:"
+    public, private = ingest(net, BLOB + "main/src/a.py")["rev_id"], ingest(net, BLOB + "main/src/b.py", "--sensitivity", "private")["rev_id"]
+    permit(net, "anthropic")
+    h = host(net, "read", "--provider", "anthropic")
+    ask = lambda rev, text, **more: h("kb_verify", quotes=[{"rev_id": rev, "quote": text}], **more)["quotes"][0]
+    assert ask(public, words) == net("quote", public, words) and ask(public, words)["line"] == 2
+    for text in (words, "def g(y): if y:"):
+        q = ask(private, text)
+        assert set(q) == {"rev_id", "quote", "found", "error"} and q["error"]["code"] == "BRAIN_E_PRIVATE_TEXT" and "line" not in json.dumps(q)
+    assert ask(private, words, private=True)["line"] == 2
+
+
+def test_e2e_39_locators_resolve(net, site):
+    """PDF, both versions of a paper, a text and a code file of a repository, and a clipped page. A transcript waits for BL-31."""
+    paper(net, "2401.01234", {"v1": ONE, "v2": TWO})
+    net.hosts.add(RAW + "main/README.md", f"# Tool\n\nWords.\n\n## Waiting\n\n{ONE}\n", "text/plain")
+    net.hosts.add(RAW + "main/a.py", CODE, "text/plain")
+    clip = net.file("clip.md", f"---\ntitle: A clip\nsource: https://example.org/clip\n---\n# A clip\n\n## Limits\n\n{TWO}\n")
+    cases = [(net.file("p.pdf", pdf([[(20, "Another Study of Waiting"), (10, "First page.")], [(10, TWO)]])), TWO, "page=2"), ("https://arxiv.org/abs/2401.01234v1", ONE, "page=1"),
+             ("https://arxiv.org/abs/2401.01234v2", TWO, "page=1"), (BLOB + "main/README.md", ONE, "Waiting"), (BLOB + "main/a.py", "def f(x):", "start"), (clip, TWO, "Limits")]
+    for source, quote, locator in cases:
+        rev = ingest(net, source)["rev_id"]
+        q = net("quote", rev, quote)
+        assert (q["found"], q["locator"]) == (True, locator), source
+        assert " ".join(quote.split()) in " ".join(net("read", f"{rev}#{locator}")["untrusted_text"].split()), source  # the locator leads to the words
+
+
+def test_e2e_04_a_paper_and_its_references(net):
+    """Two addresses, one document. Each quote has a page. A reference is requested only after the user selected it."""
+    paper(net, "2402.00002", {"v1": TWO})
+    refs = "References: https://arxiv.org/abs/2402.00002 and https://github.com/ann/tool/blob/main/a.md"
+    net.hosts.add("arxiv.org/pdf/2401.01234", pdf([[(20, "A Study of Waiting"), (10, ONE)], [(10, "We assume that the network is slow at night."), (10, refs)]]), "application/pdf",
+                  Content_Disposition='inline; filename="2401.01234v3.pdf"')
+    a = ingest(net, "https://arxiv.org/abs/2401.01234")
+    b = ingest(net, "https://arxiv.org/pdf/2401.01234")
+    assert (b["rev_id"], b["status"], a["subject_version"], documents(net)) == (a["rev_id"], "unchanged", "v3", 1)
+    assert [net("quote", a["rev_id"], q)["locator"] for q in (ONE, "We assume that the network is slow at night.")] == ["page=1", "page=2"]
+    assert not net("quote", a["rev_id"], "The network is never slow, not even at night.", code=2)["found"]
+    w = Wiki(net)
+    w.rev = a["rev_id"]
+    w.add(0, sourced(w, "clm-aaaaaaaa", ONE), "ingest", "--source", w.rev)
+    net("work")
+    assert set(asked(net)) == {"arxiv.org/pdf/2401.01234"} and net.sql("SELECT count(*) FROM job") == [(0,)] and documents(net) == 1
+    ingest(net, "https://arxiv.org/abs/2402.00002")
+    assert documents(net) == 2 and asked(net)[-1] == "arxiv.org/pdf/2402.00002" and net("doctor")["findings"] == []
 
 
 def test_a_branch_can_change(net):
