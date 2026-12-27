@@ -29,7 +29,7 @@ flowchart TB
   currency --> core
 ```
 
-Dependency rules: `core` imports no module. `learner`, `wiki`, `acquire`, `retrieve` and `project` do not import each other. Only `currency` combines modules. Any other combination happens in the CLI or in a skill.
+Dependency rules: `core` imports no module. `learner`, `wiki`, `acquire`, `retrieve` and `project` do not import each other. Only `currency` combines modules. Any other combination happens in the CLI or in a skill. The MCP server (`mcp`) runs the functions behind the commands, and imports only `core` and `currency`.
 
 Two shared services are in `core` for this reason: the registry of documents and revisions, and quote verification. `wiki` needs both, also when `acquire` and `retrieve` are disabled. A module gives `core` its own `doctor` and replay function when it starts, so `core` does not import the module.
 

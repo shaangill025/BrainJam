@@ -72,7 +72,6 @@ brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires
 brain learner session start --mode MODE | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION [--no-lesson] | attempt add FILE
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
 brain learner export FOLDER                    brain learner import FOLDER [--drop-missing]
-brain learner context  (not built)
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
 brain learner due [--days N]                   brain learner plan --minutes N
@@ -82,7 +81,7 @@ brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add FOLDER [--name N] | scan [PROJECT…] | list [PROJECT…] [--packages] | remove PROJECT
 brain project map SOURCE PACKAGE | map SOURCE --remove
-brain mcp --profile read|author|learn
+brain mcp --profile read|learn [--provider NAME]            (`author`: not built)
 ```
 
 `brain forget` is built. Its output is `ForgetResult/1`. For an agent, a pipe or `--json` it shows the list and changes nothing (`not_confirmed`). No option confirms it. An agent shows the list and gives the user the command. It uses `--allow` only if the user wants the source again.
@@ -95,24 +94,34 @@ brain mcp --profile read|author|learn
 
 ## 5. MCP server
 
-- Transport: `stdio` only. Protocol revision 2026-07-28, which has no session handshake (R3-15). Python SDK `mcp` 2.x, class `MCPServer`.
+`brain mcp --profile read|learn [--provider NAME]` is built (`src/brain/mcp/`). The profile `author` is not. [Examples](examples/mcp/README.md) for a host.
+
+- Transport: `stdio` only. The host starts the process and ends it. There is no port and no service.
+- Protocol revision 2026-07-28, which has no session handshake (R3-15). The server also accepts the older `initialize` handshake (2025-11-25 and 2025-06-18), because many hosts still use it.
+- No package: the protocol part is about 140 lines of the standard library. It offers tools only, one call at a time. It does not cancel a call and does not report progress.
+- The profile and the provider are fixed at the start. A tool of another profile does not exist for the host.
 - Because the protocol is stateless, the tutor passes `session_id` in each call.
-- Each tool returns `structuredContent` that matches [`contracts.schema.json`](schemas/contracts.schema.json), plus short text.
+- Each tool runs the function behind a command, so each rule exists once. A value never becomes an option of the command.
+- Each tool returns `structuredContent` that matches [`contracts.schema.json`](schemas/contracts.schema.json), and the same JSON as text, for a host that shows only text. The labels of [§8](#8-labels-for-text-of-a-source) are in both. A message inside another one has its own list.
+- An error of a command has the form of [§6](#6-error-form) and `isError`. Its hint can name a command, for the user.
 - Annotations are set explicitly. They are hints for the host, not a security control.
+- `private: true` works only if the user permitted the provider ([17 §3](17-security-privacy-and-recovery.md#3-threat-model), T3). Otherwise the complete call is refused.
 
 ### Profile `read`
 
-| Tool | Input | Output |
-|---|---|---|
-| `kb_index` | `domain?` | Index entries |
-| `kb_search` | `query, layer?, filters?, k ≤ 20` | Two lists of `SearchHit` |
-| `kb_read` | `id, locator?, max_chars ≤ 20000` | Page or evidence text, status, open findings |
-| `kb_verify` | `[{rev_id, quote}]` | Pass or fail, locator, nearest text |
-| `kb_status` | – | Coverage, queue and monitoring dates |
+| Tool | Input | Output | Command |
+|---|---|---|---|
+| `kb_index` | `domain?, start?` | `ReadResult/1` of the index | `read` |
+| `kb_search` | `query, layer?, kind?, subject?, rev?, all_revisions?, limit ≤ 20, private?` | `SearchResult/1`: two lists | `search` |
+| `kb_read` | `id, locator?, start?, max_chars ≤ 20000, private?` | `ReadResult/1`. For a page also `open_findings` | `read`, `review list` |
+| `kb_verify` | `quotes: [{rev_id, quote}], private?` | `QuoteCheck/1`: for each, found or not, locator, nearest text | `quote` |
+| `kb_status` | `private?` | `KnowledgeStatus/1`: pages, sources in each state, what waits, dates of the checks | `dashboards`, `schedule list` |
 
-All are read-only.
+All are read-only for the vault. As with the commands, they can update the search index, the list of claims and the state of findings.
 
 ### Profile `author` (adds to `read`)
+
+Not built.
 
 | Tool | Input | Effect |
 |---|---|---|
@@ -123,19 +132,26 @@ All are read-only.
 
 ### Profile `learn` (adds to `read`)
 
-| Tool | Input | Effect |
-|---|---|---|
-| `learn_context` | `topic or competency` | Status, misconceptions, due checks |
-| `learn_plan` | `minutes, goal?` | Plan with reasons |
-| `learn_session` | `start / end / resume` | `SessionState` |
-| `learn_competency` | Statement, claims, prerequisites | Competency ID |
-| `learn_item` | Item with criteria | Item ID |
-| `learn_intervention` | Competency, method, reason | Time of teaching |
-| `learn_attempt` | `Attempt/1`. A message with a grader type or an "observed" label is refused. | Outcome, new status, reasons |
-| `learn_misconception` | Record or occurrence | Status |
-| `change_propose` | `ComparisonResult/1` | Stored as proposals with basis `llm`. Only the CLI can store basis `human`. |
+| Tool | Input | Effect | Command |
+|---|---|---|---|
+| `learn_context` | `competency_id?, private?` | `LearnerContext/1`: status, wrong ideas, what is due, open checks | `learner status`, `misconception list`, `due`, `recheck list` |
+| `learn_plan` | `minutes` | Plan with reasons | `learner plan` |
+| `learn_session` | `action`: `start`, `resume` or `end`, with `session_id`, `mode`, `goal`, `minutes` | Session ID, or `SessionState/1` for `resume` | `learner session` |
+| `learn_competency` | Statement, target, claims, skills before it | Competency ID | `learner competency add` |
+| `learn_item` | `Item/1`. With `session_id`, the question is also given out | Item ID, or `Question/1` | `learner item add`, `ask --new` |
+| `learn_ask` | `item_id, session_id` | `Question/1` | `learner ask` |
+| `learn_intervention` | Competency, method, reason | Time of teaching | `learner taught` |
+| `learn_attempt` | `Attempt/1`. A message with a grader type or an "observed" label is refused. | Outcome, new status, reasons | `learner attempt add` |
+| `learn_misconception` | `Misconception/1` | ID. `brain` sets the status | `learner misconception add` |
+| `claim_list` | `state?, source?, recheck?, private?` | `ClaimList/1` | `claim list` |
+| `change_show` | `revision, private?` | `ChangeList/1` with the old and new text | `change show` |
+| `change_effect` | `claim_id` | `EffectReport/1` | `change effect` |
+| `change_compare` | `source?, private?` | `ComparisonTask/1` | `change compare` |
+| `change_propose` | `ComparisonResult/1` and `model` | Stored as proposals with basis `llm`. Only the CLI can store basis `human`. | `change propose` |
 
-There is no tool for a level, a deletion, a shell command, a URL request or a free path.
+The fields of a message are the arguments of the tool. `contract` can be left out.
+
+There is no tool for a level, a grade of a person, a waiver, a verdict of the user, the end of a skill, a deletion, an export, a shell command, a URL request or a free path.
 
 ## 6. Error form
 
@@ -145,7 +161,7 @@ There is no tool for a level, a deletion, a shell command, a URL request or a fr
 
 ## 7. Change of model or host
 
-State that must survive is in SQLite and Markdown. A new host calls `brain learner session resume` (later also `learn_session resume`) and receives `SessionState/1`. The next question comes from recorded facts, not from the previous conversation. The new model does not receive the old model's private reasoning, so tone and exact next steps can differ.
+State that must survive is in SQLite and Markdown. A new host calls `brain learner session resume` or `learn_session` with `resume` and receives `SessionState/1`. The next question comes from recorded facts, not from the previous conversation. The new model does not receive the old model's private reasoning, so tone and exact next steps can differ.
 
 If grading moves to another model, `attempt.grader_model` records it, and the calibration in [13 §3](13-learning-and-assessment.md) is repeated.
 

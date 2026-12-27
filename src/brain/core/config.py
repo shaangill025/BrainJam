@@ -18,6 +18,7 @@ class Config:
     fetch: dict = field(default_factory=lambda: dict(FETCH))
     tools: dict[str, list[str]] = field(default_factory=dict)
     backup: str | None = None
+    private_providers: tuple[str, ...] = ()  # who may receive private texts from the MCP server
 
     @property
     def state(self) -> Path:
@@ -42,7 +43,7 @@ def resolve(vault: str | None = None, data: str | None = None) -> Config:
             stored = tomllib.loads((folder / "brain.toml").read_text())
         except tomllib.TOMLDecodeError as e:
             raise BrainError("CONFIG_INVALID", f"brain.toml cannot be read: {e}", str(folder / "brain.toml"))
-    return Config(_path(vault or os.environ.get("BRAIN_VAULT_PATH") or stored.get("vault_path") or DEFAULT_VAULT), folder, _fetch(stored.get("fetch", {})), _tools(stored.get("tools", {})), _backup(stored.get("backup", {})))
+    return Config(_path(vault or os.environ.get("BRAIN_VAULT_PATH") or stored.get("vault_path") or DEFAULT_VAULT), folder, _fetch(stored.get("fetch", {})), _tools(stored.get("tools", {})), _backup(stored.get("backup", {})), _mcp(stored.get("mcp", {})))
 
 
 def _fetch(stored: dict) -> dict:
@@ -57,6 +58,13 @@ def _backup(stored) -> str | None:
     if not isinstance(stored, dict) or set(stored) - {"folder"} or not isinstance(stored.get("folder", ""), str):
         raise BrainError("CONFIG_INVALID", "[backup] in brain.toml needs only: folder = \"/path/on/another/disk\"")
     return stored.get("folder") or None
+
+
+def _mcp(stored) -> tuple[str, ...]:
+    names = stored.get("private_providers", []) if isinstance(stored, dict) and not set(stored) - {"private_providers"} else None
+    if not isinstance(names, list) or not all(isinstance(x, str) and x for x in names):
+        raise BrainError("CONFIG_INVALID", "[mcp] in brain.toml needs only: private_providers = [\"name\"]")
+    return tuple(names)
 
 
 def _tools(stored) -> dict[str, list[str]]:

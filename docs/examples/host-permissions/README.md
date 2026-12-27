@@ -24,7 +24,7 @@ Rules from your other settings files stay active and are added. A broad `allow` 
 - A rule for `Bash(…)` compares words. It does not control a program. The same program in another form does not match, and then the default applies: a question.
 - The sandbox limits only shell commands. File tools follow the `Read` and `Edit` rules. Anthropic says that the sandbox is not a security boundary against a person or text that chooses the commands. For more, use a container or a virtual machine.
 - `brain` itself runs outside the sandbox (`excludedCommands`), because it needs its data folder and the network. An error in `brain` is therefore not limited.
-- **`kb-query` and `kb-ingest` can read learning records through `brain` after a yes.** Separate rights for them need the MCP profiles, which are not built.
+- **`kb-query` and `kb-ingest` can read learning records through `brain` after a yes.** The MCP profile `read` has no learning records: see [the MCP examples](../mcp/README.md). The files here close all MCP tools.
 - The sandbox still lets other programs read most files of your account. After a yes, a command can show them to the model provider. Only the data folder, `~/.ssh` and `~/.aws` are closed here.
 - `brain … > file` runs in the sandbox and fails. So `brain change compare --json > <file>` of the `kb-ingest` skill does not work with this file: let the agent read the output directly.
 

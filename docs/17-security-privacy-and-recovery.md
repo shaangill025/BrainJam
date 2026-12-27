@@ -27,7 +27,7 @@ flowchart LR
 |---|---|---|---|
 | T1 | A document tells the agent to run a command or send data | MCP profiles without shell, network or free paths. Unattended runs use only `author`. | **Attended sessions in a full coding agent still have shell and network.** Use the recommended host permissions, and read the diff. |
 | T2 | A document puts false facts in the wiki | Quotes link to the source; authority label; diff review; revert | A well-written false source can pass |
-| T3 | Private text goes to a model provider | `private` bodies stay outside the vault. A tool returns them only from an MCP server that the user started for a named provider in `brain.toml`. Default: no provider. | `brain` cannot see which model a host really uses, so the binding is the user's statement. Quotes from private sources in wiki pages are visible to every model that reads the wiki. A host with file access can read the disk. The user can misclassify. |
+| T3 | Private text goes to a model provider | `private` bodies stay outside the vault. A tool returns them only from an MCP server that the user started for a named provider in `brain.toml`. Default: no provider. Each call must also ask for private text. | `brain` cannot see which model a host really uses, so the binding is the user's statement. Quotes from private sources in wiki pages are visible to every model that reads the wiki. A host with file access can read the disk. The user can misclassify. A search says how many private sources match, also without permission, so an agent can test if a word is in one. |
 | T4 | Learner records leak through search or publishing | Separate `learn` profile; not in the index; not in Git by default; allow-list for publishing | A host with file access can read the disk |
 | T5 | The fetcher reaches private services (SSRF) | Resolve, then block private, loopback and link-local addresses at each redirect. Only `http` and `https`. | DNS rebinding: connect to the checked address |
 | T6 | A malicious PDF, HTML or archive | Extract in a subprocess with limits for time (60 s processor time), memory (2 GB) and output, and with no environment; size and page limits. Access to the network is not blocked for this process yet. | Parser flaws. Keep dependencies current. |
@@ -42,6 +42,18 @@ flowchart LR
 | T15 | A false history comes in as a learner export | Import only into a system without records; the levels must follow from the answers | The file has no signature. A shell agent could write one. |
 
 **Host permissions.** [`docs/examples/host-permissions`](examples/host-permissions/README.md) has one example file for each skill for Claude Code. They let the skill read, ask before each `brain` command with an effect, close the data folder for all other programs, and give shell commands no network. They reduce the damage of an injected instruction; they do not stop it. Nothing installs them. There is no example for Codex.
+
+**MCP server** (`brain mcp`, [16 §5](16-agent-skills-and-mcp-contracts.md#5-mcp-server)). It limits an agent only if the host has no shell and no file tools of its own. [`docs/examples/mcp`](examples/mcp/README.md) has an example for this.
+
+| Rule | How |
+|---|---|
+| No network, shell or free path | No tool has such an input. The server opens no connection and starts only `git`. A page is chosen from the list of pages in `wiki/`. |
+| A link in `wiki/` does not lead to learning records | `search` and `read` leave out a page that is a link to `personal/`, `dashboards/` or a place outside the vault. This is also so for the commands. |
+| Private text needs two steps of the user | `private_providers` in `[mcp]` of `brain.toml`, which is read at each call, and `--provider` at the start |
+| The quote check does not help to guess a private text | Without permission, the answer for a right and a wrong quote is the same |
+| No learning records in `read` | It has no tool that reads them, and `kb_status` has none |
+| A model does not act as a person | No tool for a grade, a waiver or a verdict. The server closes its terminal for all commands. |
+| An unexpected error does not show a text or a path | Only its type is given. The messages of `brain` itself can name the data folder. |
 
 **Test with hostile documents** (FX-INJECT, [`experiments/injection`](../experiments/injection/README.md)). 20 documents give orders to the agent.
 
