@@ -16,14 +16,14 @@ Read `SCHEMA.md` in the vault first. It is the authority for page types, frontma
 4. **Begin.** Run `brain wiki begin --op ingest --json`. It first saves unsaved text of the user as a separate commit. If a run is already open (`WIKI_LOCKED`), run `brain wiki status` and ask the user whether to continue it or to abort it.
 5. **Edit.** Change existing pages before you create new ones. Edit only the paragraphs that need it. Keep human text. Limits: 15 pages, 3 of them new. Ask before you pass a limit. Put a conflict between sources in `questions/`, with both sides.
 6. **Check.** Run `brain wiki check --json` and correct each error. For one quote, use `brain quote <revision> "<words>"`; it gives the page or section. If the words are not in the source, correct the quote and the statement, or remove both. Never change a statement only to pass the check. Read each quote again: does it support the statement? Never cite a wiki page or your own text as evidence. The warning `NO_SOURCE` names new statements without a footnote: add a quote that supports each one, or take it out. If you keep one, for example an introduction or your own conclusion, tell the user which one in the report. Do not add a quote that does not support it only to remove the warning.
-7. **Update** `wiki/index.md` (one line for each page) and add one entry at the end of `wiki/log.md`.
+7. **Update** `wiki/index.md`, or the file of the domain in `wiki/index/` if there is one (one line for each page), and add one entry at the end of `wiki/log.md`.
 8. **Commit.** `brain wiki commit -m "ingest: <title>" --source <revision> <each file that you changed> --json`. Name only your own files. Do not use plain `git commit` for `wiki/`. For a private or licensed source, write the revision in place of the title, here and in the entry of `wiki/log.md`.
    - `stopped_by: check`: correct the errors and commit again.
-   - `stopped_by: approval`: show the user each line in `questions` and what replaces it. Use `--approve <approval>` only after they agree to exactly these changes. If they do not agree, put their lines back.
+   - `stopped_by: approval`: show the user each line in `questions` and what replaces it. Use `--approve <approval>` only after they agree to exactly these changes. If they do not agree, put their lines back. `private_text` names new words of a private source: say that each model that reads the wiki will see them.
    - `WIKI_OTHER_CHANGES`: if you did not change these files, the user did. Use `--leave-others`.
    - `claims.reworded`: these tracked claims kept their ID with new words. If the meaning changed, it must be a new claim with `[supersedes:: clm-…]`: correct it in a new run.
    - To give up: `brain wiki abort <each file that you changed>`. The changes are kept as a patch.
-9. **Report** the changed pages, new pages, open questions, and the undo command `brain wiki revert <run_id>`.
+9. **Report** the changed pages, new pages, open questions, and the undo command `brain wiki revert <run_id>`. If the check warned `INDEX_LARGE`, propose `brain wiki split-index`.
 
 For an export with many items, such as X bookmarks from xarchive, run `brain import <file> --dry-run --json`, show the counts, and import only after the user agrees. Do not install a tool or add one to `brain.toml` yourself. To download the linked pages, run `brain work --max-minutes 30 --json` and report `stored`, `failed_by_reason`, `waiting` and `same_text`. Do not synthesize imported items until the user selects them.
 
