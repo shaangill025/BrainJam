@@ -223,7 +223,7 @@ def test_private_texts_are_not_given_to_a_model(web, site):
     w = web.w = Wiki(web)
     url = put(site, DOC)
     w.rev = web("ingest", url, "--sensitivity", "private")["rev_id"]
-    w.add(0, claim(w, B, POOL), "ingest", "--source", w.rev)
+    w.agreed(0, claim(w, B, POOL), "--source", w.rev)
     put(site, {**DOC, "Pools": "Never use 77 of them in one go."})
     new = run(web, w.rev[:-3])["changed"][0]["to_rev"]
     t = compare(web)
