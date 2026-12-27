@@ -42,7 +42,7 @@ def _parser() -> Parser:
     s.add_argument("--dry-run", action="store_true", help="show the counts and store nothing")
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
     s = sub.add_parser("crawl", parents=[common], help="import one part of a site, or a course; without an address: list the crawls")
-    s.add_argument("seed", nargs="?", help="the first page; only pages below its path are read. The same address again shows how far it is")
+    s.add_argument("seed", nargs="?", help="the first page; only pages below its path are read. The same address again, or the ID of the crawl, shows how far it is")
     s.add_argument("--dry-run", action="store_true", help="read the pages for their links, show what would be downloaded and store nothing")
     s.add_argument("--course", action="store_true", help="keep the order and the sections of a course, and list its videos")
     s.add_argument("--prefix", help="another path than the one of the first page, for example /docs/")
@@ -862,7 +862,7 @@ def _text(result: dict) -> str:
     if result.get("contract") == "CrawlResult/1":
         return _crawl_text(result)
     if result.get("contract") == "CrawlList/1":
-        return "\n".join(f"{x['crawl_id']} {x['connector']} {x['seed'] or '(private)'}: " + ", ".join(f"{v} {k}" for k, v in x["counts"].items()) for x in result["crawls"]) or "No crawls. Start with: brain crawl <address> --dry-run"
+        return "\n".join(f"{x['crawl_id']} {x['connector']} {x['seed'] or '(first page not shown)'}: " + ", ".join(f"{v} {k}" for k, v in x["counts"].items()) for x in result["crawls"]) or "No crawls. Start with: brain crawl <address> --dry-run"
     if result.get("contract") == "ReviewPages/1":
         return _review_pages_text(result)
     if result.get("contract") == "ReviewStored/1":

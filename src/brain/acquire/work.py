@@ -188,6 +188,7 @@ def _record(cfg: Config, c, job: dict, status: str, reason: str, again: bool) ->
         c.execute("UPDATE job SET status='pending', not_before=?, lease_until=NULL, last_error=?, updated_at=? WHERE job_id=?",
                   (later.strftime("%Y-%m-%dT%H:%M:%SZ"), reason, now(), job["job_id"]))
         return "retry_later"
-    c.execute("UPDATE job SET status='dead', lease_until=NULL, last_error=?, updated_at=? WHERE job_id=?", (f"{status}: {re.sub(r'\s+', ' ', reason)}", now(), job["job_id"]))
-    refuse(cfg, job["url"], status, reason)
+    there = c.execute("UPDATE job SET status='dead', lease_until=NULL, last_error=?, updated_at=? WHERE job_id=?", (f"{status}: {re.sub(r'\s+', ' ', reason)}", now(), job["job_id"])).rowcount
+    if there:  # else the user removed the page during the download, and its address must not be written again
+        refuse(cfg, job["url"], status, reason)
     return "failed"

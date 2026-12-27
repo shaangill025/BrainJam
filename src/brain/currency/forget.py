@@ -205,6 +205,9 @@ def _history(cfg: Config, doc: str, paths: list[str]) -> dict:
 
 def _plan(cfg: Config, c, doc: str) -> dict:
     """Everything that the removal takes away, and everything that stays. Reads only."""
+    from ..acquire import crawl
+    group = _group(c, doc)
+    crawls = crawl.mentions(c, group, _addresses(c, group))
     d, mark = c.execute("SELECT * FROM document WHERE doc_id=?", (doc,)).fetchone(), forgotten.mark(c, doc)
     missing, _ = scan_raw(c, cfg.vault, f"*/{doc}.r*.md")
     if missing:
@@ -221,13 +224,13 @@ def _plan(cfg: Config, c, doc: str) -> dict:
     names = [d["title"], d["canonical_url"]]
     copies, pages = _copies(cfg, doc, quotes, names), _pages(cfg, doc, quotes, names)
     paths = [r[0] for r in c.execute("SELECT md_path FROM revision WHERE doc_id=? ORDER BY seq", (doc,))]
-    nothing = mark and forgotten.blocked(mark) and mark["state"] != "open" and not any(files.values()) and not any(copies.values())
+    nothing = mark and forgotten.blocked(mark) and mark["state"] != "open" and not any(files.values()) and not any(copies.values()) and not crawls
     history = _history(cfg, doc, paths)
     listed = lambda kind, root: [p.relative_to(root).as_posix() for p in kind]
     return {"contract": "ForgetResult/1", "ok": True, "status": "already_forgotten" if nothing else "not_confirmed", "doc_id": doc, "private": d["sensitivity"] == "private", "title": d["title"], "url": d["canonical_url"],
             "removes": {"revisions": [r["rev_id"] for r in revisions], "raw": listed(files["raw"], cfg.vault), "restricted": listed(files["restricted"], cfg.data), "originals": listed(files["originals"], cfg.data),
                         "aborted_edits": listed(copies["aborted"], cfg.data), "dashboards": listed(copies["dashboards"], cfg.vault), "quotes": evidence,
-                        "links": c.execute("SELECT count(*) FROM document_link WHERE from_doc=?", (doc,)).fetchone()[0]},
+                        "links": c.execute("SELECT count(*) FROM document_link WHERE from_doc=?", (doc,)).fetchone()[0], "crawls": crawls},
             "same_content": shared, "claims": claims, "pages": pages, "history": history,
             "learning": {"skills": count("competency_claim", "competency_id"), "questions": count("item_claim", "item_id"),
                          "verdicts": c.execute("SELECT count(*) FROM claim_impact i JOIN change_event e USING(change_id) WHERE e.doc_id=? AND i.basis='human'", (doc,)).fetchone()[0]},
@@ -314,8 +317,10 @@ def _leftovers(cfg: Config) -> list[Path]:
 
 def _rows(c, doc: str, group: list[str]) -> None:
     """09 section 6 has the reason for each table."""
+    from ..acquire import crawl
     from .recheck import release_of
     addresses, here = _addresses(c, group), ",".join("?" * len(group))
+    crawl.forget(c, group, addresses)
     revisions = [r[0] for r in c.execute("SELECT rev_id FROM revision WHERE doc_id=?", (doc,))]
     for r in c.execute("SELECT change_id FROM change_event WHERE doc_id=? AND effective_version IS NULL", (doc,)).fetchall():
         if version := release_of(c, r[0])[1]:  # it can come from a heading that is removed now, and open checks of the learner need it
@@ -371,11 +376,15 @@ def text(r: dict) -> str:
         out += ["", "REMOVED:" if r["status"] == "forgotten" else "WOULD BE REMOVED:", f"   {n('revisions')} revisions: {', '.join(gone['revisions']) or 'none'}",
                 f"   {n('raw')} files in raw/, {n('restricted')} private copies, {n('originals')} originals, {gone['links']} links to other sources, and all its search data"]
         out += [f"   aborted edit: {x}" for x in gone["aborted_edits"]] + [f"   dashboard: {x}" for x in gone["dashboards"]]
+        out += [f"   {x['crawl_id']}: " + ("the whole record of this crawl, because no other page is left" if x["whole"] else "the address of the page, the words of the links to it and on it, and their headings") for x in gone["crawls"]]
         out += [f"   quote in the database, {q['claim_id']}: " + (words(f"\"{q['quote']}\"") if q["quote"] else "(hidden)") for q in gone["quotes"]]
     out += ["", "STAYS:"]
     out += [f"   {x['doc_id']} has the same {x['shares']} and is not touched" for x in r["same_content"]]
     out += [f"   claim {x['claim_id']} ({x['state']}): " + (f"{x['other_sources']} other sources" if x["other_sources"] else "NO OTHER SOURCE") for x in r["claims"]]
     out += [f"   {x['file']}:{x['line']}" + (": " + words(f"\"{x['quote']}\"") if x["quote"] else "") for x in r["pages"]]
+    for x in gone["crawls"]:
+        if not x["whole"]:
+            out.append(f"   {x['crawl_id']}: the other pages with their own addresses, also if only this page named them, and another address that is found to lead to this page only later" + (". Also the site and path of the crawl: they show where its first page was" if x["first_page"] else ""))
     k = r["learning"]
     if any(k.values()):
         out.append(f"   {k['skills']} skills and {k['questions']} questions that use these claims, all answers, and {k['verdicts']} of your verdicts. They can contain words of the source.")

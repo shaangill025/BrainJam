@@ -26,6 +26,7 @@ LIMITS = {"depth": 5, "max_pages": 200, "max_mb": 500}
 LARGEST = {"depth": 50, "max_pages": 5000, "max_mb": 100_000}
 ADDRESSES = 10_000  # in one crawl, with the ones that are left out
 SHOWN = 1000
+HASH, REMOVED = "sha256:", "(removed)"  # the first page of a crawl, if the user removed it
 WHY = ("depth", "max_pages", "max_mb", "robots", "removed", "nofollow", "query", "file_type", "outside")  # the first ones are the most useful to know
 FOLDER_FILE = re.compile(r"\.(?:x?html?|shtml|php\d?|aspx?|jsp|cfm|md|txt|pdf)$", re.I)
 NOT_TEXT = re.compile(r"\.(?:png|jpe?g|gif|svg|webp|ico|bmp|tiff?|mp[34]|m4[av]|mov|avi|webm|mkv|wav|ogg|zip|t?gz|tar|bz2|xz|7z|rar|whl|jar|exe|dmg|pkg|deb|rpm|iso|css|js|mjs|woff2?|ttf|eot|pptx?|docx?|xlsx?|epub)$", re.I)
@@ -38,31 +39,39 @@ def is_crawl(job: dict) -> bool:
 
 def crawl(cfg: Config, seed: str, *, course: bool = False, prefix: str | None = None, also: list[str] | None = None, queries: bool = False, depth=None, max_pages=None, max_mb=None,
           sensitivity: str | None = None, dry_run: bool = False, max_minutes: float = 30, private: bool = False, progress=lambda text: None) -> tuple[dict, int]:
-    """Register a crawl, or change its limits, or show how far it is. Only the dry run uses the network."""
-    seed = canonical_url(seed)
-    if video(seed) or rule(seed) or urlsplit(seed).hostname == "x.com":
+    """Register a crawl, or change its limits, or show how far it is. Only the dry run uses the network. `seed` can also be the ID of a crawl."""
+    if by_id := re.fullmatch(r"crawl_[0-9a-f]{12}", seed):
+        seed = _first_page(cfg, seed)
+        if seed.startswith(HASH):  # the user removed the first page; the other pages go on without it
+            if dry_run or prefix or course:
+                raise BrainError("SOURCE_FORGOTTEN", "The user removed the first page of this crawl", "Only the limits, --also and --queries can change", 4)
+    else:
+        seed = canonical_url(seed)
+    if not by_id and (video(seed) or rule(seed) or urlsplit(seed).hostname == "x.com"):
         raise BrainError("NOT_A_SITE", "This address is one paper, file, video or post, not a part of a site", "Use: brain ingest")
     for name, value in (("depth", depth), ("max_pages", max_pages), ("max_mb", max_mb)):
         if value is not None and not (name != "depth") <= value <= LARGEST[name]:
             raise BrainError("USAGE", f"--{name.replace('_', '-')} must be from {int(name != 'depth')} to {LARGEST[name]}")
-    c, key = db.open_state(cfg.state), f"crawl_{sha(seed)[:12]}"
+    c, key = db.open_state(cfg.state), by_id[0] if by_id else f"crawl_{sha(seed)[:12]}"
     try:
         with db.transaction(c):
             row = c.execute("SELECT scope_json FROM collection WHERE collection_id=?", (key,)).fetchone()
-            s = json.loads(row[0]) if row else {"connector": "site", "prefix": _folder(seed), "also": [], "queries": False, "sensitivity": "public", **LIMITS, "known": {seed: {"from": None, "at": 0}}}
+            s = json.loads(row[0]) if row else {"connector": "site", "host": _host(seed), "prefix": _folder(seed), "also": [], "queries": False, "sensitivity": "public", **LIMITS, "known": {seed: {"from": None, "at": 0}}}
             if row and sensitivity not in (None, s["sensitivity"]):
                 raise BrainError("SENSITIVITY_DIFFERS", f"This crawl was started as {s['sensitivity']}", exit_code=4)
             given = {"connector": "course" if course else None, "prefix": prefix and _prefix(seed, prefix), "also": also and [_place(a) for a in also], "queries": queries or None,
                      "depth": depth, "max_pages": max_pages, "max_mb": max_mb, "sensitivity": sensitivity}
             s |= {k: v for k, v in given.items() if v is not None}
-            if not _inside(seed, _main(seed, s)):
+            if not seed.startswith(HASH) and not _inside(seed, _main(s)):
                 raise BrainError("USAGE", "The first page must be inside --prefix")
-            old = find_document(c, [seed])
+            old = find_document(c, [seed]) if not seed.startswith(HASH) else None
             forgotten.refuse(c, old)
+            if not seed.startswith(HASH) and forgotten.alias(seed) in s["known"]:  # the user wants it again
+                _back(s["known"], seed)
             if old and (d := c.execute("SELECT * FROM document WHERE doc_id=?", (old,)).fetchone())["kind"] and not fetchable(d):
                 raise BrainError("NOT_REFRESHABLE", "You saved or imported this page yourself, so brain does not fetch it", "Start with another page of the same part of the site")
             if not dry_run:
-                c.execute("INSERT INTO collection VALUES(?,?,?,?,?) ON CONFLICT(collection_id) DO NOTHING", (key, seed, seed, "{}", now()))
+                c.execute("INSERT INTO collection VALUES(?,?,?,?,?) ON CONFLICT(collection_id) DO UPDATE SET title=excluded.title, seed_url=excluded.seed_url", (key, REMOVED if seed.startswith(HASH) else seed, seed, "{}", now()))
                 _sync(c, key, seed, s, changed=True)
         if dry_run:
             s["known"] = {seed: {"from": None, "at": 0}}
@@ -105,8 +114,8 @@ def _place(address: str) -> list[str]:
     return [_host(address := canonical_url(address)), _folder(address)]
 
 
-def _main(seed: str, s: dict) -> tuple[str, str]:
-    return _host(seed), s["prefix"]
+def _main(s: dict) -> tuple[str, str]:
+    return s["host"], s["prefix"]
 
 
 def _host(url: str) -> str:
@@ -127,8 +136,8 @@ def _inside(url: str, place: tuple[str, str]) -> bool:
     return (plain.rstrip("/") + "/").startswith(place[1])
 
 
-def _permitted(seed: str, s: dict, url: str) -> bool:
-    return any(_inside(url, place) for place in [_main(seed, s), *s["also"]])
+def _permitted(s: dict, url: str) -> bool:
+    return any(_inside(url, place) for place in [_main(s), *s["also"]])
 
 
 def _video(url: str) -> str | None:
@@ -172,7 +181,7 @@ def _section(known: dict, url: str) -> str | None:
     return " > ".join(dict.fromkeys(p for p in reversed(parts) if p))[:300] or None
 
 
-def _plan(seed: str, s: dict, keep: set, refuse) -> tuple[list[str], dict[str, str]]:
+def _plan(s: dict, keep: set, refuse) -> tuple[list[str], dict[str, str]]:
     """(the pages in their order, {address that is left out: reason}). Near pages get the free places first. Pages in `keep` have theirs already.
     `refuse(url)` gives a reason that needs the database or robots.txt."""
     known, paths = s["known"], _paths(s["known"])
@@ -183,8 +192,11 @@ def _plan(seed: str, s: dict, keep: set, refuse) -> tuple[list[str], dict[str, s
         k = known[url]
         if url in keep or "is" in k:
             continue
+        if "gone" in k:
+            out[url] = "removed"
+            continue
         film = s["connector"] == "course" and _video(url)
-        why = ("outside" if not film and not _permitted(seed, s, url) else "nofollow" if k.get("nofollow") else "query" if urlsplit(url).query and not s["queries"] and not film and url != seed
+        why = ("outside" if not film and not _permitted(s, url) else "nofollow" if k.get("nofollow") else "query" if urlsplit(url).query and not s["queries"] and not film and k["from"]
                else "file_type" if NOT_TEXT.search(urlsplit(url).path) else refuse(url) or ("depth" if len(paths[url]) > s["depth"] else "max_mb" if full else "max_pages" if room < 1 else None))
         if why:
             out[url] = why
@@ -194,10 +206,11 @@ def _plan(seed: str, s: dict, keep: set, refuse) -> tuple[list[str], dict[str, s
     return sorted(chosen, key=paths.get), out
 
 
-def _add_links(seed: str, s: dict, page: str, links: list) -> None:
-    """A shorter way to a page wins, so the order does not depend on which page was downloaded first."""
+def _add_links(c, s: dict, page: str, links: list) -> None:
+    """A shorter way to a page wins, so the order does not depend on which page was downloaded first. Of a page that the user removed, only the
+    hash of its address and its place are written."""
     known = s["known"]
-    if not _inside(page, _main(seed, s)):
+    if not _inside(page, _main(s)):
         return  # `also` permits files of another site, not a crawl of it
     paths = _paths(known)
     here = paths[page]
@@ -209,6 +222,11 @@ def _add_links(seed: str, s: dict, page: str, links: list) -> None:
         except BrainError:
             continue
         new = {"from": page, "at": at, **{k: v for k, v in (("section", section), ("label", label)) if v}}
+        if url not in known and _removed(c, url):
+            url, new = forgotten.alias(url), {"from": page, "at": at, "gone": True}
+        elif forgotten.alias(url) in known:
+            _back(known, url)
+            paths = _paths(known)
         old = known.get(url)
         if old is None:
             if len(known) >= ADDRESSES:
@@ -223,13 +241,33 @@ def _add_links(seed: str, s: dict, page: str, links: list) -> None:
             old.pop("section", None)
             old |= new
             paths[url] = (*here, at)
-        elif old["from"] == page and label:
+        elif old["from"] == page and label and "gone" not in old:
             old.setdefault("label", label)  # the first link was only a picture
 
 
-def _learned(seed: str, s: dict, url: str, page, links: list) -> None:
+def _removed(c, url: str) -> bool:
+    return forgotten.blocked(forgotten.mark(c, find_document(c, [url]) or ""))
+
+
+def _rename(known: dict, old: str, new: str) -> None:
+    known[new] = known.pop(old)
+    for k in known.values():
+        for field in ("from", "is"):
+            if k.get(field) == old:
+                k[field] = new
+
+
+def _back(known: dict, url: str) -> None:
+    """The user took back a page that was removed."""
+    _rename(known, forgotten.alias(url), url)
+    known[url].pop("gone", None)
+
+
+def _learned(c, s: dict, url: str, page, links: list) -> None:
     """Record what a downloaded page says. After a redirect, the final address is the page, and the first one is only another name for it."""
     known, final = s["known"], canonical_url(page.url)
+    for address in (url, final):  # removed during the download, or known only now
+        forgotten.refuse(c, find_document(c, [address]))
     if final != url:
         place, paths = {k: v for k, v in known[url].items() if k in ("from", "at", "section", "label")}, _paths(known)
         if final not in known or known[final]["from"] is not None and (len(paths[url]), paths[url]) < (len(paths[final]), paths[final]):
@@ -237,7 +275,7 @@ def _learned(seed: str, s: dict, url: str, page, links: list) -> None:
         known[url]["is"] = final
     known[final].pop("is", None)
     known[final]["size"] = len(page.data)
-    _add_links(seed, s, final, links)
+    _add_links(c, s, final, links)
 
 
 # ---- the real run: `work` calls this for each page
@@ -258,12 +296,12 @@ def options(cfg: Config, fetcher: Fetcher, job: dict) -> dict:
         try:
             with db.transaction(c):
                 seed, s = _load(c, key)
-                _learned(seed, s, url, page, links)
+                _learned(c, s, url, page, links)
                 _sync(c, key, seed, s, fetcher)
         finally:
             c.close()
 
-    return {"permit": lambda u: _permitted(seed, s, u), "learn": learn, "triage": {"synthesized": "queued", "skipped": "indexed"}.get(triage, triage)}
+    return {"permit": lambda u: _permitted(s, u), "learn": learn, "triage": {"synthesized": "queued", "skipped": "indexed"}.get(triage, triage)}
 
 
 def _load(c, key: str) -> tuple[str, dict]:
@@ -273,7 +311,7 @@ def _load(c, key: str) -> tuple[str, dict]:
 
 def _refuse(c, s: dict, fetcher: Fetcher | None = None, ask: bool = False):
     def reason(url: str) -> str | None:
-        if forgotten.blocked(forgotten.mark(c, find_document(c, [url]) or "")):
+        if _removed(c, url):  # also if the removal was confirmed and is not complete
             return "removed"
         k = s["known"][url]
         if fetcher and not k.get("robots") and not _video(url) and not fetcher.permits(url, ask):
@@ -288,7 +326,7 @@ def _sync(c, key: str, seed: str, s: dict, fetcher: Fetcher | None = None, chang
     known, jobs = s["known"], dict(c.execute("SELECT target_id, status FROM job WHERE stage='fetch' AND input_key=?", (key,)).fetchall())
     full = sum(k.get("size", 0) for k in known.values()) >= s["max_mb"] * 1_000_000
     have = [u for u, k in known.items() if "is" not in k and not forgotten.blocked(forgotten.mark(c, k.get("doc") or "")) and ("size" in k or "doc" in k and not ((changed or full) and jobs.get(k["doc"]) == "pending"))]
-    chosen, _ = _plan(seed, s, set(have), _refuse(c, s, fetcher))
+    chosen, _ = _plan(s, set(have), _refuse(c, s, fetcher))
     owner = {known[u]["doc"]: u for u in chosen if "doc" in known[u]}
     for url in sorted(chosen, key=lambda u: len(_path(known, u))):  # near pages are downloaded first
         k = known[url]
@@ -298,6 +336,7 @@ def _sync(c, key: str, seed: str, s: dict, fetcher: Fetcher | None = None, chang
                 k["is"] = owner[doc]
                 continue
             k["doc"], owner[doc] = doc, url
+            c.execute("UPDATE document SET canonical_url=?, origin='link', triage='indexed' WHERE doc_id=? AND origin='forgotten'", (url, doc))  # the user permitted it again
             d = c.execute("SELECT * FROM document WHERE doc_id=?", (doc,)).fetchone()
             if "size" not in k and (not d["kind"] or fetchable(d)):  # a page that the user saved stays as it is
                 c.execute("INSERT INTO job(stage,target_id,input_key,updated_at) VALUES('fetch',?,?,?) ON CONFLICT DO NOTHING", (doc, key, now()))
@@ -308,7 +347,8 @@ def _sync(c, key: str, seed: str, s: dict, fetcher: Fetcher | None = None, chang
         c.execute("DELETE FROM job WHERE stage='fetch' AND target_id=? AND input_key=?", (doc, key))
         c.execute("DELETE FROM collection_member WHERE collection_id=? AND doc_id=?", (key, doc))
         c.execute("""DELETE FROM document WHERE doc_id=?1 AND kind IS NULL AND origin='link' AND NOT EXISTS (SELECT 1 FROM document_link WHERE to_doc=?1) AND NOT EXISTS (SELECT 1 FROM job WHERE target_id=?1)
-                     AND NOT EXISTS (SELECT 1 FROM document_alias WHERE doc_id=?1) AND NOT EXISTS (SELECT 1 FROM collection_member WHERE doc_id=?1) AND NOT EXISTS (SELECT 1 FROM document WHERE merged_into=?1)""", (doc,))
+                     AND NOT EXISTS (SELECT 1 FROM document_alias WHERE doc_id=?1) AND NOT EXISTS (SELECT 1 FROM collection_member WHERE doc_id=?1) AND NOT EXISTS (SELECT 1 FROM document WHERE merged_into=?1)
+                     AND NOT EXISTS (SELECT 1 FROM meta WHERE key='forgotten:'||?1)""", (doc,))
     c.executemany("""INSERT INTO collection_member VALUES(?,?,?,?) ON CONFLICT(collection_id,doc_id) DO UPDATE SET position=excluded.position, section=excluded.section""",
                   [(key, known[u]["doc"], i, _section(known, u)) for i, u in enumerate((u for u in chosen if "is" not in known[u]), 1)])
     c.execute("UPDATE collection SET scope_json=? WHERE collection_id=?", (json.dumps(s, ensure_ascii=False), key))
@@ -322,6 +362,60 @@ def _path(known: dict, url: str) -> list[int]:
     return path
 
 
+# ---- `brain forget`
+
+def mentions(c, docs: list[str], addresses: list[str]) -> list[dict]:
+    """The crawls whose record names one of these. `whole`: no other page is left, so the record goes too."""
+    out = []
+    for key, seed, scope in c.execute("SELECT collection_id, seed_url, scope_json FROM collection WHERE collection_id GLOB 'crawl_*' ORDER BY created_at, rowid").fetchall():
+        known = json.loads(scope)["known"]
+        if names := _names_of(known, docs, addresses):
+            out.append({"crawl_id": key, "first_page": seed in names, "whole": not any("doc" in k for u, k in known.items() if u not in names)})
+    return out
+
+
+def _names_of(known: dict, docs: list[str], addresses: list[str]) -> set[str]:
+    names = {u for u, k in known.items() if u in addresses or k.get("doc") in docs}
+    return names | {u for u, k in known.items() if k.get("is") in names}
+
+
+def forget(c, docs: list[str], addresses: list[str]) -> None:
+    """Remove a page from the records, inside the caller's transaction. Its place stays with the hash of the address, so the pages below it keep their
+    order, and a later link to it is known. The words of its links and its headings go too, and the addresses outside the scope that it named."""
+    for x in mentions(c, docs, addresses):
+        key = x["crawl_id"]
+        if x["whole"]:
+            c.execute("DELETE FROM collection_member WHERE collection_id=?", (key,))
+            c.execute("DELETE FROM collection WHERE collection_id=?", (key,))
+            continue
+        seed, s = _load(c, key)
+        known = s["known"]
+        names = _names_of(known, docs, addresses)
+        for url in [u for u, k in known.items() if k["from"] in names and u not in names]:
+            if "doc" in known[url] or "is" in known[url] or "gone" in known[url] or _permitted(s, url):
+                known[url].pop("section", None), known[url].pop("label", None)
+            else:
+                del known[url]
+        for url in names:
+            known[url] = {"from": known[url]["from"], "at": known[url]["at"], "gone": True}
+            _rename(known, url, forgotten.alias(url))
+        c.executemany("UPDATE collection_member SET section=? WHERE collection_id=? AND doc_id=?", [(_section(known, u), key, k["doc"]) for u, k in known.items() if "doc" in k and "is" not in k])
+        c.execute("UPDATE collection SET scope_json=? WHERE collection_id=?", (json.dumps(s, ensure_ascii=False), key))
+        if x["first_page"]:
+            c.execute("UPDATE collection SET seed_url=?, title=? WHERE collection_id=?", (forgotten.alias(seed), REMOVED, key))
+
+
+def _first_page(cfg: Config, key: str) -> str:
+    c = db.open_state(cfg.state)
+    try:
+        row = c.execute("SELECT seed_url FROM collection WHERE collection_id=?", (key,)).fetchone()
+    finally:
+        c.close()
+    if not row:
+        raise BrainError("CRAWL_UNKNOWN", f"No crawl {key}", "See: brain crawl")
+    return row[0]
+
+
 # ---- the dry run
 
 def _look(cfg: Config, c, seed: str, s: dict, max_minutes: float, progress) -> tuple[str, dict, object]:
@@ -333,13 +427,13 @@ def _look(cfg: Config, c, seed: str, s: dict, max_minutes: float, progress) -> t
     try:
         while True:
             known, paths = s["known"], _paths(s["known"])
-            chosen, _ = _plan(seed, s, {u for u in known if "is" not in known[u] and (u in results or "size" in known[u])}, refuse)
-            todo = [u for u in chosen if u not in results and "size" not in known[u] and _inside(u, _main(seed, s)) and not NO_LINKS.search(urlsplit(u).path)]
+            chosen, _ = _plan(s, {u for u in known if "is" not in known[u] and (u in results or "size" in known[u])}, refuse)
+            todo = [u for u in chosen if u not in results and "size" not in known[u] and _inside(u, _main(s)) and not NO_LINKS.search(urlsplit(u).path)]
             if not todo or stop or time.monotonic() >= end:
                 return "interrupted" if todo and stop else "time" if todo else "done", results, refuse
             url = min(todo, key=lambda u: (len(paths[u]), paths[u]))
             try:
-                look(cfg, url, fetcher, lambda u: _permitted(seed, s, u), lambda page, links: _learned(seed, s, url, page, links))
+                look(cfg, url, fetcher, lambda u: _permitted(s, u), lambda page, links: _learned(c, s, url, page, links))
                 trouble = 0
             except (Refused, BrainError) as e:
                 if isinstance(e, BrainError) and (url == seed or e.exit_code == 3):
@@ -360,7 +454,7 @@ def _look(cfg: Config, c, seed: str, s: dict, max_minutes: float, progress) -> t
 def _report(c, key: str, seed: str, s: dict, private: bool, results: dict | None = None, refuse=None) -> dict:
     """`results`: the failures of a dry run. Without it, this is the state in the database."""
     known, dry = s["known"], results is not None
-    chosen, out = _plan(seed, s, {u for u, k in known.items() if "is" not in k and ("doc" in k or "size" in k or dry and u in results)}, refuse or _refuse(c, s))
+    chosen, out = _plan(s, {u for u, k in known.items() if "is" not in k and ("doc" in k or "size" in k or dry and u in results)}, refuse or _refuse(c, s))
     names, pages, counts = {}, [], Counter()
     for url, k in known.items():
         names.setdefault(k.get("is", url), []).append(k)
@@ -385,7 +479,7 @@ def _report(c, key: str, seed: str, s: dict, private: bool, results: dict | None
                       **({"reason": reason.partition(":")[0] if hidden else reason} if status == "failed" else {}), **({"leads_to": results[url]["leads_to"]} if dry and not hidden and "leads_to" in results.get(url, {}) else {})})
     show, order = private or s["sensitivity"] == "public", list(known)
     left_out = [{"url": url if show and why != "removed" else None, "reason": why, "section": _section(known, url) if show and why != "removed" else None} for why in WHY for url in order if out.get(url) == why]
-    return {"contract": "CrawlResult/1", "crawl_id": key, "connector": s["connector"], "dry_run": dry, "seed": seed if show else None,
+    return {"contract": "CrawlResult/1", "crawl_id": key, "connector": s["connector"], "dry_run": dry, "seed": seed if show and not seed.startswith(HASH) else None,
             "scope": {"prefix": s["prefix"] if show else None, "also": ["".join(a) for a in s["also"]] if show else [], "queries": s["queries"], "sensitivity": s["sensitivity"], **{k: s[k] for k in LIMITS}},
             "reached": [w for w in LIMITS if w in out.values()] + ["addresses"] * bool(s.get("more")), "counts": {**{k: counts[k] for k in ("to_download", "waiting", "stored", "failed") if dry or k != "to_download"}, "excluded": len(out)},
             "pages": pages, "excluded_by_reason": {w: n for w in WHY if (n := sum(x == w for x in out.values()))}, "excluded": left_out[:SHOWN], "excluded_not_shown": max(0, len(left_out) - SHOWN)}

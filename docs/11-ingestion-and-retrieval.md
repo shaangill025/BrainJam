@@ -52,7 +52,7 @@ There is no shell. The tool gets only `PATH`, `HOME`, `LANG` and `TMPDIR`. It ha
 | Command | Effect |
 |---|---|
 | `brain crawl ADDRESS --dry-run` | Reads the pages for their links and shows what would be downloaded. Stores nothing. |
-| `brain crawl ADDRESS` | Registers the crawl. Requests nothing. The same command again shows how far it is, or changes its limits. |
+| `brain crawl ADDRESS` | Registers the crawl. Requests nothing. The same command again, or the ID of the crawl, shows how far it is, or changes its limits. |
 | `brain work` | Downloads the pages. Each page adds the pages that it links to. Ctrl-C stops it, and the next `brain work` continues. |
 | `brain crawl` | Lists the crawls |
 
@@ -94,6 +94,13 @@ Pages near the first page get the free places first. `reached` names each limit 
 - A page that you ingested before is requested once, for its links. It keeps its place in the synthesis queue. A page that you saved by hand is not requested.
 - An address that leads to another page of the crawl is not a second page.
 
+**A page that the user removes** (`brain forget`)
+
+- Its address, the words of the links to it and its section leave the crawl record. Also the words and headings that the page gave to other pages leave it, and the addresses outside the scope that only this page named.
+- The hash of its address and its place stay. So the other pages keep their order, and a later link does not bring the page or its address back.
+- If it was the first page, the crawl continues with its ID: `brain crawl crawl_<hash>`.
+- If no other page is left, the whole record goes.
+
 **Limits**
 
 - The dry run requests each web page once, at the normal rate: about 200 pages in 4 minutes. The real run requests them again.
@@ -104,7 +111,9 @@ Pages near the first page get the free places first. `reached` names each limit 
 - In a table, the first column does not become a section.
 - Videos of other sites are `outside`.
 - If the database is lost and there is no backup, the order and the scope are lost too. `raw/` does not contain them.
-- **`brain forget` does not remove the address of a page from the record of its crawl** (`collection.scope_json`). The page does not come back, and no report shows its address, but the address and the words of its link stay in the database.
+- After `brain forget`, the crawl record keeps the site and the path of the crawl. They show where a removed first page was. The other pages stay with their addresses, also if only the removed page named them. The preview says this.
+- An address that is found to lead to a removed page only after the removal stays in the record, with the words of its link. `brain` learns this only from the site.
+- After `brain forget --allow`, a page comes back into its crawl only when a page that is downloaded later links to it, or if it is the first page and you run `brain crawl` with its address. `brain ingest` stores it at any time.
 
 ## 3. Identity
 

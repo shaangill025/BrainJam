@@ -406,3 +406,164 @@ def test_a_page_that_was_removed_before_the_crawl_gets_no_request(web, site):
     crawl(web, seed)
     w = work(web)
     assert (w["stored"], w["failed"], w["waiting"], crawl(web, seed)["excluded_by_reason"]) == (1, 0, 0, {"removed": 1}) and asked(site) == ["/d/"]
+
+
+# ---- `brain forget` and the record of a crawl
+
+WORDS = ("/d/quokka", "Quokka", "Wombat", "Numbat", "Bilby", "echidna")  # the address, the words of links to the page, their heading, and what only the page said
+
+
+@pytest.fixture
+def animals(site):
+    """/d/ → a, quokka, b. The page quokka leads to below and deep, and to another site. The page b has another name of it."""
+    seed = page(site, "/d/", body="""<h2>First</h2><a href="/d/a">A</a><h2>Wombat week</h2><a href="/d/quokka">Quokka lesson</a><h2>Last</h2><a href="/d/b">B</a>""")
+    page(site, "/d/quokka", body='<h2>Numbat notes</h2><a href="/d/below">Bilby sheet</a><a href="https://example.org/echidna">Echidna</a>')
+    page(site, "/d/below", "/d/deep"), page(site, "/d/deep"), page(site, "/d/a")
+    page(site, "/d/b", "/d/short", "/d/late")
+    site.redirect("/d/short", "/d/quokka"), page(site, "/d/late", body='<h2>Later</h2><a href="/d/quokka">Quokka again</a><a href="/d/new">New</a>'), page(site, "/d/new")
+    return seed
+
+
+def in_database(brain, *texts):
+    return {t for t in texts for p in brain.data.glob("state.sqlite*") if t.encode() in p.read_bytes()}
+
+
+def doc_of(brain, url):
+    return brain.sql("SELECT COALESCE(merged_into, doc_id) FROM document WHERE canonical_url=?", url)[0][0]
+
+
+def test_forget_cleans_the_record_of_a_crawl(web, site, animals):
+    crawl(web, animals, "--max-pages", "6")
+    work(web)
+    before = crawl(web, animals)
+    assert names(before) == ["/d/", "/d/a", "/d/quokka", "/d/below", "/d/b", "/d/late"] and before["pages"][3]["section"] == "Wombat week > Numbat notes"
+    assert in_database(web, *WORDS, "/d/short") == {*WORDS, "/d/short"}
+    doc = doc_of(web, animals + "quokka")
+    r = web("forget", doc)
+    jsonschema.validate(r, {"$ref": "#/$defs/ForgetResult", **SCHEMA})
+    assert r["removes"]["crawls"] == [{"crawl_id": before["crawl_id"], "first_page": False, "whole": False}] and crawl(web, animals) == before
+    out = gone(web, doc)
+    assert f"{before['crawl_id']}: the address of the page" in out and f"{before['crawl_id']}: the other pages with their own addresses" in out and "found to lead to this page only later" in out
+    assert in_database(web, *WORDS, "/d/short") == set()
+
+    # the others keep their order, and the page does not come back with a higher limit or a new link
+    site.requests.clear()
+    r = crawl(web, animals)
+    assert (names(r), [x["section"] for x in r["pages"]]) == (["/d/", "/d/a", "/d/below", "/d/deep", "/d/b", "/d/late"], [None, "First", None, None, "Last", "Last"]) and r["excluded_by_reason"]["removed"] >= 1
+    crawl(web, animals, "--max-pages", "50")
+    w = work(web)
+    r = crawl(web, animals)
+    assert names(r) == ["/d/", "/d/a", "/d/below", "/d/deep", "/d/b", "/d/late", "/d/new"] and (w["failed"], w["waiting"]) == (0, 0) and sorted(asked(site)) == ["/d/deep", "/d/new"]
+    assert in_database(web, *WORDS, "/d/short") == set() and web("forget", doc)["status"] == "already_forgotten"
+    clean(web)
+
+
+def test_an_old_page_that_now_leads_to_the_forgotten_page(web, site):
+    """The old page stays, because it is another source. The words of the link to it go, because this link leads to the forgotten page now."""
+    seed = page(site, "/d/", '<a href="/d/old">Quokka lesson</a>', "/d/b")
+    page(site, "/d/b"), page(site, "/d/quokka"), page(site, "/d/old")
+    old = web("ingest", seed + "old")["rev_id"]
+    site.redirect("/d/old", "/d/quokka")
+    crawl(web, seed)
+    work(web)
+    assert in_database(web, "Quokka lesson")
+    gone(web, doc_of(web, seed + "quokka"))
+    assert in_database(web, "/d/quokka", "Quokka lesson") == set() and web("read", old)["untrusted_text"]
+    assert names(crawl(web, seed), "stored") == ["/d/", "/d/b"]
+
+
+def test_a_later_link_does_not_write_the_address_again(web, site, animals):
+    """The page is removed after the first pages. Then other pages with links to it are read, also with another name that leads to it."""
+    crawl(web, animals)
+    work(web, "--limit", "3")
+    gone(web, doc_of(web, animals + "quokka"))
+    assert in_database(web, *WORDS) == set()
+    w = work(web)
+    r = crawl(web, animals)
+    assert names(r, "stored") == ["/d/", "/d/a", "/d/below", "/d/deep", "/d/b", "/d/late", "/d/new"] and w["waiting"] == 0
+    assert in_database(web, *WORDS) == set() and not any("quokka" in json.dumps(x).lower() for x in (r, web("doctor")))
+
+
+def test_a_page_that_is_removed_before_the_crawl_leaves_only_its_hash(web, site, animals):
+    gone(web, web("ingest", animals + "quokka")["doc_id"])
+    crawl(web, animals)
+    work(web)
+    assert names(crawl(web, animals), "stored") == ["/d/", "/d/a", "/d/b", "/d/late", "/d/new"]
+    assert in_database(web, "/d/quokka", "Quokka", "Numbat", "Bilby", "echidna") == set()
+
+
+@pytest.fixture
+def hidden_start(site):
+    for x in "abc":
+        page(site, f"/d/{x}")
+    return page(site, "/d/quokka.html", "/d/a", "/d/b", "/d/c")
+
+
+def test_a_removed_first_page(web, site, hidden_start):
+    crawl(web, hidden_start, "--max-pages", "3")
+    work(web)
+    key = crawl(web, hidden_start)["crawl_id"]
+    out = gone(web, doc_of(web, hidden_start))
+    assert "they show where its first page was" in out and in_database(web, "quokka", "Quokka") == set()
+    site.requests.clear()
+    assert crawl(web, hidden_start, code=4)["error"]["code"] == crawl(web, key, "--dry-run", code=4)["error"]["code"] == "BRAIN_E_SOURCE_FORGOTTEN"
+    [x] = crawl(web)["crawls"]
+    assert (x["crawl_id"], x["seed"]) == (key, None) and "first page not shown" in text(web)
+    crawl(web, key, "--max-pages", "9")
+    assert work(web)["failed"] == 0 and names(crawl(web, key)) == ["/d/a", "/d/b", "/d/c"] and asked(site) == ["/d/c"] and in_database(web, "quokka") == set()
+    assert crawl(web, "crawl_aaaaaaaaaaaa", code=1)["error"]["code"] == "BRAIN_E_CRAWL_UNKNOWN"
+    clean(web)
+    # the user wants it again
+    web("forget", hidden_start, "--allow")
+    assert crawl(web, hidden_start)["counts"]["waiting"] == 1 and work(web)["stored"] == 1
+    assert names(crawl(web, key), "stored") == ["/d/quokka.html", "/d/a", "/d/b", "/d/c"] and web("doctor")["findings"] == []
+
+
+def test_a_crawl_with_no_other_page_goes_as_a_whole(web, site):
+    seed = page(site, "/d/quokka.html")
+    crawl(web, seed)
+    work(web)
+    doc = doc_of(web, seed)
+    assert web("forget", doc)["removes"]["crawls"][0]["whole"] and "the whole record of this crawl" in gone(web, doc)
+    assert [web.sql(f"SELECT count(*) FROM {t}") for t in ("collection", "collection_member", "job")] == [[(0,)]] * 3 and in_database(web, "quokka") == set()
+
+
+def test_a_stopped_removal_is_repaired(web, site, animals):
+    """The user confirmed it, and the program stopped before it changed the rows."""
+    crawl(web, animals)
+    work(web)
+    doc = doc_of(web, animals + "quokka")
+    write(web, "INSERT INTO meta VALUES('forgotten:%s', '%s')" % (doc, json.dumps({"at": "2026-12-26T00:00:00Z", "through": 1, "state": "open"})))
+    assert "/d/quokka" not in names(crawl(web, animals)) and work(web)["failed"] == 0
+    assert web("doctor", code=2)["findings"][0]["code"] == "FORGET_UNFINISHED" and in_database(web, "Quokka") == {"Quokka"}
+    web("doctor", "--repair")
+    assert in_database(web, *WORDS, "/d/short") == set()
+    clean(web)
+
+
+def test_an_unfinished_removal_of_a_waiting_page(web, site, animals):
+    """The page gives its place to the next one, and it is not requested."""
+    crawl(web, animals, "--max-pages", "3")
+    work(web, "--limit", "1")
+    assert names(crawl(web, animals)) == ["/d/", "/d/a", "/d/quokka"]
+    doc = doc_of(web, animals + "quokka")
+    write(web, "INSERT INTO meta VALUES('forgotten:%s', '%s')" % (doc, json.dumps({"at": "2026-12-26T00:00:00Z", "through": 0, "state": "open"})))
+    assert names(crawl(web, animals, "--max-pages", "3")) == ["/d/", "/d/a", "/d/b"]
+    assert work(web)["failed"] == 0 and "/d/quokka" not in asked(site)
+    web("doctor", "--repair")
+    assert in_database(web, *WORDS) == set()
+    clean(web)
+
+
+def test_a_removal_during_the_download(web, site, animals):
+    """The page is on its way when the user removes it. Its result must not bring the address back."""
+    crawl(web, animals)
+    work(web, "--limit", "2")
+    web.limits(interval_seconds=3)
+    doc = doc_of(web, animals + "quokka")
+    p = subprocess.Popen([Path(sys.executable).parent / "brain", "work", "--limit", "1", "--json"], env=web.env, stdout=subprocess.PIPE)
+    while web.sql("SELECT count(*) FROM job WHERE status='running'") == [(0,)]:
+        time.sleep(0.02)
+    gone(web, doc)
+    assert json.loads(p.communicate(timeout=30)[0])["stored"] == 0
+    assert in_database(web, *WORDS) == set() and web.sql("SELECT count(*) FROM finding") == [(0,)]
