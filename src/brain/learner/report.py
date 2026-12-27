@@ -45,12 +45,13 @@ def resume(cfg: Config, key: str | None = None) -> dict:
                 raise BrainError("SESSION_UNKNOWN", "No open session", "Start one with: brain learner session start --mode MODE")
             key = row[0]
         s = records.open_session(c, key)
-        asked = {i: at for i, at in json.loads(s["resume_json"])["asked"].items() if records.find(c, "item", i)["validity"] == "usable"}
+        state = json.loads(s["resume_json"])
+        asked = {i: at for i, at in state["asked"].items() if records.find(c, "item", i)["validity"] == "usable"}
         waiting = max(asked, key=asked.get, default=None)
         attempts = c.execute("""SELECT a.item_id, i.competency_id, i.prompt, a.final_outcome AS outcome, a.assistance, a.final_error_kind AS error_kind, a.at
                                 FROM attempt_effective a JOIN item i USING(item_id) WHERE a.session_id=? ORDER BY a.at, a.attempt_id""", (key,)).fetchall()
         taught = c.execute("SELECT competency_id, method, rationale AS reason, at FROM intervention WHERE session_id=? ORDER BY at", (key,)).fetchall()
-        touched = {r["competency_id"] for r in [*attempts, *taught]} | {c.execute("SELECT competency_id FROM item WHERE item_id=?", (i,)).fetchone()[0] for i in asked}
+        touched = {r["competency_id"] for r in [*attempts, *taught]} | set(state.get("skills", [])) | {c.execute("SELECT competency_id FROM item WHERE item_id=?", (i,)).fetchone()[0] for i in asked}
         skills = [_one(c, r) for r in c.execute("SELECT * FROM competency_status ORDER BY statement COLLATE NOCASE") if r["competency_id"] in touched]
         below = [x for x in skills if (x["demonstrated_level"] or 0) < x["target_level"]]
         low = min(below, key=lambda x: x["demonstrated_level"] or 0, default=None)
@@ -64,7 +65,7 @@ def resume(cfg: Config, key: str | None = None) -> dict:
         leave = lesson and steps[about]["change_skill"]
         focus = f"{about}: {leave}. Take another skill, or end the session" if leave else f"Give a lesson about {about} first: {lesson['why']}. Then {'give out the waiting question again: ' + waiting if waiting else 'ask a new question'}" if lesson else f"Give out the waiting question again: {waiting}" if waiting else f"Recheck after a source change: {changed['competency_id']}. See: brain learner recheck list" if changed else f"{low['competency_id']} {low['statement']}: {'; '.join(low['missing'])}" if low else "Choose the first skill" if not skills else "A question that needs several of these skills"
         ideas = [{k: m[k] for k in ("misconception_id", "idea", "status", "needs", "competency_id")} for m in misconceptions.active(c) if m["competency_id"] in touched]
-        return {"contract": "SessionState/1", "session_id": key, "mode": s["mode"], "goal": s["goal"], "started_at": s["started_at"], "competencies": skills, "asked_item_ids": sorted({r["item_id"] for r in attempts} | set(asked)),
+        return {"contract": "SessionState/1", "session_id": key, "mode": s["mode"], "goal": s["goal"], "started_at": s["started_at"], **({"code": state["code"]} if "code" in state else {}), "competencies": skills, "asked_item_ids": sorted({r["item_id"] for r in attempts} | set(asked)),
                 "waiting_item_id": waiting, "last_attempts": [dict(r) for r in attempts[-10:]], "taught": [dict(r) for r in taught], "misconceptions": ideas, "lesson_first": lessons, "change_skill": changes, "next_focus": focus,
                 "evidence_note": "Levels are derived from recorded attempts. A model must not change them."}
     finally:
@@ -80,7 +81,8 @@ def show(cfg: Config, key: str) -> dict:
         return {"contract": "CompetencyHistory/1", "competency_id": key, "statement": row["statement"], "active": bool(row["active"]), "status": _one(c, r) if r else None,
                 "claims": [dict(x) for x in c.execute("SELECT claim_id, role FROM competency_claim WHERE competency_id=? ORDER BY claim_id", (key,))],
                 "prerequisites": [x[0] for x in c.execute("SELECT prereq_id FROM competency_prereq WHERE competency_id=? ORDER BY 1", (key,))],
-                "items": [dict(x) for x in c.execute("SELECT item_id, form, prompt, validator, validity, applies FROM item WHERE competency_id=? ORDER BY created_at, item_id", (key,))],
+                "items": [{**{k: x[k] for k in ("item_id", "form", "prompt", "validator", "validity", "applies")}, **({"code": code} if (code := json.loads(x["rubric"]).get("code")) else {})}
+                          for x in c.execute("SELECT * FROM item WHERE competency_id=? ORDER BY created_at, item_id", (key,))],
                 "attempts": [{**dict(x), "grades": [dict(g) for g in c.execute("SELECT at, outcome, error_kind, basis, reason FROM grade_revision WHERE attempt_id=? ORDER BY at", (x["attempt_id"],))]}
                              for x in c.execute("""SELECT attempt_id, item_id, session_id, at, response, outcome, final_outcome, final_error_kind AS error_kind, assistance, assistance_basis, learner_confidence, grader, purpose, subject_version
                                                    FROM attempt_effective JOIN item USING(item_id) WHERE competency_id=? ORDER BY at, attempt_id""", (key,))],

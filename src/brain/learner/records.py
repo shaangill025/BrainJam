@@ -37,7 +37,8 @@ def find(c, table: str, key: str):
     return row
 
 
-def add_competency(cfg: Config, statement: str, *, target: int, required: list[str], supporting: list[str], prerequisites: list[str]) -> str:
+def add_competency(cfg: Config, statement: str, *, target: int, required: list[str], supporting: list[str], prerequisites: list[str], session: str | None = None) -> str:
+    """`session`: the open session that will ask about it, so another agent finds it there before the first question."""
     if not statement.strip():
         raise BrainError("LEARNER_INPUT", "The statement is empty", 'Say what you can do, for example: "Explain what an HTTPX timeout limits"')
     with _writing(cfg) as c:
@@ -50,6 +51,10 @@ def add_competency(cfg: Config, statement: str, *, target: int, required: list[s
         for other in dict.fromkeys(prerequisites):
             find(c, "competency", other)
             c.execute("INSERT INTO competency_prereq VALUES(?,?)", (key, other))
+        if session:
+            state = json.loads(open_session(c, session)["resume_json"])
+            state.setdefault("skills", []).append(key)
+            c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
         return key
 
 
@@ -75,9 +80,9 @@ def add_misconception(cfg: Config, file: Path) -> str:
     return misconceptions.add(cfg, _message(file, "Misconception/1", {"statement": str, "why_wrong": str, "correction": str}, {"attempt_id": str, "learner_quote": str, "members": list}))
 
 
-def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: bool = False) -> str | dict:
-    """Store a question. With a session, also give it out."""
-    x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list, "misconceptions": list})
+def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: bool = False, place=None) -> str | dict:
+    """Store a question. With a session, also give it out. `place` checks one place in the code of a project: (where, path, first, last, quote) -> what to store."""
+    x = _message(file, "Item/1", {"competency_id": str, "form": FORMS, "prompt": str}, {"criteria": list, "key": list, "applies": str, "claims": list, "misconceptions": list, "code": list})
     key, criteria = x.get("key"), x.get("criteria")
     if bool(key) == bool(criteria):
         raise BrainError("LEARNER_INPUT", "A question needs `key` or `criteria`, not both", "`key`: the accepted answers, which brain compares itself. `criteria`: what a correct answer must say, one yes-or-no point each")
@@ -101,6 +106,8 @@ def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: boo
             raise BrainError("TOO_MANY_POINTS", "This question needs more than two points, so a good answer can fail because of one that the learner did not notice", "Ask for one thing: the result, and at most its reason. Make a new question for each other point, or mark it with \"required\": false")
         if "misconceptions" in x:  # kept with the rubric, which never changes after an answer
             rubric["misconceptions"] = misconceptions.predictions(c, x["misconceptions"], key, lambda text: _plain(text, x["form"]))
+        if "code" in x:
+            rubric["code"] = _places(c, x["code"], session, place)
         item = new_id("item")
         c.execute("INSERT INTO item(item_id,competency_id,form,prompt,rubric,validator,applies,created_at) VALUES(?,?,?,?,?,?,?,?)",
                   (item, x["competency_id"], x["form"], x["prompt"], json.dumps(rubric, ensure_ascii=False), "key" if key else "rubric_llm", x.get("applies"), precise()))
@@ -109,10 +116,37 @@ def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: boo
         return _ask(c, item, session, no_lesson) if session else item
 
 
-def start(cfg: Config, mode: str, goal: str | None, minutes: int | None) -> str:
+def _places(c, given: list, session: str | None, place) -> dict:
+    """The exact places that a question is about, at the commit of the session. They are kept with the rubric."""
+    where = json.loads(open_session(c, session)["resume_json"]).get("code") if session else None
+    if not where or not place:
+        raise BrainError("CODE_NO_PROJECT", "A question about code needs a session that names the project", "brain learner session start --mode onboard --project PROJECT, then brain learner ask --new FILE --session SESSION")
+    whole = lambda n: isinstance(n, int) and not isinstance(n, bool)
+    if not 1 <= len(given) <= 6 or not all(isinstance(p, dict) and set(p) == {"path", "lines", "quote"} and isinstance(p["path"], str) and isinstance(p["quote"], str) and isinstance(p["lines"], list)
+                                           and len(p["lines"]) == 2 and all(map(whole, p["lines"])) for p in given):
+        raise BrainError("LEARNER_INPUT", "`code` has 1 to 6 places, each with `path`, `lines` (the first and the last one) and `quote` (exact words from these lines)")
+    return {**where, "places": [place(where, p["path"], *p["lines"], p["quote"]) for p in given]}
+
+
+def code_of(cfg: Config, session: str | None, item: str | None) -> dict:
+    """The project and the commit of an open session, or the places of a question."""
+    c = db.open_state(cfg.state)
+    try:
+        code = json.loads(find(c, "item", item)["rubric"] if item else open_session(c, session)["resume_json"]).get("code")
+    finally:
+        c.close()
+    if not code:
+        raise BrainError("CODE_NO_PROJECT", f"{item or session} is not about the code of a project", "Start a session with: brain learner session start --mode onboard --project PROJECT")
+    return code
+
+
+def start(cfg: Config, mode: str, goal: str | None, minutes: int | None, code: dict | None = None) -> str:
+    """`code`: the project and the commit that the questions of this session are about."""
+    if mode == "onboard" and not code:
+        raise BrainError("PROJECT_NEEDED", "The mode `onboard` needs a registered project", "Add --project PROJECT. The projects are in: brain project list")
     with _writing(cfg) as c:
         key = new_id("session")
-        c.execute("INSERT INTO session(session_id,mode,goal,minutes_planned,started_at,resume_json) VALUES(?,?,?,?,?,?)", (key, mode, goal, minutes, precise(), '{"asked": {}}'))
+        c.execute("INSERT INTO session(session_id,mode,goal,minutes_planned,started_at,resume_json) VALUES(?,?,?,?,?,?)", (key, mode, goal, minutes, precise(), json.dumps({"asked": {}, **({"code": code} if code else {})})))
         return key
 
 
@@ -168,8 +202,11 @@ def next_step(c, session: str, competency: str) -> dict:
 
 def _ask(c, item: str, session: str, no_lesson: bool) -> dict:
     """Give out a question. Only the next answer to it in this session can count as observed."""
-    state = json.loads(open_session(c, session)["resume_json"])
-    row = find(c, "item", item)
+    s = open_session(c, session)
+    state, row = json.loads(s["resume_json"]), find(c, "item", item)
+    rubric = json.loads(row["rubric"])
+    if s["mode"] == "onboard" and "code" in state and rubric.get("code", {}).get("project_id") != state["code"]["project_id"]:
+        raise BrainError("CODE_MISSING", "In this session, each question names the exact places in the code of its project", 'Add "code": [{"path": "…", "lines": [10, 24], "quote": "<exact words from these lines>"}]')
     if not no_lesson and (why := next_step(c, session, row["competency_id"])["lesson_first"]):
         raise BrainError("LESSON_FIRST", f"Teach this skill before the next question about it: {why}", f"Give a full explanation and record it: brain learner taught {row['competency_id']} --session {session} … "
                          "Only if the user wants to try again without a lesson: --no-lesson", 4)
@@ -177,9 +214,9 @@ def _ask(c, item: str, session: str, no_lesson: bool) -> dict:
         raise BrainError("ITEM_NOT_USABLE", f"{item} is {row['validity']}", exit_code=4)
     state["asked"][item] = precise()
     c.execute("UPDATE session SET resume_json=? WHERE session_id=?", (json.dumps(state), session))
-    rubric = json.loads(row["rubric"])
     return {"contract": "Question/1", "item_id": item, "session_id": session, "competency_id": row["competency_id"], "form": row["form"], "prompt": row["prompt"],
-            "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", []), "misconceptions": rubric.get("misconceptions", [])}  # the key itself is never shown here
+            "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", []), "misconceptions": rubric.get("misconceptions", []),
+            **({"code": rubric["code"]} if "code" in rubric else {})}  # the key itself is never shown here
 
 
 def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str) -> str:
