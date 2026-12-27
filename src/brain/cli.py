@@ -10,7 +10,7 @@ from .core.errors import BrainError
 from .core.untrusted import explain, label, lines, words
 
 
-DASHBOARDS = ("knowledge", "competency")  # each has a part in `_dashboards`
+DASHBOARDS = ("knowledge", "competency", "projects")  # each has a part in `_dashboards`
 
 
 class Parser(argparse.ArgumentParser):
@@ -110,7 +110,7 @@ def _parser() -> Parser:
     s.add_argument("verdict", choices=["accepted", "dismissed"], help="accepted: the pages must be corrected. dismissed: it is no problem, and it does not come back")
     s.add_argument("--reason", required=True)
     project = sub.add_parser("project", help="folders whose lock files say which versions you use; brain never changes them and runs nothing in them").add_subparsers(dest="action", required=True, parser_class=Parser)
-    s = project.add_parser("add", parents=[common], help="register one folder and read its uv.lock and package-lock.json")
+    s = project.add_parser("add", parents=[common], help="register one folder and read its lock files: uv.lock, poetry.lock, pdm.lock, pylock.toml, requirements.txt, package-lock.json, yarn.lock, pnpm-lock.yaml")
     s.add_argument("folder", type=Path)
     s.add_argument("--name", help="default: the name of the folder")
     s = project.add_parser("scan", parents=[common], help="read the lock files again; brain never does this by itself")
@@ -453,15 +453,20 @@ def _dashboards(cfg: Config, names) -> dict:
     for name in names:
         if name == "knowledge":  # one module for each page: collect, render, attention, details
             from .currency import knowledge as page
+        elif name == "projects":  # one file for each registered project
+            from .currency import projects as page
         else:
             from .learner import dashboard as page
         data = page.collect(cfg)
-        path, copy = dashboards.write(cfg, name, lambda: page.render(data, dashboards.kept(cfg, name)))
-        pages.append({"name": name, "path": path, "copy": copy, "attention": page.attention(data), "details": page.details(data)})
-        if copy:
-            findings.append({"severity": "warn", "code": "DASHBOARD_EDITED", "target": path, "detail": f"The page was changed by hand. That version is now {copy}. Move your text to notes/: dashboards/ is not in Git or in the backup."})
-        if dashboards.in_git(cfg, path):
-            findings.append({"severity": "warn", "code": "DASHBOARD_IN_GIT", "target": path, "detail": "Git does not ignore this page. Add dashboards/ to .gitignore, and remove the page from Git."})
+        files, more = data if name == "projects" else ({name: data}, [])
+        findings += more
+        for file, data in files.items():
+            path, copy = dashboards.write(cfg, file, lambda: page.render(data, dashboards.kept(cfg, file)))
+            pages.append({"name": name, "path": path, "copy": copy, "attention": page.attention(data), "details": page.details(data)})
+            if copy:
+                findings.append({"severity": "warn", "code": "DASHBOARD_EDITED", "target": path, "detail": f"The page was changed by hand. That version is now {copy}. Move your text to notes/: dashboards/ is not in Git or in the backup."})
+            if dashboards.in_git(cfg, path):
+                findings.append({"severity": "warn", "code": "DASHBOARD_IN_GIT", "target": path, "detail": "Git does not ignore this page. Add dashboards/ to .gitignore, and remove the page from Git."})
     return {"contract": "DashboardResult/1", "ok": True, "pages": pages, "findings": findings}
 
 
@@ -607,13 +612,21 @@ def _projects_text(projects: list[dict]) -> list[str]:
     return [f"   {RESULTS[result]}: {', '.join(names)}: {why}" for (result, why), names in groups.items()]
 
 
+def _lock_text(f: dict) -> str:
+    if f["status"] not in ("read", "partial"):
+        return f["status"].replace("_", " ")
+    lines = (f.get("not_read") or {}).get("first", [])
+    return f"{f['packages']} packages" + (", but the list can be incomplete" if f["status"] == "partial" else "") + "".join(f"\n      line {x['line']} NOT READ: {x['why'].replace('_', ' ')}" for x in lines) + (f"\n      and {f['not_read']['count'] - len(lines)} more lines" if lines and f["not_read"]["count"] > len(lines) else "")
+
+
 def _project_text(r: dict) -> str:
     out = []
     for x in r["projects"]:
         out.append(f"{x['name']} {x['project_id']}: {x['folder']}, read {x['scanned_at'][:10]}" + ("" if x["folder_status"] == "found" else f", FOLDER {x['folder_status'].upper()}"))
-        out += [f"   {f['file']}: " + (f"{f['packages']} packages" if f["status"] == "read" else f["status"].replace("_", " ")) for f in x["files"]]
+        out += [f"   {f['file']}: {_lock_text(f)}" for f in x["files"] if f["status"] != "missing"] or ["   no lock file that brain can read"] * (x["folder_status"] == "found")
         out += [f"      {p['package']} {' '.join(p['versions'])}" for p in x.get("packages", [])]
     out += [f"{m['source']} is about {m['package']}" for m in r["mappings"]]
+    out += [f"Its page was changed by hand, so it stays: {x}" for x in r.get("pages_left", [])]
     return "\n".join(out + ([f"Removed: {r['removed']}. The folder did not change."] if "removed" in r else [])) or "No project is registered"
 
 

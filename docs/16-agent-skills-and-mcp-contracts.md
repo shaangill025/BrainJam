@@ -93,7 +93,7 @@ brain mcp --profile read|learn [--provider NAME]            (`author`: not built
 
 `brain dashboards` is built for `dashboards/knowledge.md` and `dashboards/competency.md`. Its output is `DashboardResult/1`: the path, what needs attention with the command for each entry, and the complete lists: queued and failed sources and open findings, or the numbers of each skill. It writes only in `dashboards/`. If `copy` is not null, the user had changed the page: the agent must say so and name the copy. The rules are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
 
-`brain project` is built for `uv.lock` and `package-lock.json`. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
+`brain project` is built for eight lock files of Python and JavaScript. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
 
 ## 5. MCP server
 

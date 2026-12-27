@@ -1,13 +1,13 @@
 """The folders that the user registered, and the package versions of the last scan. No other folder is ever read.
 
-One row of `project_dependency` holds all versions of a package, with a space between them. The result of the last scan is one row in `meta`:
+One row of `project_dependency` holds all versions of a package and the lock files that have it, with a space between them. The result of the last scan is one row in `meta`:
 `project:<id>`. A scan replaces everything, so a lock file that cannot be read now leaves no old versions."""
 import json
 import os
 import re
 from pathlib import Path
 
-from ..core import db
+from ..core import dashboards, db
 from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import new_id, now
@@ -54,11 +54,11 @@ def scan(cfg: Config, names: list[str]) -> dict:
 
 
 def _store(c, key: str, found: tuple) -> None:
-    folder, files, rows, direct = found
+    folder, files, rows, direct, unread = found
     c.execute("DELETE FROM project_dependency WHERE project_id=?", (key,))
     c.executemany("INSERT INTO project_dependency(project_id,subject,version,source_file) VALUES(?,?,?,?)", [(key, *r) for r in rows])
     c.execute("UPDATE project SET scanned_at=? WHERE project_id=?", (now(), key))
-    c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (STATUS + key, json.dumps({"folder": folder, "files": files, "direct": direct})))
+    c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (STATUS + key, json.dumps({"folder": folder, "files": files, "direct": direct, "unread": unread})))
 
 
 def _named(c, names: list[str]) -> list:
@@ -81,8 +81,8 @@ def report(cfg: Config, names: list[str] = (), packages: bool = False) -> dict:
             last = _status(c, r["project_id"])
             found = c.execute("SELECT * FROM project_dependency WHERE project_id=? ORDER BY subject", (r["project_id"],)).fetchall()
             out.append({"project_id": r["project_id"], "name": r["name"], "folder": r["root_ref"], "folder_status": last["folder"], "scanned_at": r["scanned_at"],
-                        "files": [{"file": f, "status": s, "packages": sum(x["source_file"] == f for x in found)} for f, s in last["files"].items()],
-                        **({"packages": [{"package": x["subject"], "versions": x["version"].split(), "file": x["source_file"]} for x in found]} if packages else {})})
+                        "files": [{"file": f, "status": s, "packages": sum(f in x["source_file"].split() for x in found), **({"not_read": last["unread"]} if f == locks.WEAK and last.get("unread") else {})} for f, s in last["files"].items()],
+                        **({"packages": [{"package": x["subject"], "versions": x["version"].split(), "file": x["source_file"].split()[0], "files": x["source_file"].split()} for x in found]} if packages else {})})
         return {"contract": "ProjectList/1", "ok": True, "projects": out, "mappings": [{"source": k, "package": v} for k, v in sorted(mappings(c).items())]}
     finally:
         c.close()
@@ -94,17 +94,17 @@ def in_use(c) -> tuple[dict[str, list[str]], int, list[str], list[str]]:
     named, others, old, unclear = {}, set(), [], []
     for r in _named(c, []):
         last, rows = _status(c, r["project_id"]), c.execute("SELECT subject, source_file FROM project_dependency WHERE project_id=? ORDER BY subject", (r["project_id"],)).fetchall()
-        direct, files = last.get("direct", {}), {x["source_file"] for x in rows}
+        direct, files = last.get("direct", {}), {f for x in rows for f in x["source_file"].split()}
         if files - direct.keys():
             old.append(r["name"])
-        elif any(direct[file] is None for file in files):
+        elif any(all(direct[f] is None for f in x["source_file"].split()) for x in rows):
             unclear.append(r["name"])
         for x in rows:
-            if (mine := direct.get(x["source_file"])) is not None:
-                if x["subject"] in mine["named"]:
-                    named.setdefault(x["subject"], []).append(r["name"])
-                elif x["subject"] not in mine["own"]:
-                    others.add(x["subject"])
+            mine = [direct[f] for f in x["source_file"].split() if direct.get(f)]
+            if any(x["subject"] in m["named"] for m in mine):
+                named.setdefault(x["subject"], []).append(r["name"])
+            elif mine and not any(x["subject"] in m["own"] for m in mine):
+                others.add(x["subject"])
     return named, len(others - named.keys()), old, unclear
 
 
@@ -113,12 +113,13 @@ def remove(cfg: Config, name: str) -> dict:
     try:
         with db.transaction(c):
             r = _named(c, [name])[0]
+            left = dashboards.drop(cfg, f"project-*{r['project_id'][4:]}*.md")  # its page has the names of the project and its packages
             c.execute("DELETE FROM project_dependency WHERE project_id=?", (r["project_id"],))
             c.execute("DELETE FROM project WHERE project_id=?", (r["project_id"],))
             c.execute("DELETE FROM meta WHERE key=?", (STATUS + r["project_id"],))
     finally:
         c.close()
-    return report(cfg) | {"removed": r["name"]}
+    return report(cfg) | {"removed": r["name"], **({"pages_left": left} if left else {})}
 
 
 def mappings(c) -> dict[str, str]:
@@ -138,13 +139,16 @@ def set_mapping(c, source: str, package: str | None) -> None:
 
 def applicability(c, change: Change) -> list[dict]:
     """The answer for each registered project, from the last scan."""
-    out = []
-    for r in c.execute("SELECT * FROM project ORDER BY name").fetchall():
-        file = next((f for f, (ecosystem, _) in locks.LOCKS.items() if (change.package or "").startswith(f"pkg:{ecosystem}/")), None)
-        row = c.execute("SELECT version FROM project_dependency WHERE project_id=? AND subject=?", (r["project_id"], change.package)).fetchone()
-        versions, last = row[0].split() if row else [], _status(c, r["project_id"])
-        result, why = classify(change, file, last["files"].get(file, "missing"), versions)
-        if last["folder"] != "found" and change.package:
-            why = f"the folder is {'a link now' if last['folder'] == 'link' else last['folder']}"
-        out.append({"project_id": r["project_id"], "name": r["name"], "result": result, "versions": versions, "file": file, "scanned_at": r["scanned_at"], "why": why})
-    return out
+    return [answer(c, r, change) for r in c.execute("SELECT * FROM project ORDER BY name").fetchall()]
+
+
+def answer(c, r, change: Change) -> dict:
+    """The answer for one project. `file` is the lock file that it comes from."""
+    row = c.execute("SELECT version, source_file FROM project_dependency WHERE project_id=? AND subject=?", (r["project_id"], change.package)).fetchone()
+    versions, last, ecosystem = row["version"].split() if row else [], _status(c, r["project_id"]), (change.package or "pkg:")[4:].partition("/")[0]
+    files = {f: s for f, s in last["files"].items() if locks.LOCKS[f][0] == ecosystem}
+    result, why = classify(change, locks.LANGUAGES.get(ecosystem, ""), files, versions)
+    if last["folder"] != "found" and change.package:
+        why = f"the folder is {'a link now' if last['folder'] == 'link' else last['folder']}"
+    file = row["source_file"].split()[0] if row else next((f for f, s in files.items() if s not in ("missing", "not_used")), None)
+    return {"project_id": r["project_id"], "name": r["name"], "result": result, "versions": versions, "file": file, "scanned_at": r["scanned_at"], "why": why}
