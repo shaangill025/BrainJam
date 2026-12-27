@@ -116,6 +116,17 @@ def add_item(cfg: Config, file: Path, session: str | None = None, no_lesson: boo
         return _ask(c, item, session, no_lesson) if session else item
 
 
+def show_item(cfg: Config, key: str) -> dict:
+    """What a correct answer must say, to judge an answer that was written without a session. It does not give the question out, and it says only that a key exists."""
+    c = db.open_state(cfg.state)
+    try:
+        row = find(c, "item", key)
+    finally:
+        c.close()
+    rubric = json.loads(row["rubric"])
+    return {"contract": "ItemView/1", **{k: row[k] for k in ("item_id", "competency_id", "form", "prompt", "validity")}, "graded_by": "key" if "key" in rubric else "criteria", "criteria": rubric.get("criteria", [])}
+
+
 def _places(c, given: list, session: str | None, place) -> dict:
     """The exact places that a question is about, at the commit of the session. They are kept with the rubric."""
     where = json.loads(open_session(c, session)["resume_json"]).get("code") if session else None

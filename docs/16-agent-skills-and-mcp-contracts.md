@@ -38,7 +38,7 @@ Skills follow the open Agent Skills format: a `SKILL.md` with `name` and `descri
 | `kb-query` | A question about the user's knowledge | Karpathy query, new promotion rules |
 | `kb-lint` | "Check the wiki", "What waits for my review?" | Karpathy lint. Built on 2026-12-26 |
 | `tutor` | "Teach me", "quiz me", "drill me" | Socratic Research; quiz rules from Tutor Skills |
-| `study-material` | Study guide, certification plan, onboarding vault | Tutor Skills |
+| `study-material` | "Make a study guide", "plan my certification", "give me exercises" | Built on 2026-12-27, written new. At most 2 files in a run |
 | `relearn` | Open reassessments: "What must I learn again?" | Own skill since 2026-12-26. Before, a part of `tutor` |
 
 The `kb-` prefix prevents a collision with built-in skill names in host agents. The two existing personal skills stay installed and unchanged until Phases 3 and 5 replace them.
@@ -72,6 +72,8 @@ brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires
 brain learner session start --mode MODE [--project PROJECT [--commit C]] | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION [--no-lesson] | attempt add FILE
 brain learner code [PATH] --session SESSION [--lines A-B | --find TEXT] | code --item ITEM
 brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
+brain learner material check [FILE…]            brain learner item show ITEM
+brain learner exercises --skill SKILL… | --curriculum FILE [--topic T] | --due [--limit N] [--name N]
 brain learner export FOLDER                    brain learner import FOLDER [--drop-missing]
 brain change list [--source S] [--all] | show REV
 brain change decide CLAIM VERDICT --reason TEXT [--since VERSION]
@@ -90,6 +92,8 @@ brain mcp --profile read|learn [--provider NAME]            (`author`: not built
 `brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
 
 `brain learner code` is built. Its output is `CodeView/1`. It reads the code of the registered project of a session, at the commit of the session. The rules are in [13 §12](13-learning-and-assessment.md#12-learn-a-codebase).
+
+`brain learner material check` and `brain learner exercises` are built. Their outputs are `MaterialCheck/1` and `ExerciseSet/1`. The first one has levels from the records; an agent never writes them into the file. The second one names the questions and never shows an answer or a criterion. `brain learner item show` (`ItemView/1`) gives the criteria to judge an answer from paper, and it does not give the question out. The rules are in [13 §13](13-learning-and-assessment.md#13-study-material-and-exercises). None of them is a tool of the MCP server.
 
 `brain dashboards` is built for `dashboards/knowledge.md` and `dashboards/competency.md`. Its output is `DashboardResult/1`: the path, what needs attention with the command for each entry, and the complete lists: queued and failed sources and open findings, or the numbers of each skill. It writes only in `dashboards/`. If `copy` is not null, the user had changed the page: the agent must say so and name the copy. The rules are in [10 §10](10-wiki-schema-and-vault-structure.md#10-dashboards).
 

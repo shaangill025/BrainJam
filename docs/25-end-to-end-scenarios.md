@@ -234,18 +234,19 @@ Phase 6. Modules: core, acquire, learner, wiki.
 4. Run a diagnostic.
 5. Build a plan by weight and gap.
 6. Write files in `learning/`.
+7. On request, write a page of exercises without answers.
 
 | Field | Content |
 |---|---|
 | Trigger | The user names an exam and a date |
 | Inputs | Official exam objectives, available hours |
 | Agent | Maps objectives, writes the plan and items |
-| Application | Stores competencies, status, plan arithmetic |
+| Application | Stores competencies and status. Checks the form, links, quotes, order and hours of the plan |
 | Persistent changes | Curriculum file, competencies, items |
 | Evidence | Objectives with version. Items link to claims. |
 | Failure handling | If the objectives change, scenario 14 applies |
 | User sees | A weekly plan with reasons and delayed checks |
-| **Pass condition** | Each objective of the exam has a competency or a listed gap. Plan hours do not exceed the available hours. |
+| **Pass condition** | Each objective of the exam has a competency or a listed gap. Plan hours do not exceed the available hours. The file has no level. A page of exercises shows no answer and changes no record, and an answer from it does not count as alone. |
 
 ## 11. Learn an unfamiliar repository
 

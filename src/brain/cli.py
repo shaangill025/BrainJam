@@ -194,9 +194,22 @@ def _parser() -> Parser:
     s.add_argument("--session", help="the open session that will ask about it")
     s = group.add_parser("retire", parents=[common], help="take a skill out of the lists; its records stay")
     s.add_argument("competency")
+    group = learner.add_parser("material", help="study files in learning/").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("check", parents=[common], help="check the form, links and quotes of curricula and study guides, and what has no skill or source; changes nothing")
+    s.add_argument("files", nargs="*", metavar="FILE", help="default: each curriculum and guide in learning/")
+    s = learner.add_parser("exercises", parents=[common], help="write a page with stored questions to work alone; it has no answers and records nothing")
+    which = s.add_mutually_exclusive_group(required=True)
+    which.add_argument("--skill", action="append", metavar="COMPETENCY", help="can be repeated")
+    which.add_argument("--curriculum", metavar="FILE")
+    which.add_argument("--due", action="store_true", help="the recall questions that are due, and unused questions for the skills that are due")
+    s.add_argument("--topic", help="with --curriculum: only this topic")
+    s.add_argument("--limit", type=int, default=10)
+    s.add_argument("--name", default="set", help="the page is dashboards/exercises-NAME.md")
     group = learner.add_parser("item", help="questions").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("add", parents=[common], help="add a question from a file with one Item/1 object")
     s.add_argument("file", type=Path)
+    s = group.add_parser("show", parents=[common], help="show a question with its criteria, to judge an answer from a page of exercises; it is not given out")
+    s.add_argument("item")
     group = learner.add_parser("session", help="study sessions").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("start", parents=[common])
     s.add_argument("--mode", required=True, choices=["study", "socratic", "drill", "practice", "exam", "onboard", "relearn"])
@@ -468,6 +481,8 @@ def _learner(cfg: Config, a) -> dict:
         return done(competency_id=records.retire(cfg, a.competency))
     if what == ("item", "add"):
         return done(item_id=records.add_item(cfg, a.file))
+    if what == ("item", "show"):
+        return records.show_item(cfg, a.item)
     if what == ("session", "start"):
         if a.commit and not a.project:
             raise BrainError("USAGE", "--commit needs --project")
@@ -480,6 +495,17 @@ def _learner(cfg: Config, a) -> dict:
         return done(session_id=records.end(cfg, a.session))
     if what == ("session", "resume"):
         return report.resume(cfg, a.session)
+    if what == ("material", "check"):
+        from .learner import material
+        from .wiki import check, claims
+        claims.ensure(cfg)
+        names = material.find(cfg, a.files)
+        return material.check(cfg, names, check.study_files(cfg, names, material.guides(cfg, names)))
+    if a.action == "exercises":
+        from .learner import material
+        if not 1 <= a.limit <= material.MOST or a.topic is not None and not a.curriculum:
+            raise BrainError("USAGE", f"--limit is 1 to {material.MOST}, and --topic needs --curriculum")
+        return material.exercises(cfg, None if a.due else a.skill or material.topic_skills(cfg, *material.find(cfg, [a.curriculum]), a.topic), a.limit, a.name)
     if a.action == "misconception":
         from .learner import misconceptions
         if a.verb == "list":
@@ -679,6 +705,22 @@ def _learner_text(r: dict) -> str:
     out += [f"   {x['at'][:10]} {x['attempt_id']} {x['final_outcome']}{', ' + x['error_kind'] if x['error_kind'] else ''}, {questions[x['item_id']]['form']}, {x['assistance'].replace('_', ' ')}: {' '.join(x['response'].split())[:200]}" for x in r["attempts"]]
     out += [f"   {x['at'][:10]} taught: {x['method']} ({x['reason']})" for x in r["taught"]]
     return "\n".join(out + [f"   {x['at'][:10]} level {x['level']}: {'; '.join(x['because'])}" for x in r["levels"]])
+
+
+def _material_text(r: dict) -> str:
+    out = []
+    for x in r["files"]:
+        out += [f"{x['path']}: {x['type'] or 'unknown type'}" + (f", {len(x['topics'])} topics" if x["topics"] else "") + (f", {x['planned_hours']:g} of {x['hours']:g} hours" if x["hours"] and x["planned_hours"] else "")
+                + (f", {x['objectives']['in_topics']} of {x['objectives']['points']} official points" if x["objectives"] else "")]
+        for t in x["topics"]:
+            out += [f"   {words(t['title'])}", *(f"      {s['competency_id']} {s['statement'] or '(private)'}: {'not assessed' if s['level'] is None else 'level ' + str(s['level'])}, goal {s['goal']}, {s['questions']} questions" for s in t["skills"])]
+            out += [f"      NO SOURCE: {words(g)}" for g in t["no_source"]]
+    return "\n".join((out or ["No curriculum and no guide in learning/"]) + [f"{f['severity']}: {f['code']} {f['target']} {words(f['detail'])}" for f in r["findings"]])
+
+
+def _exercises_text(r: dict) -> str:
+    out = [f"{r['path']}: {len(r['questions'])} questions" if r["path"] else "No question fits. Nothing was written"] + ([f"{r['more']} more fit: use --limit"] if r["more"] else [])
+    return "\n".join(out + [f"Kept back: {x['count']}, {x['text']}" for x in r["held_back"]] + [f"{f['severity']}: {f['code']} {f['detail']}" for f in r["findings"]] + ([r["note"]] if r["path"] else []))
 
 
 def _search_text(r: dict) -> str:
@@ -920,6 +962,12 @@ def _text(result: dict) -> str:
         return _task_text(result)
     if result.get("contract") in ("LearnerStatus/1", "CompetencyHistory/1", "Question/1", "SessionState/1"):
         return _learner_text(result)
+    if result.get("contract") == "ItemView/1":
+        return "\n".join([result["prompt"], *(f"   {x['id']}: {x['text']}" for x in result["criteria"]), *(["   brain compares the answer with a key"] if result["graded_by"] == "key" else [])])
+    if result.get("contract") == "MaterialCheck/1":
+        return _material_text(result)
+    if result.get("contract") == "ExerciseSet/1":
+        return _exercises_text(result)
     if result.get("contract") == "CodeView/1":
         return _code_text(result)
     if result.get("contract") == "DueList/1":

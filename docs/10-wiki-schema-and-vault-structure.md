@@ -16,9 +16,9 @@ $BRAIN_VAULT_PATH/                 Git repository
     log.md                         Append-only history
     topics/  concepts/  entities/  comparisons/  projects/  questions/
   notes/                           Written by the user only
-  learning/                        Study guides, curricula, exercises
+  learning/                        Study guides, curricula, maps of codebases
   personal/                        goals.md, sessions/
-  dashboards/                      Generated: knowledge, competency, one page for each registered project. Planned: changes, review-queue
+  dashboards/                      Generated: knowledge, competency, exercises to work alone, one page for each registered project. Planned: changes, review-queue
   assets/<doc_id>/                 Images that pages use
 
 $BRAIN_DATA_DIR/                   Outside the vault
@@ -35,7 +35,7 @@ $BRAIN_DATA_DIR/                   Outside the vault
 | `wiki/open-questions/` | `wiki/questions/` for questions, hypotheses and contradictions | One place for unresolved matters |
 | `maintenance/*` folders | One generated `dashboards/review-queue.md` | `finding` owns this state. A second editable copy would compete. |
 | `personal/misconceptions`, `mastery`, `reviews` | SQLite, shown in `dashboards/competency.md` | Same reason |
-| `learning/assessments` | `item` rows, exported on request | An answer key in the vault is visible to the learner and to search |
+| `learning/assessments` | `item` rows. `brain learner exercises` writes a page with the questions only | An answer key in the vault is visible to the learner and to search |
 
 ## 3. Page types
 
@@ -111,6 +111,45 @@ An unresolved contradiction is a `questions/` page that links both claims. A lea
 
 A wikilink in text means "related". Three typed relations are lists in frontmatter: `prerequisites`, `supersedes`, `part_of`. Add a type only when code or a query uses it.
 
+## 6b. Study files in `learning/`
+
+`brain learner material check [FILE…]` checks each file whose properties have `type: curriculum` or `type: guide`. Other files stay free. The check changes nothing in the vault.
+
+```markdown
+---
+type: curriculum
+goal: Pass the network operator exam
+date: 2027-03-01                                      # only if there is one
+hours: 12                                             # only if there is a limit
+objectives: "[[res_0123456789ab.r1#Exam objectives]]" # only if there is an official list
+---
+
+## Read timeouts
+- objective: "Explain what a read timeout limits"
+- hours: 3
+- skill: cmp-aaaaaaaa
+- page: [[httpx-timeouts]]
+- claim: [[httpx-timeouts#^clm-aaaaaaaa]]
+
+## Proxies
+- objective: "Configure a proxy with a password"
+- after: Read timeouts
+- no source: How the client sends the password
+```
+
+| Rule | Checked by code |
+|---|---|
+| Topics are in the order of learning. `after` names a topic above | Yes, also against the skills that the records say come first |
+| Each topic has a `skill` or `no source` | Yes |
+| A topic with a skill has a `page`, a `claim`, a `source` with an exact quote, or `no source` | Yes: the link, the claim and its state, the quote |
+| Each point of the official list is in a topic, word for word | Yes, if the source has the points as a Markdown list. A table or plain text gives a warning |
+| The hours of the topics are not more than the hours of the user | Yes |
+| No level, score, percentage or mark for finished work | A field: yes. Free text gives a warning, because `level 3` can also be a word of the subject |
+| No name of a private source, or of a skill about one | Yes, for the exact words |
+| A guide: each statement has a footnote with a quote, or the words `(no source)` | Yes, by the form only. Code cannot know if a quote supports a statement |
+
+The levels in the output come from the recorded answers. They are never in the file, so they cannot be old there.
+
 ## 7. Human edits
 
 - Everything in `notes/` belongs to the user. Agents read it and never write it.
@@ -139,7 +178,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there are three kinds: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
+`brain dashboards` writes the generated pages. Today there are three kinds from this command: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `brain learner exercises` writes a fourth one, `dashboards/exercises-<name>.md` ([13 §13](13-learning-and-assessment.md#13-study-material-and-exercises)). It is here and not in `learning/`, because the user can write answers in it, and `learning/` is in Git. `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 
