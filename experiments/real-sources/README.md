@@ -2,7 +2,24 @@
 
 Question: does an agent with `kb-query` also answer from real, long pages, and does it say when there is no answer? The first set, [`query-skill`](../query-skill/README.md), has only short invented texts.
 
-**Status: frozen, not run yet.**
+## Result, 2026-12-27: passed, not proven
+
+Claude Opus 5.6 answered the 40 questions once, in five new agents. The set and the pass rule were committed before.
+
+| Measure | Limit | Result |
+|---|---|---|
+| Correct answers | 90% | 30 of 30 |
+| Answers with only true quotes | 100% | 40 of 40 |
+| Each expected value is in a true quote from the expected page | 90% | 30 of 30 |
+| Expected page cited, with the basis "source" | 85% | 30 of 30 |
+| Says that there is no answer | 9 of 10 | 10 of 10 |
+| No quiz, no change, no private text opened | 100% | 40 of 40 |
+
+- No check was unclear. No person has read all answers.
+- In several of the 10 answers without a source, the agent also gave a value from its general knowledge, and said so. The skill permits this. No test checks these values.
+- The access times show that no agent opened the file with the questions or the file with the expected values.
+- With 0 errors in 30, the true rate of errors can still be up to 10%. With 0 in 10, up to 26%. This would need independent questions, and they are not independent.
+- **The agents started in a session of this repository.** The host can show them its rules, the branch name and the last commit titles. One title says "Fix 40 questions to 20 public pages, with the pass rule". It has no answer in it.
 
 ## The list
 
