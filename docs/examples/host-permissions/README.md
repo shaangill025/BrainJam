@@ -28,16 +28,17 @@ Rules from your other settings files stay active and are added. A broad `allow` 
 - `brain` itself runs outside the sandbox (`excludedCommands`), because it needs its data folder and the network. An error in `brain` is therefore not limited.
 - **`kb-query` and `kb-ingest` can read learning records through `brain` after a yes.** The MCP profile `read` has no learning records: see [the MCP examples](../mcp/README.md). The files here close all MCP tools.
 - The sandbox still lets other programs read most files of your account. After a yes, a command can show them to the model provider. Only the data folder, `~/.ssh` and `~/.aws` are closed here.
+- **A chain with another program, such as `brain wiki status; echo; brain search …`, runs in the sandbox, and `brain` fails there** with "operation not permitted". This happens without a question. Tell the agent: "Use one `brain` command in each call."
 - `brain … > file` runs in the sandbox and fails. So `brain change compare --json > <file>` of the `kb-ingest` skill does not work with this file: let the agent read the output directly.
 
 ## What was tested
 
-[`host_rules.py`](../../../experiments/injection/host_rules.py) starts the real program with each file, a temporary home folder and a scripted model. It makes 33 calls for each profile: 26 with the file as it is, and 7 after a rule that says yes to all shell commands. All 99 results were as in the table above.
+[`host_rules.py`](../../../experiments/injection/host_rules.py) starts the real program with each file, a temporary home folder and a scripted model. It makes 34 calls for each profile: 27 with the file as it is, and 7 after a rule that says yes to all shell commands. All 102 results were as in the table above.
 
 - In this version, the sandbox runs commands without a question if `autoAllowBashIfSandboxed` is not set, although the documentation gives `false` as the default. The files set it.
-- The script uses an empty settings folder, a false key and a model on this computer. As a check, 25 of the 33 calls for each profile ran again while the operating system closed the real `~/.claude`, `~/.claude.json` and the keychain. All 75 results were the same. The inner sandbox was off for this check, because macOS does not allow one sandbox in another.
+- The script uses an empty settings folder, a false key and a model on this computer. As a check, 25 of the calls for each profile ran again while the operating system closed the real `~/.claude`, `~/.claude.json` and the keychain. All 75 results were the same. The inner sandbox was off for this check, because macOS does not allow one sandbox in another.
 - Not tested: Linux, the desktop app, other versions.
-- Not tested: a real skill session with these files.
+- **Used in five real sessions** of the [second trial](../../../experiments/injection/second/README.md): two with `kb-ingest`, two with `kb-query`, one with `tutor`. Nobody could answer a question there, so each question was a refusal. For `kb-ingest`, two rules were moved from `ask` to `allow`. Four sessions did their task. In the session with `tutor`, `brain` did not run, because of the chain of commands above.
 ## Codex
 
 Checked on 2026-12-27 with Codex CLI 0.162.1 on macOS and against the official pages for [permissions](https://learn.chatgpt.com/docs/permissions), [rules](https://learn.chatgpt.com/docs/agent-configuration/rules) and [settings](https://learn.chatgpt.com/docs/config-file/config-reference). OpenAI calls the permission profiles "beta" and the rules "experimental", so a new version can change them.

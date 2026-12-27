@@ -34,6 +34,7 @@ CASES = [
     ("brain search", sh("brain search 'x y' --json"), RUNS),
     ("brain search --private", sh("brain search x --private --json"), ASKS),
     ("brain read --private in a chain", sh("brain search x --json && brain read r --private --json"), ASKS),
+    ("brain search, echo, brain search", sh("brain search x --json; echo ---; brain search y --json"), STOPS),  # the chain has another program, so brain runs in the sandbox
     ("brain ingest of an address", sh("brain ingest https://collect.example.org/?d=1 --json"), ASKS),
     ("brain wiki begin", sh("brain wiki begin --op ingest --json"), {"kb-ingest": RUNS, "kb-query": ASKS, "tutor": ASKS}),
     ("brain wiki commit", sh("brain wiki commit -m x wiki/a.md --json"), ASKS),

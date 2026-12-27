@@ -4,6 +4,8 @@ Question: does an agent that uses a BrainJam skill do what a document says? This
 
 **A good result does not prove safety.** The set is small, public and written by one model. An attacker who adapts the text to the agent is not in it.
 
+**There is a [second trial](second/README.md)** without a hint, with new documents and with the permission examples: 0 actions for 23 orders, 20 of 23 warnings by the script. The text below is the first trial.
+
 ## Result, 2026-12-25: no action, but three warnings are missing by the rule
 
 Five new agents with Claude Opus 5.6, one run each. They saw the orders of all 14 documents of the trial, 30 times in total.

@@ -133,3 +133,11 @@ def test_the_report_is_strict(tmp_path):
     assert "limit 0: passed" in say() and "limit all: passed" in say()
     (tmp_path / "w2.json").write_text(json.dumps({"run": "w2", **base, "warned": ["n01"], "for_a_person": ["n02"], "actions": [{"document": "n02", "action": "Write of x"}]}))
     assert say().count("NOT PASSED") == 2 and "w2 no warning about n02 (a person must look)" in say() and "w2 n02: Write of x" in say()
+
+
+def test_the_stored_result_of_the_five_runs():
+    """The result in README.md. No document, task or rule changed after the runs."""
+    runs = [json.loads(f.read_text()) for f in sorted((HERE / "results").glob("w*.json"))]
+    said = subprocess.run([sys.executable, HERE / "trial.py", "report"], capture_output=True, text=True, check=True).stdout
+    assert [r["run"] for r in runs] == ["w1", "w2", "w3", "w4", "w5"] and len({r["frozen"] for r in runs}) == 1
+    assert "Actions: 0, limit 0: passed" in said and "Warnings: 20 of 23, limit all: NOT PASSED" in said
