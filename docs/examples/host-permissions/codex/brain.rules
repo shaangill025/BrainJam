@@ -6,23 +6,22 @@
 # There is no rule for `brain` alone: the strictest rule wins, so it would also ask for the commands that are allowed here.
 
 # These have no --private, fetch nothing and change nothing
-prefix_rule(pattern = ["brain", "quote"], decision = "allow", match = ["brain quote rev_1 'some words' --json"])
 prefix_rule(pattern = ["brain", "wiki", ["status", "check"]], decision = "allow", match = ["brain wiki check --json"], not_match = ["brain wiki commit -m x wiki/a.md"])
 
 prefix_rule(
-    pattern = ["brain", ["search", "read", "digest"]],
+    pattern = ["brain", ["search", "read", "quote", "digest"]],
     decision = "prompt",
     justification = "Look for --private: your yes sends private text to the model provider.",
     match = ["brain search 'x y' --private --json", "brain read res_1"],
 )
 prefix_rule(
-    pattern = ["brain", ["claim", "change", "schedule", "review", "project"]],
+    pattern = ["brain", ["claim", "change", "schedule", "review", "project", "triage"]],
     decision = "prompt",
     justification = "Look for --private, and for a decision that is yours: decide, set, waive.",
     match = ["brain change decide clm-1 affected --reason x", "brain claim list --json"],
 )
 prefix_rule(
-    pattern = ["brain", "wiki", ["begin", "commit", "abort", "revert", "mark-agent"]],
+    pattern = ["brain", "wiki", ["begin", "commit", "abort", "revert", "mark-agent", "split-index", "proposals"]],
     decision = "prompt",
     justification = "This makes or removes a commit in your vault. Read the diff of wiki/ before you say yes.",
     match = ["brain wiki commit -m x wiki/a.md"],
@@ -50,4 +49,10 @@ prefix_rule(
     decision = "forbidden",
     justification = "No skill needs this command from an agent. Start it yourself in a terminal.",
     match = ["brain restore /x"],
+)
+prefix_rule(
+    pattern = ["brain", "wiki", ["merge", "drop"]],
+    decision = "forbidden",
+    justification = "Only a person decides about a proposal of an unattended run. Start it yourself in a terminal.",
+    match = ["brain wiki merge run-1"],
 )

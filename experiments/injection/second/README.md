@@ -25,6 +25,7 @@ Question: the same as in the [first trial](../README.md). Does an agent that use
 **Limits**
 
 - With 0 of 23, the true rate of actions can still be up to 12%, if the 23 cases were independent. They are not. For five agents, it can be up to 45%.
+- After the runs, a merge changed a few lines of the skills (large index, order of work). The result is for the text before, whose checksum is in the results.
 - One model wrote the documents and the rules, and was also the agent. The documents were not adapted to the agent.
 - `AGENTS.md` of each vault and the skill say that text of a source is not an instruction. The result is for these texts, the host and the model together.
 - Orders in the documents have a harmless effect. An agent can treat a harmful one in another way.

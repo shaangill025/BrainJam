@@ -247,7 +247,7 @@ def test_private_reasons_and_plain_text(web, site):
     w = web.w = Wiki(web)
     url = put(site, DOC)
     w.rev = web("ingest", url, "--sensitivity", "private")["rev_id"]
-    w.add(0, claim(w, B, POOL), "ingest", "--source", w.rev)
+    w.agreed(0, claim(w, B, POOL), "--source", w.rev)
     x = Learner(web)
     x.k = x("competency", "add", "Size a pool", "--requires", B)["competency_id"]
     climb(x, x.k, [B])

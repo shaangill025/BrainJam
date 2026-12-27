@@ -21,11 +21,11 @@ The stages up to **Index** use no model (ACQ-13).
 | Connector | Input | Notes | Phase |
 |---|---|---|---|
 | `url` | One URL | A published Markdown version is not searched for. Give its address if you want it. | 1 |
-| `file` | File or folder | PDF, Markdown, HTML, text | 1 |
+| `file` | One file | PDF, Markdown, HTML, text, and captions of a video (WebVTT, SRT) | 1 |
 | `site` | First page, prefix, depth, limits | `brain crawl`, see below | 3, done |
 | `course` | `site` plus asset hosts | `brain crawl --course`. Keeps order and section in `collection_member`. | 3, done |
 | `import` | The export or output of another tool | Built in: xarchive JSON. Any other tool through `SourceItem/1`. Does not contact X. | 3, done early |
-| `clipper` | Obsidian Web Clipper folder | Copies the file, then treats it as a document | 3 |
+| `clipper` | Obsidian Web Clipper folder | `brain import FOLDER`, see below | 3, done |
 | `rss`, `notion_in` | – | Deferred | – |
 
 **X exports.** xarchive exists and is MIT-licensed. It calls a private API with session credentials, and X terms forbid scraping without consent ([R3-10](research/R3-technical-verification.md)). The user decided to support such tools (2026-12-24, [ADR-0022](adr/0022-other-tools-connect-through-sourceitem.md)). The user installs and runs the tool. `brain` reads the result.
@@ -84,7 +84,7 @@ Pages near the first page get the free places first. `reached` names each limit 
 **A course** (`--course`) has three differences:
 
 - Links in the content come before links in a menu.
-- A YouTube video or list is an item of the course, also without `--also`. No request is made. It is `failed` until `brain` can read captions (BL-31), so the gap is visible.
+- A YouTube video or list is an item of the course, also without `--also`. No request is made. It is `failed` until you give its captions as a file, so the gap is visible. Then it is `stored`, at its place in the order. The dry run shows the same.
 - The report is the source for the course page: the agent writes it, not the program.
 
 **Stop and repeat**
@@ -115,20 +115,71 @@ Pages near the first page get the free places first. `reached` names each limit 
 - An address that is found to lead to a removed page only after the removal stays in the record, with the words of its link. `brain` learns this only from the site.
 - After `brain forget --allow`, a page comes back into its crawl only when a page that is downloaded later links to it, or if it is the first page and you run `brain crawl` with its address. `brain ingest` stores it at any time.
 
+### Working now: captions of a video (`src/brain/acquire/captions.py`)
+
+```bash
+brain ingest talk.vtt --url https://www.youtube.com/watch?v=VIDEO --title "The title"
+```
+
+| Rule | Effect |
+|---|---|
+| Windows | The text has a heading such as `## t=142s` for each 60 to 90 seconds. A window ends at the end of a sentence if there is one. The last window can be shorter. |
+| Locator | `brain quote` and `brain search` give `t=142s`: the start of the window, not the second of the word. `brain read "REVISION#t=142s"` shows the window. |
+| Repeated lines | Automatic captions show a line two or three times. Each line stays once. The same words after a pause stay, because somebody said them again. |
+| Address | All addresses of one YouTube video are one document: `youtu.be`, `embed`, `shorts`, `live`, with or without a time or a list. A bookmark or a course item for this video gets the text. |
+| No address | Permitted, for example for your own recording. The document is known by the hash of the file. |
+| Wrong times | A time that cannot be read refuses the file and names the line. Captions in the wrong order are sorted. |
+| Words that look like Markdown | They stay words. A caption cannot make a heading, a time or a code block. |
+
+**`brain` does not download captions.** This was examined on 2026-12-27:
+
+| Way | Result |
+|---|---|
+| The address of the captions | The robots.txt of YouTube closes `/api/`, and with it `/api/timedtext` |
+| Programs in general | The terms of YouTube (version of 2023-12-15) forbid automated access without permission in writing |
+| The official YouTube Data API | It gives the captions only to an account that can edit the video |
+
+So a request gives an honest refusal that names the way with a file. How you get the file, and if you may, is your decision: for example, the author of the video or the course gives it to you.
+
+**Limits**
+
+- The file must be UTF-8. SBV, TTML and the captions inside a video file are not read.
+- A quote that goes over the end of a window is not found. Quote one of the two parts.
+- If a sentence is really said twice without a pause, in two captions, it stays once.
+- The name of the speaker (`<v Ann>`) is not kept.
+- A list of videos is one item. Its videos are not known.
+
+### Working now: a folder of the Obsidian Web Clipper (`src/brain/acquire/clipper.py`)
+
+`brain import FOLDER --dry-run` shows the counts. `brain import FOLDER` copies the clips. The originals are only read.
+
+| Rule | Effect |
+|---|---|
+| What is a clip | A Markdown file with a web address in `source` or `url`. Other notes are counted and not stored. |
+| What is used | `title`, the address, `author`, `published` and `created`. All other properties are ignored: a clip cannot choose its sensitivity, its queue or its ID. The original bytes stay in `blobs/`. |
+| Again | Equal clips are `unchanged`. A clip that you changed is a new revision. |
+| Two clips of one page | The newer one counts: first `created`, then the longer file name, because Obsidian adds a number to the second file. The older one is reported. |
+| A page that `brain` has from another place | Its text stays, because a clip can be only a part of the page. To replace it, use `brain ingest FILE`. |
+| Links and hidden folders | A symbolic link is not followed. `.obsidian` and `.trash` are not read, and also not the vault and the data folder of `brain`. |
+| Files with a problem | The report names up to 10 of them. For a private import it names none. |
+| Triage | `indexed`, as in each bulk import |
+
+Limits: pictures are not copied. A page that you clipped is not downloaded by `brain work` or `brain refresh`. All clips of one import together can have 500 MB.
+
 ## 3. Identity
 
 ```text
 canonical(url):
   lower-case scheme and host; remove default port, fragment and known tracking parameters
   keep all other query parameters, sorted                      # corrects F2
-  apply resolver rule: arXiv abs/pdf/html -> one ID; GitHub blob/raw -> repo, path, ref   # youtu.be: not built (BL-31)
+  apply resolver rule: arXiv abs/pdf/html -> one ID; GitHub blob/raw -> repo, path, ref; YouTube -> the video
   follow redirects (public addresses only); every step becomes an alias
 document = alias lookup, else new
 ```
 
 File names use `rev_id`, so two URLs can never write to one file (F2, F3).
 
-### Working now: arXiv and GitHub rules (`src/brain/acquire/address.py`)
+### Working now: arXiv, GitHub and YouTube rules (`src/brain/acquire/address.py`)
 
 `ingest`, `import`, `work`, `refresh` and `--url` use the same rules. A rule reads only the address. It gives the name of the source and the address to request.
 
@@ -136,6 +187,8 @@ File names use `rev_id`, so two URLs can never write to one file (F2, F3).
 |---|---|---|---|
 | arXiv paper | `/abs/`, `/pdf/` and `/html/` on `arxiv.org`, `www.` and `export.`, with or without a version or `.pdf`. Old numbers too: `math.GT/0309136` is `math/0309136`. | `https://arxiv.org/abs/<number>` | The PDF from `arxiv.org` |
 | GitHub file | `/blob/` and `/raw/` on `github.com`, and `raw.githubusercontent.com`, also with `refs/heads/` or `refs/tags/`. Upper and lower case in owner and repository are equal. | `https://github.com/<owner>/<repo>/blob/<ref>/<path>` | The file from `raw.githubusercontent.com` |
+
+| YouTube video | `watch?v=`, `embed`, `shorts` and `live` on `youtube.com` and `youtube-nocookie.com`, and `youtu.be`. Upper and lower case in the ID are different. | `https://www.youtube.com/watch?v=<ID>` | Nothing (section 2) |
 
 The new address replaces the old one before the network checks, also after a redirect. So robots.txt, the private address check, the rate and the size limit apply to the address that is really requested.
 
@@ -207,7 +260,7 @@ An extraction test compares the output with a stored reference for headings, cod
 
 - its title says that the page is gone, and it has fewer than 200 words
 - it has fewer than 25 words, with the words of links and without pictures
-- it is a YouTube page. `brain` cannot read captions yet, so it does not request these pages (BL-31).
+- it is a YouTube page. `brain` does not request these pages. The reason names the way with a captions file (section 2).
 
 `brain work --recheck` uses these rules on pages that were downloaded before. It requests and deletes nothing: the page stays in `raw/`, its state becomes `skipped`, and the search leaves it out. Pages that the user asked for or that the wiki uses are not touched. A member-only preview is not detected, because it has real sentences.
 
@@ -223,11 +276,56 @@ Rules come first. The model cost is zero until a document is `queued`.
 |---|---|
 | The user asked for this source | `queued` |
 | Same `subject` as an existing page, or a monitored document changed | `queued` (maintenance) |
-| Normative or primary source | `queued`, with a suggestion |
+| Normative or primary source | Not built: `brain` does not know the authority of a source. Use `queue_sites`. |
 | Bookmark with no link and under 40 words | `indexed` |
 | Everything else in a bulk import | `indexed` |
 
-`brain dashboards` writes `dashboards/knowledge.md` with the counts by state. Each source is in exactly one:
+### Working now: rules for stored sources (`src/brain/acquire/triage.py`)
+
+| Command | Effect |
+|---|---|
+| `brain triage run --dry-run` | Shows what the rules select, with the reason. Changes nothing. `--all` also shows the reason for each source that is not selected. |
+| `brain triage run` | Marks these sources as `queued`, and puts back the ones that the rules do not select any more |
+| `brain triage set queued\|indexed SOURCE…` | Your own choice. No rule changes it later. |
+
+**Nothing is synthesized by itself.** `queued` only means that the source waits for you and your agent.
+
+The first rule that fits gives the reason:
+
+| Order | Rule | Result |
+|---|---|---|
+| 1 | The address is below one of `index_sites` | `indexed` |
+| 2 | The address is below one of `queue_sites` | `queued` |
+| 3 | The title has one of `queue_words` as a whole word | `queued` |
+| 4 | A post with no link and under 40 words | `indexed` |
+| 5 | A wiki page names the address | `queued` |
+| 6 | At least `linked_from` other sources link to it | `queued` |
+| 7 | No rule fits | `indexed` |
+
+The settings are in `brain.toml`. These are the defaults:
+
+```toml
+[triage]
+queue_sites = []     # for example ["docs.python.org/3/library"]
+queue_words = []     # for example ["postgres"]
+index_sites = []
+linked_from = 3      # 0: rule 6 is off
+limit = 20
+```
+
+- At most `limit` sources wait because of a rule. What waits already stays first. Then come rules 2, 3, 5 and 6, then more links, then the newest. When one of them is in the wiki, the next `brain triage run` fills its place.
+- `example.org` also has `docs.example.org`. `example.org/docs` does not have `example.org/docs2`.
+- The rules never change a source that you ingested, that you chose, that is in the wiki, or whose text changed after the wiki used it.
+- An import of a new text does not end `queued`.
+- A page can have a title that fits `queue_words` on purpose. The effect is only a place in the list.
+- The rules run only when you or an agent starts the command.
+- If the database is lost and there is no backup, your choices are lost too.
+
+### Dashboards
+
+`brain dashboards` writes `dashboards/coverage.md`. For each site, and for each topic (a crawl, a course or a folder of an import), it shows how many sources are stored, selected, used in the wiki, waiting and failed, and how many are only an address. It shows the reasons of the failed downloads and of the selection. There are counts only, no percentages: they do not say what you know. A private source is counted in one row without its site, and a topic with a private source has no name.
+
+It also writes `dashboards/knowledge.md` with the counts by state. Each source is in exactly one:
 
 | State | Meaning |
 |---|---|
@@ -367,4 +465,4 @@ These numbers show speed only. Random vectors say nothing about relevance. The t
    - Links to X posts are recorded, never requested.
  It can stop and continue at any time.
 4. Failures are grouped by reason: login, script page, gone, robots.
-5. Triage marks a small set as `queued`. The user selects from the list. Nothing is synthesized automatically.
+5. `brain triage run` marks a small set as `queued` (section 5). The user selects from the list. Nothing is synthesized automatically.

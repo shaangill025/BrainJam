@@ -28,6 +28,8 @@ Limits per run: 15 pages and 3 new pages. The agent asks before it passes a limi
 | `brain wiki abort FILE…` | Saves the changes as a patch in the data folder, then puts back the last commit |
 | `brain wiki revert RUN` | Undoes one run with a new commit. If later work depends on it, nothing changes. The log keeps both entries. |
 | `brain wiki mark-agent COMMIT` | Says that an agent made this commit under the user's name |
+| `brain wiki split-index` | Divides a large index by domain ([10 §8](10-wiki-schema-and-vault-structure.md#8-indexmd-and-logmd-at-scale)) |
+| `brain wiki proposals`, `merge RUN`, `drop RUN` | For the work of unattended runs ([§3](#3-batch-synthesis)) |
 
 **What stops a commit**
 
@@ -36,10 +38,11 @@ Limits per run: 15 pages and 3 new pages. The agent asks before it passes a limi
 - Another commit that changed the same file during the run.
 - **A line of the user that would be lost or changed.** Git blame finds the author. A line is an agent's line only if its commit has a `Brain-Run` trailer or was marked. A line that only moved is not lost, and it stays protected after the move. Spacing and the `updated` date are ignored.
 - More than 15 pages or 3 new pages.
+- **New words of a `private` source**: a line that names one, or 8 or more words in a row that are also in one. Each model that reads the wiki sees them, and Git keeps them. Words that the page had before cause no question.
 
-The last two need the user's approval. The code for `--approve` belongs to exactly these changes: one more edit makes it invalid. `brain` cannot see who types it, so the agent must ask. The commit gets the trailer `Brain-Approved: yes`.
+The last three need the user's approval. The code for `--approve` belongs to exactly these changes: one more edit makes it invalid. `brain` cannot see who types it, so the agent must ask. The commit gets the trailer `Brain-Approved: yes`.
 
-**Limits.** If the agent and the user edit the same file during a run, the program cannot separate their lines. After `revert`, a restored line of the user counts as an agent's line. `wiki merge` is not built.
+**Limits.** If the agent and the user edit the same file during a run, the program cannot separate their lines. After `revert`, a restored line of the user counts as an agent's line. The comparison with private sources finds equal words. It does not find a summary in other words.
 
 ### Working now: the claim registry (`src/brain/wiki/claims.py`)
 
@@ -73,11 +76,59 @@ The text of a claim lives in its page. SQLite holds its state, its history and i
 | New concept that does not meet it | Mention it in a related page |
 | One normative source corrects a page | Update at once. No threshold applies. |
 
-## 3. Batch synthesis (optional, Phase 4)
+## 3. Batch synthesis
 
-An unattended run works on a Git worktree and a branch `proposal/<run>`. It has the `author` MCP profile, a cost limit and no network. It processes queued sources by topic. The user reviews the diff and runs `brain wiki merge <run>`, which checks the result again and registers the claims. A failed run leaves only the branch.
+**Working now** (`src/brain/wiki/proposal.py`, 2026-12-27). A run that nobody watches ends as a proposal. The user decides about it. `brain` starts no model: the user starts a host agent with the MCP profile `author` ([16 §5](16-agent-skills-and-mcp-contracts.md#5-mcp-server)). There is no other way to such a run, and no command for it.
 
-`brain work --synthesize` starts the host agent's command-line program that is set in `brain.toml`. It stops at a limit for sources and minutes, which `brain` controls itself. It also stops at a cost limit, if that program reports its token use. This start method is not tested yet.
+```mermaid
+flowchart LR
+  B[wiki_begin] --> W[Worktree and branch proposal/RUN] --> S[wiki_submit: all checks] --> P[Proposal waits]
+  P --> M[brain wiki merge: diff, all checks again] -->|the user agrees| C[Commit in the vault, claims in the registry]
+  P --> D[brain wiki drop: kept as a patch]
+```
+
+| Rule | How |
+|---|---|
+| The open vault does not change | The run works in `proposals/<run>` of the data folder. An attended run at the same time is not blocked. |
+| Only the work of the run counts | `brain` commits only files that the run wrote through the tools, with exactly that text. Other files, links, hooks and Git settings in the worktree have no effect. |
+| No copy of a source | The worktree contains only `wiki/`. A copy of `raw/` would survive `brain forget`. |
+| One start of the server is one run | A second `wiki_begin` is refused, so an agent cannot get new limits |
+| A run that did not end | `brain doctor` and `brain wiki proposals` show it. Nothing continues it. `drop` keeps its text as a patch. |
+
+**Limits.** They are in `[unattended]` of `brain.toml`. The server reads them once at its start. No tool and no change of the file during the run can raise them.
+
+| Setting | Default | What counts |
+|---|---|---|
+| `max_sources` | 5 | Each source that the run opens or newly cites. Results of a search do not count. |
+| `max_minutes` | 30 | From the start of the server |
+| `max_cost_usd` | 5 | One run |
+| `max_cost_usd_month` | 25 | All unattended runs that started in this month, also removed ones |
+| `usd_per_million_in`, `usd_per_million_out` | 4, 20 | The prices of your model. Set them. |
+
+After a limit for time or cost, only `wiki_submit` works, so finished work is not lost. 15 pages and 3 new pages are a fixed limit here.
+
+**The cost is an estimate.** `brain` sees only what passes through its tools. It counts 3 bytes as one token, and for each call it counts the complete text so far again, as a host without a cache pays it. It does not see hidden thinking, the prompt of the host, or work that uses no tool. Use the limit of the model provider also.
+
+**The merge.** `brain wiki merge RUN` works only for a person at a terminal. For a pipe, an agent or `--json` it shows the changes and changes nothing.
+
+1. It refuses while an attended run is open. It saves unsaved text of the user first.
+2. It tests that the branch is as the run left it, and that it changes only pages and index files in `wiki/`.
+3. It joins the changes with the present wiki, and does all checks on the result. A conflict or an error stops it.
+4. It shows the complete diff. The user types `merge`. If lines of the user would be lost, or there are new words of a private source, the user must type a code that belongs to exactly this result.
+5. It makes one commit. Only now the claims go into the registry. `brain wiki revert RUN` undoes it.
+
+If the wiki changes between step 4 and step 5, nothing is merged. A stop in the middle is completed by `brain doctor --repair` or by the next run.
+
+**What an unattended run cannot do**
+
+| Case | Answer |
+|---|---|
+| Name a private source in a new or changed line | `PRIVATE_SOURCE`, before the quote is checked. So the answer does not show if the words are right. |
+| Write words of a private source without its name | The agent is not told. The user sees a question at the merge. |
+| Write, change or remove a line with `[decision:: …]` | `USER_DECISION` |
+| Delete a page, write in `learning/`, or write the log | No tool. `brain` writes the entry in the log itself. |
+
+`brain work --synthesize`, which would start a host program by itself, is not built.
 
 ## 4. Query promotion
 
@@ -131,7 +182,7 @@ These rules stop direct loops. They do not stop an external website that repeats
 
 The rule sees only the form. It also reports introductions and conclusions that need no source. It does not see a second sentence without a source beside a sentence that has one, and it does not know if a quote supports the statement (S02).
 
-**How a quote is compared** (`src/brain/core/quotes.py`). The text of the revision must equal its recorded hash. Then the words must be there in the same order, with the same letters and punctuation. Only spacing, link targets, bold marks, code marks and the `>` at a line start may differ. If the words are not there, the check shows the closest passage, but never from a private source. `brain quote REVISION "TEXT"` tests one quote and gives its page or section. The check shows that a quote is real. It does not show that the quote supports the statement (S02).
+**How a quote is compared** (`src/brain/core/quotes.py`). The text of the revision must equal its recorded hash. Then the words must be there in the same order, with the same letters and punctuation. Only spacing, link targets, bold marks, code marks and the `>` at a line start may differ. If the words are not there, the check shows the closest passage, but never from a private source. `brain quote` does this only with `--private`. `brain quote REVISION "TEXT"` tests one quote and gives its page or section. The check shows that a quote is real. It does not show that the quote supports the statement (S02).
 
 For a derivation, judgment, hypothesis, observation or experiment, the code tests only the class name. A person or an agent must read the reasons.
 

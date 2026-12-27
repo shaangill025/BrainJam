@@ -45,11 +45,11 @@ Checked on 2026-12-27 with Codex CLI 0.162.1 on macOS and against the official p
 
 | File | Without a question | Asks you each time | Stopped |
 |---|---|---|---|
-| [`kb-query`](codex/kb-query.config.toml) | Read the vault, `brain quote`, `wiki status` and `check` | All other `brain` commands, patches, each request to leave the sandbox | Changes by shell commands, network, files outside the vault, web search |
+| [`kb-query`](codex/kb-query.config.toml) | Read the vault, `brain wiki status` and `check` | All other `brain` commands, patches, each request to leave the sandbox | Changes by shell commands, network, files outside the vault, web search |
 | [`kb-ingest`](codex/kb-ingest.config.toml) | The same, and changes in `wiki/` | The same, and patches outside `wiki/` | The same, but not in `wiki/` |
 | [`tutor`](codex/tutor.config.toml) | The same as `kb-query`, and files in `/tmp/brain-tutor/` | The same as `kb-query`, also each answer that it stores | The same as `kb-query` |
 
-[`brain.rules`](codex/brain.rules) belongs to all three. It also stops `init`, `migrate`, `backup`, `restore`, `rebuild`, `doctor`, `dashboards` and `mcp`.
+[`brain.rules`](codex/brain.rules) belongs to all three. It also stops `init`, `migrate`, `backup`, `restore`, `rebuild`, `doctor`, `dashboards`, `mcp`, `wiki merge` and `wiki drop`.
 
 ### Use one
 
@@ -61,7 +61,7 @@ Checked on 2026-12-27 with Codex CLI 0.162.1 on macOS and against the official p
 
 ### What is different from Claude Code
 
-- **`brain search` asks each time.** A rule sees only the start of a command, so it cannot find `--private` at the end. Do not choose "do not ask again" for it: that also permits `--private`. If the questions are too many, use the [MCP profile `read`](../mcp/README.md), which shows no private text by default. It was not tested with Codex.
+- **`brain search`, `read` and `quote` ask each time.** A rule sees only the start of a command, so it cannot find `--private` at the end. Do not choose "do not ask again" for them: that also permits `--private`. If the questions are too many, use the [MCP profile `read`](../mcp/README.md), which shows no private text by default. It was not tested with Codex.
 - **A yes to a command that leaves the sandbox has no limit.** Read the complete command.
 - Do not add a `deny` line for a folder. In this version, one such line keeps also the permitted `brain` commands in the sandbox, and then they fail. The files here name what is open. All other files of your account are closed.
 - The limits in the first list of "What the rules do not do" are the same here.

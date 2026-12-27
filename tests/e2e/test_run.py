@@ -55,6 +55,14 @@ class Wiki:
         name = self.edit(f"concepts/p{n}.md", page(n, body))
         return self.run("commit", "-m", f"add p{n}", name, self.index(f"p{n}"), self.log(f"p{n}"), *args)
 
+    def agreed(self, n, body, *args):
+        """A page with new words of a private source, which the user must approve."""
+        self.begin("ingest")
+        files = self.edit(f"concepts/p{n}.md", page(n, body)), self.index(f"p{n}"), self.log(f"p{n}")
+        r = self.run("commit", "-m", f"add p{n}", *files, *args, code=2)
+        assert r["stopped_by"] == "approval" and {q["about"] for q in r["questions"]} == {"private_text"}
+        return self.run("commit", "-m", f"add p{n}", *files, *args, "--approve", r["approval"])
+
     def human(self, name, text):
         (self.b.vault / name).write_text(text)
         self.b.git("add", "-A")

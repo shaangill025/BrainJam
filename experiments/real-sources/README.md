@@ -19,6 +19,7 @@ Claude Opus 5.6 answered the 40 questions once, in five new agents. The set and 
 - In several of the 10 answers without a source, the agent also gave a value from its general knowledge, and said so. The skill permits this. No test checks these values.
 - The access times show that no agent opened the file with the questions or the file with the expected values.
 - With 0 errors in 30, the true rate of errors can still be up to 10%. With 0 in 10, up to 26%. This would need independent questions, and they are not independent.
+- After the runs, a merge changed a few lines of the skills (large index, order of work). The result is for the text before, whose checksum is in the results.
 - **The agents started in a session of this repository.** The host can show them its rules, the branch name and the last commit titles. One title says "Fix 40 questions to 20 public pages, with the pass rule". It has no answer in it.
 
 ## The list

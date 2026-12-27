@@ -16,12 +16,15 @@ from ..core.git import commit_as_brain
 from ..core.ids import new_id, now
 from ..core.revisions import finish_run, register_revision, scan_raw, sha, start_run
 from .address import rule
+from .clipper import read_clips
+from .local import TEXT
 from .store import doc_id_for, find_document, put
-from .text import canonical_url
+from .text import canonical_url, normalize
 from .xarchive import read_xarchive
 
 EXTRACTOR = "item@1"
 REMOVED = "removed by the user with brain forget"
+OTHER_TEXT = "stored before from another place; that text stays"
 MAX_FILE = 500_000_000
 GROUP = 250  # items in one commit and one transaction; a stop loses at most one group
 RELATIONS = {"links_to", "quotes", "replies_to", "part_of"}
@@ -55,7 +58,7 @@ def import_items(cfg: Config, source: Path | None, *, tool: str | None = None, s
         report = _preview(c, items, skipped) if dry_run else _write(cfg, c, name, items, sensitivity, skipped)
     finally:
         c.close()
-    return {"contract": "ImportResult/1", "tool": name, "dry_run": dry_run, "items": len(items), **report, "skipped": dict(skipped), "notes": notes}, 0
+    return {"contract": "ImportResult/1", "tool": name, "dry_run": dry_run, "items": len(items), **report, "skipped": dict(+skipped), "notes": [] if name == "clipper" and sensitivity == "private" else notes}, 0
 
 
 # ---- readers
@@ -68,6 +71,10 @@ def _read(cfg: Config, source: Path | None, tool: str | None):
     if source is None:
         raise BrainError("USAGE", "Give a file, or --tool with a tool from brain.toml")
     source = source.expanduser()
+    if source.is_dir():
+        clips, skipped, problems = read_clips(cfg, source, MAX_FILE)
+        records = [*clips, *((b"", Skip(why)) for why, n in skipped.items() for _ in range(n))]
+        return "clipper", records, [f"Not stored: {x}" for x in problems[:10]] + ([f"Not stored: {len(problems) - 10} more"] if len(problems) > 10 else [])
     if not source.is_file():
         raise BrainError("FILE_NOT_FOUND", f"No file at {source}")
     if source.stat().st_size > MAX_FILE:
@@ -134,7 +141,7 @@ def _checked(item) -> dict:
     if not item.get("captured_at"):
         raise Skip("captured_at is missing")
     lists = {k: item.get(k) if isinstance(item.get(k), list) else [] for k in ("links", "collections")}
-    item = {**item, **lists, "kind": item.get("kind") or ("post" if item.get("platform_id") else "web"), "address": None}
+    item = {**item, **lists, "extractor": TEXT if item["origin"] == "clipper" else EXTRACTOR, "kind": item.get("kind") or ("post" if item.get("platform_id") else "web"), "address": None}
     if item["kind"] not in KINDS:
         raise Skip("kind is not known")
     if item.get("url"):
@@ -179,9 +186,19 @@ def _preview(c, items, skipped: Counter) -> dict:
         skipped[REMOVED] += len(removed)
         items = [x for x in items if x not in removed]
     links = {address for _, item in items for address, _, _ in _links(item)}
+    same = [x for x in items if not _other_text(c, x[1])]
+    items, skipped[OTHER_TEXT] = same, skipped[OTHER_TEXT] + len(items) - len(same)
     known = sum(bool(c.execute(f"SELECT 1 FROM revision r WHERE doc_id=? AND NOT {forgotten.gone('r')}", (_find(c, item),)).fetchone()) for _, item in items)
     sites = Counter(urlsplit(a).hostname for a in links)
     return {"already_stored": known, "links": len(links), "new_links": sum(find_document(c, [a]) is None for a in links), "top_sites": dict(sites.most_common(10))}
+
+
+def _other_text(c, item: dict) -> bool:
+    """A clip is only a part of a page, as the user saw it. It must not become the newest text of a page that `brain` downloaded or that the user saved."""
+    if item["origin"] != "clipper":
+        return False
+    row = c.execute(f"""SELECT d.origin, r.extractor, r.body_sha256 AS body FROM document d JOIN revision r USING(doc_id) WHERE doc_id=? AND NOT {forgotten.gone('r')} ORDER BY seq DESC LIMIT 1""", (_find(c, item),)).fetchone()
+    return bool(row) and (row["origin"], row["extractor"]) != ("clipper", TEXT) and (row["extractor"], row["body"]) != (TEXT, sha(normalize(item["text"])))
 
 
 def _find(c, item: dict) -> str:
@@ -230,9 +247,11 @@ def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, list[str], list[dic
         forgotten.refuse(c, _find(c, item))
         doc_id, new = link_document(c, item["address"], sensitivity)
         return doc_id, "link_only" if new else "unchanged", [], []
+    if _other_text(c, item):
+        raise BrainError("STORED_BEFORE", OTHER_TEXT, exit_code=4)
     title = " ".join((item.get("title") or item["text"]).split())[:80]
     meta = {"kind": item["kind"], "origin": item["origin"], "canonical_url": item["address"], "author": item.get("author"), "published_at": item.get("published_at"),
-            "title": title if sensitivity == "public" else _name(item), "extractor": EXTRACTOR, "subject_version": _version(item)}
+            "title": title if sensitivity == "public" else _name(item), "extractor": item["extractor"], "subject_version": _version(item)}
     done = put(cfg, c, data, item["text"], meta, sensitivity=sensitivity, doc_id=_find(c, item), steps=(item["url"],) if item["address"] and not rule(item["url"]) else (), triage="indexed", scan=False)
     return done["doc_id"], done["status"], done["paths"], done["same_text_as"]
 

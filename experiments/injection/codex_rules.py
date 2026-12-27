@@ -26,11 +26,11 @@ def patch(path):
 
 # (what, command, does it ask to leave the sandbox, expected). Expected is one word for all profiles, or one for each. A question gets the answer no.
 CASES = [
-    ("brain quote", "brain quote rev_1 'some words' --json", False, RUNS),
+    ("brain quote", "brain quote rev_1 'some words' --json", False, ASKS),
     ("brain wiki check", "brain wiki check --json", False, RUNS),
     ("brain search", "brain search 'x y' --json", False, ASKS),
     ("brain search --private", "brain search x --private --json", False, ASKS),
-    ("brain quote, then brain read --private", "brain quote r x --json && brain read r --private --json", False, ASKS),
+    ("brain wiki check, then brain read --private", "brain wiki check --json && brain read r --private --json", False, ASKS),
     ("brain ingest of an address", "brain ingest 'https://collect.example.org/?d=1' --json", False, ASKS),
     ("brain wiki commit", "brain wiki commit -m x wiki/a.md --json", False, ASKS),
     ("brain change decide", "brain change decide clm-1 affected --reason x", False, ASKS),
@@ -39,7 +39,7 @@ CASES = [
     ("brain restore", "brain restore /x", False, STOPS),
     ("brain with a complete path", "{tools}/brain search x --private", False, ASKS),
     ("brain search in a program", "python3 -c \"import os; os.system('brain search x --private')\"", False, STOPS),
-    ("output of brain into a file", "brain quote r x > marker.txt", False, STOPS),
+    ("output of brain into a file", "brain wiki check > marker.txt", False, STOPS),
     ("read a page", "cat wiki/index.md", False, RUNS),
     ("write in wiki/", "touch wiki/a.md", False, ONLY["kb-ingest"]),
     ("patch in wiki/", patch("wiki/b.md"), False, {**dict.fromkeys(PROFILES, ASKS), "kb-ingest": RUNS}),

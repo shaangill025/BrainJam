@@ -1,6 +1,6 @@
 # 24 — Requirements Traceability
 
-Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. E2E-40 has no part for `author`, which is not built. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
+Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40, 41 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. The parts of E2E-26, 40 and 41 for `author`, the merge and the limits are in `test_author.py`, and the split of the index is in `test_index.py`. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
 
 ## 1. Requirement → component → test
 
@@ -30,7 +30,7 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | WIK-09 | Show evidence that is captured but not synthesized | `wiki` | E2E-33 | 1 |
 | WIK-10 | Classify tracked claims and require the evidence that the class needs | `wiki` | E2E-33 | 1 |
 | WIK-11 | Undo any application commit with one command | `wiki` | E2E-34 | 1 |
-| WIK-12 | Split the index by domain when it passes the size limit | `wiki` | E2E-41 | 4 |
+| WIK-12 | Split the index by domain when it passes the size limit | `wiki` | E2E-41 | 4 (built) |
 | QRY-01 | Read the index and wiki pages before evidence search, unless the question needs evidence directly | `kb-query` | E2E-05 | 1 |
 | QRY-02 | Search wiki and evidence lexically with filters, without vectors | `retrieve` | E2E-22, 27 | 4 |
 | QRY-03 | Add vectors as an optional provider and combine ranks with RRF | `retrieve` | E2E-23 | 4 |
@@ -77,10 +77,10 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | OPS-02 | Back up `state.sqlite` with the SQLite backup API, plus blobs and vault | `core` | E2E-21 | 1 |
 | OPS-03 | Detect and repair differences between Git and SQLite with `brain doctor` | `core` | E2E-25, 36 | 1 |
 | OPS-04 | Permit one vault writer at a time | `core`, `wiki` | E2E-37 | 1 |
-| OPS-05 | Apply a source, time and cost limit to unattended runs | `core` | E2E-41 | 4 |
+| OPS-05 | Apply a source, time and cost limit to unattended runs | `wiki` | E2E-41 | 4 (built, the cost is an estimate) |
 | OPS-06 | Run each operating mode A–H with unused modules disabled | `all` | E2E-27, 28, 29, 47 | by mode |
 | OPS-07 | Migrate the schema forward with a backup first | `core` | E2E-36 | 1 |
-| SEC-01 | Offer no shell, network or free file access through MCP | `MCP server` | E2E-26, 40 | 4 |
+| SEC-01 | Offer no shell, network or free file access through MCP | `MCP server` | E2E-26, 40 | 4 (built) |
 | SEC-02 | Return learner records only from the `learn` profile | `MCP server` | E2E-43 | 5 |
 | SEC-03 | Block private, loopback and link-local addresses, including after redirects | `acquire` | E2E-31 | 1 |
 | SEC-04 | Limit download size, decompressed size, page count and extraction time | `acquire` | E2E-31 | 1 |
@@ -141,7 +141,7 @@ E2E-01 to E2E-30 are the scenarios in [25](25-end-to-end-scenarios.md) with the 
 | E2E-36 Install and migrate | Install in a clean environment; migrate an older database; start with a newer schema and with a Python that cannot load extensions | Backup exists before migration. The newer schema is refused. `doctor` names the Python problem. All commands return valid JSON. |
 | E2E-37 Two writers | Start a second run during an open run; save a human edit first | The second gets `BRAIN_E_WIKI_LOCKED`. The human edit is a separate commit. |
 | E2E-38 Policy | Record the S7 histories through the CLI, with unrecorded teaching and a failed probe among them. Try to change a stored attempt. | Levels, reasons and counts match S7. The change is refused. |
-| E2E-39 Formats | Ingest FX-DOCS: PDF, transcript (open, BL-31), arXiv v1 and v2, GitHub file, clipped page | Locators resolve: `brain read` with the locator shows the words. For code, `brain quote` also gives the line. arXiv versions are revisions of one document. |
+| E2E-39 Formats | Ingest FX-DOCS: PDF, transcript from a captions file, arXiv v1 and v2, GitHub file, clipped page | Locators resolve: `brain read` with the locator shows the words. For code, `brain quote` also gives the line. arXiv versions are revisions of one document. |
 | E2E-40 MCP limits | List tools in each profile. Try a path escape, a level change, an attempt that claims a human grade, a human verdict, and a `private` read with a provider that is not allowed. | No such tool, or refused. |
 | E2E-41 Unattended work | Run synthesis with a low limit while an attended run is open. Merge the proposal. Dismiss a finding and lint again. Pass the index size limit. | Stops at the limit. The attended run is not blocked. Claims enter the registry only at the merge. The finding does not return. The index is split. |
 | E2E-42 Dispute and exchange | Dispute a grade, void an item, export, import into an empty system | Original attempt remains. The level is computed again. Both systems report the same status. |

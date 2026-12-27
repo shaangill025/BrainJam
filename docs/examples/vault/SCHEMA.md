@@ -68,5 +68,5 @@ If the meaning changes, write a new claim with `[supersedes:: clm-…]`. Keep th
 
 ## 8. Index and log **[enforced]**
 
-- `wiki/index.md` lists each page once: `- [[file|Title]] — summary (type, date)`.
+- `wiki/index.md` lists each page once: `- [[file|Title]] — summary (type, date)`. If it links to files in `wiki/index/`, the pages of a domain are in the file of this domain: read it, and put the line of a new page there.
 - `wiki/log.md` gets one new entry at the end: `## [YYYY-MM-DD] op | title`.

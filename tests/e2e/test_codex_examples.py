@@ -40,7 +40,7 @@ def test_each_command_of_brain_has_a_rule_and_private_text_never_comes_without_a
     assert len(commands) > 60 and {"search", "wiki commit", "learner attempt add"} <= set(commands)
     got = {c: decision(rules, ["brain", *c.split()]) for c in commands}
     assert not [c for c, d in got.items() if d is None]
-    assert {c for c, d in got.items() if d == "allow"} == {"quote", "wiki status", "wiki check"}
+    assert {c for c, d in got.items() if d == "allow"} == {"wiki status", "wiki check"}
     assert not [c for c, text in commands.items() if "--private" in text and got[c] == "allow"]
     assert "forbidden" == got["restore"] == got["mcp"] and got["forget"] == got["ingest"] == got["change decide"] == "prompt"
     for r in rules:
