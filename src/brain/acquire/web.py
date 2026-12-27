@@ -6,7 +6,7 @@ from ..core import db, forgotten
 from ..core.config import Config
 from .address import code_language, rule
 from .convert import convert_html, convert_pdf
-from .fetch import Fetcher, Refused
+from .fetch import HTML, Fetcher, Refused
 from .local import CODE, PDF, TEXT, split_properties
 from .store import find_document, refuse, store
 from .text import canonical_url
@@ -23,8 +23,10 @@ def ingest_url(cfg: Config, url: str, **options) -> tuple[dict, int]:
         return refuse(cfg, asked, e.status, e.reason), 3
 
 
-def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None) -> dict:
-    """Raises Refused if there is no page to store. `known` is the stored document that is fetched again."""
+def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None,
+                    permit=None, learn=None) -> dict:
+    """Raises Refused if there is no page to store. `known` is the stored document that is fetched again. For a crawl: `permit` is asked before each
+    request, and `learn` gets the page and its links before the page is stored."""
     asked = canonical_url(url)
     if not known:
         _refuse_forgotten(cfg, [canonical_url(url, rules=False), asked])
@@ -32,12 +34,10 @@ def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, auth
         raise Refused("failed", reason)
     # A stored document is asked for by its name, so a paper gives its newest version. Before the rules, brain stored the web page around a
     # paper or a file. What the site said about the age of that page is not true for the file.
-    page = fetcher.get(asked if known and rule(asked) else url.strip(), None if known and rule(asked) and _is_html(cfg, known["doc_id"]) else known)
+    page = fetcher.get(asked if known and rule(asked) else url.strip(), None if known and rule(asked) and _is_html(cfg, known["doc_id"]) else known, permit=permit)
     if reason := video(page.url):  # a short address can lead there
         raise Refused("failed", reason)
-    if LOGIN.search(urlsplit(page.url).path) and not LOGIN.search(urlsplit(url).path):
-        raise Refused("auth_gated", "The site sent a login page. Save the page yourself and ingest the file.")
-    found, extractor, natural = _read(page, cfg)
+    found, extractor, natural = _learn(page, cfg, url, learn)
     final = canonical_url(page.url)
     source = rule(page.url)
     if source and source.paper and not subject_version:
@@ -51,6 +51,28 @@ def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, auth
     where = known["url"] if known and final == asked else final
     return {"url": where, **store(cfg, page.data, found["body"], meta, sensitivity=sensitivity, steps=(asked, *steps), etag=None if fixed else page.etag,
                                   last_modified=None if fixed else page.last_modified, triage=triage, contents=found.get("outline"), asked=url, doc_id=known["doc_id"] if known else None)}
+
+
+def look(cfg: Config, url: str, fetcher: Fetcher, permit, learn) -> None:
+    """Read the links of a page for a dry run. Nothing is stored. Raises Refused for the same reasons as `fetch_and_store`, as far as they show in a
+    web page. Another file is not downloaded."""
+    page = fetcher.get(url, permit=permit, pages_only=True)
+    if page.content_type in HTML:
+        _learn(page, cfg, url, learn)
+    else:
+        learn(page, [])
+
+
+def _learn(page, cfg: Config, url: str, learn) -> tuple[dict, str, str]:
+    if LOGIN.search(urlsplit(page.url).path) and not LOGIN.search(urlsplit(url).path):
+        raise Refused("auth_gated", "The site sent a login page. Save the page yourself and ingest the file.")
+    if not learn:
+        return _read(page, cfg)
+    links = []
+    try:
+        return _read(page, cfg, links)
+    finally:  # a page without useful text can still be a list of links
+        learn(page, links)
 
 
 def _refuse_forgotten(cfg: Config, names: list[str]) -> None:
@@ -78,7 +100,7 @@ def _is_html(cfg: Config, doc_id: str) -> bool:
         c.close()
 
 
-def _read(page, cfg: Config) -> tuple[dict, str, str]:
+def _read(page, cfg: Config, links: list | None = None) -> tuple[dict, str, str]:
     """Return (text and details, extractor, kind)."""
     start = page.data[:1000].lstrip().lower()
     if start.startswith(b"%pdf") or page.content_type == "application/pdf":
@@ -89,8 +111,8 @@ def _read(page, cfg: Config) -> tuple[dict, str, str]:
     if source and page.content_type.startswith("text/") and (language := code_language(page.url)):
         return _code(page, language), CODE, "repo"
     natural = "repo" if source else "web"
-    if page.content_type in ("text/html", "application/xhtml+xml") or start.startswith((b"<!doctype html", b"<html")):
-        found = convert_html(page.data, page.url, page.charset)
+    if page.content_type in HTML or start.startswith((b"<!doctype html", b"<html")):
+        found = convert_html(page.data, page.url, page.charset, links)
         if reason := problem(found["title"], found["body"]):
             raise Refused("failed", reason)
         return found, found["extractor"], natural

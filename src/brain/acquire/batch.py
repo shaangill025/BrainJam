@@ -212,7 +212,7 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
                 twins += [{"doc_id": doc_id, "same_as": same[0]["doc_id"]}] if same and status != "unchanged" else []
                 paths += stored  # also an unchanged file: a stopped run can leave it outside Git
                 for address, relation, context in _links(item):
-                    target, new = _link_document(c, address, sensitivity)
+                    target, new = link_document(c, address, sensitivity)
                     counts["new_links"] += new
                     if target != doc_id:
                         c.execute("INSERT INTO document_link VALUES(?,?,?,?) ON CONFLICT DO NOTHING", (doc_id, target, relation, context))
@@ -228,7 +228,7 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
 def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, list[str], list[dict]]:
     if not (item.get("text") or "").strip():
         forgotten.refuse(c, _find(c, item))
-        doc_id, new = _link_document(c, item["address"], sensitivity)
+        doc_id, new = link_document(c, item["address"], sensitivity)
         return doc_id, "link_only" if new else "unchanged", [], []
     title = " ".join((item.get("title") or item["text"]).split())[:80]
     meta = {"kind": item["kind"], "origin": item["origin"], "canonical_url": item["address"], "author": item.get("author"), "published_at": item.get("published_at"),
@@ -237,14 +237,14 @@ def _one(cfg, c, data, item, sensitivity) -> tuple[str, str, list[str], list[dic
     return done["doc_id"], done["status"], done["paths"], done["same_text_as"]
 
 
-def _link_document(c, address: str, sensitivity: str) -> tuple[str, bool]:
+def link_document(c, address: str, sensitivity: str, job: bool = True) -> tuple[str, bool]:
     """A linked page is a document from the start. It has no kind and no revision until it is fetched."""
     found = find_document(c, [address])
     if found:
         return found, False
     doc_id = doc_id_for(address)
     c.execute("INSERT INTO document(doc_id,origin,canonical_url,sensitivity,captured_at) VALUES(?,'link',?,?,?)", (doc_id, address, sensitivity, now()))
-    if not doc_id.startswith("x_"):  # X does not permit automatic requests, so such a job could never succeed
+    if job and not doc_id.startswith("x_"):  # X does not permit automatic requests, so such a job could never succeed
         c.execute("INSERT INTO job(stage,target_id,input_key,updated_at) VALUES('fetch',?,'first',?) ON CONFLICT DO NOTHING", (doc_id, now()))
     return doc_id, True
 

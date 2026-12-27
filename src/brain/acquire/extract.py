@@ -57,7 +57,33 @@ def release_labels(soup) -> bool:
     return bool(labels)
 
 
-def extract(data: bytes, base: str, charset: str | None) -> dict:
+def find_links(soup, base: str) -> list[list]:
+    """[address, section, words, in a menu, closed for robots] for each link, in the order of the page. The section is the headings above the
+    link, without the title of the page. A link inside a heading belongs to the section around it. A menu has only the headings that are in it."""
+    closed = lambda text: bool(re.search(r"\b(nofollow|none)\b", " ".join(text) if isinstance(text, list) else text or "", re.I))
+    whole = any(closed(t.get("content")) for t in soup.find_all("meta", attrs={"name": re.compile("^robots$", re.I)}))
+    menu = lambda t: t.find_parent(lambda p: p.name in ("nav", "aside", "footer") or p.get("role") == "navigation" or p.name == "header" and not p.find_parent(["main", "article", "section"]))
+    found, places = [], {}
+    for t in soup.find_all([*HEADINGS, "a", "iframe"]):
+        place = menu(t)
+        above = places.get(id(place), [])
+        if t.name in HEADINGS:
+            level = int(t.name[1])
+            places[id(place)] = [x for x in above if x[0] < level] + [(level, words(t)[:100])]
+        elif (target := t.get("href" if t.name == "a" else "src")) and len(target) < 2000 and len(found) < 5000:
+            own = t.find_parent(HEADINGS)
+            section = " > ".join(text for level, text in above if level > 1 and text and not (own and level >= int(own.name[1])))
+            picture = t.find("img", alt=True)
+            label = words(t) or t.get("aria-label") or t.get("title") or picture and picture["alt"] or ""
+            try:
+                address = urljoin(base, target.strip())
+            except ValueError:
+                continue
+            found.append([address, section, " ".join(label.split())[:150], place is not None, whole or closed(t.get("rel"))])
+    return found
+
+
+def extract(data: bytes, base: str, charset: str | None, links: bool = False) -> dict:
     soup = BeautifulSoup(data, "html.parser", from_encoding=charset or None)
     meta = lambda *names: next((t["content"].strip() for n in names for t in soup.find_all("meta", attrs={"content": True}) if n in (t.get("name"), t.get("property")) and t["content"].strip()), None)
     title = meta("og:title") or (words(soup.title) if soup.title else None)
@@ -66,6 +92,7 @@ def extract(data: bytes, base: str, charset: str | None) -> dict:
         (e := soup.find(id=i)) and not words(e) for i in ("root", "app", "__next", "__nuxt"))
     if tag := soup.find("base", href=True):
         base = urljoin(base, tag["href"])
+    around = {"links": find_links(soup, base)} if links else {}  # before the menus are removed
     labels = release_labels(soup)
     for t in soup.find_all(DROP):
         t.decompose()
@@ -86,5 +113,5 @@ def extract(data: bytes, base: str, charset: str | None) -> dict:
     gate = "auth_gated" if password and len(text) < 1500 else "needs_js" if len(text) < 200 and shell else None if text else "failed"
     if not title and (h := main.find("h1")):
         title = words(h)
-    return {"gate": gate, "extractor": "html@2" if labels else "html@1", "title": title, "author": meta("author"), "published_at": meta("article:published_time", "date"),
+    return {**around, "gate": gate, "extractor": "html@2" if labels else "html@1", "title": title, "author": meta("author"), "published_at": meta("article:published_time", "date"),
             "body": squeeze(Converter().convert_soup(main))}

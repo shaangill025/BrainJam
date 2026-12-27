@@ -24,6 +24,17 @@ class Source:
     def __init__(self, body: str):
         self.body, self.forms = body, {}
 
+    def line(self, quote: str) -> int | None:
+        """The number of the line where the quote starts. The first line has the number 0, so in a code block it is the line of the file."""
+        for clean in (_flat, plain):
+            words, length = clean(quote), 0
+            at = self._form(clean).find(words) if words else -1
+            for n, line in enumerate(self.body.split("\n") if at >= 0 else []):
+                length += len(flat) + 1 if (flat := clean(line)) else 0
+                if length > at:
+                    return n
+        return None
+
     def _form(self, clean):
         if clean not in self.forms:
             self.forms[clean] = clean(self.body)
@@ -82,7 +93,16 @@ def verify(cfg, rev_id: str, quote: str) -> dict:
     from .revisions import read_revision
     if not re.fullmatch(r"[a-z]+_[A-Za-z0-9]+\.r\d+", rev_id):
         raise BrainError("REVISION_UNKNOWN", f"{rev_id[:80]} is not a revision ID", "Example: res_d971caabd13a.r1")
-    source = Source(read_revision(cfg.vault, cfg.data, rev_id)[1])
+    meta, body = read_revision(cfg.vault, cfg.data, rev_id)
+    source = Source(body)
     locator = source.find(quote)
+    place = {"line": source.line(quote) + _empty_start(cfg, meta)} if locator and str(meta.get("extractor")).startswith("code@") else {}
     return {"contract": "EvidenceRef/1", "rev_id": rev_id, "quote": quote, "found": locator is not None, "long_enough": check_length(quote),
-            **({"locator": locator} if locator else {"closest": source.closest(quote)})}
+            **({"locator": locator, **place} if locator else {"closest": source.closest(quote)})}
+
+
+def _empty_start(cfg, meta: dict) -> int:
+    """Empty lines at the start of a file are not in the stored text, but they count for the number of a line."""
+    kept = cfg.data / f"blobs/{meta['blob_sha256'][:2]}/{meta['blob_sha256']}"
+    data = kept.read_bytes().replace(b"\r\n", b"\n") if kept.is_file() else b""
+    return len(data) - len(data.lstrip(b"\n"))

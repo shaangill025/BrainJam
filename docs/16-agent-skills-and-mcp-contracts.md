@@ -58,7 +58,7 @@ All commands accept `--json`.
 brain init [--vault DIR] [--existing] | doctor [--repair] | migrate | backup | restore | rebuild | export
 brain forget SOURCE [--allow] [--private]        (the removal: only the user, in a terminal)
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--kind K] [--sensitivity L]
-brain crawl <seed> --scope … [--dry-run]
+brain crawl [ADDRESS] [--dry-run] [--course] [--prefix P] [--also A] [--depth N] [--max-pages N] [--max-mb N] [--queries] [--private]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
 brain change effect [CLAIM]
 brain digest [--days N] [--private]

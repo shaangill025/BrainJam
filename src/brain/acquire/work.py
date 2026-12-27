@@ -15,6 +15,7 @@ from ..core.config import Config
 from ..core.errors import BrainError
 from ..core.ids import now
 from ..core.revisions import read_revision
+from . import crawl
 from .fetch import Fetcher, Refused
 from .store import refuse
 from .useful import problem, video
@@ -38,7 +39,7 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
         if retry_failed:
             c.execute("UPDATE job SET status='pending', attempts=0, not_before=NULL WHERE stage='fetch' AND status='dead'")
         sites = _ready(c)
-        started = 0
+        started, listed = 0, {j["job_id"] for q in sites.values() for j in q}
         while True:
             while sites and len(running) < SITES and not stop:
                 if time.monotonic() >= end or limit is not None and started >= limit:
@@ -81,6 +82,12 @@ def work(cfg: Config, *, max_minutes: float = 60, limit: int | None = None, retr
                 if trouble[host] >= 3 or again and "429" in reason:  # the site has a problem or asks for less
                     paused.add(host)
                     sites.pop(host, None)
+                if crawl.is_crawl(job) and stopped == "nothing is ready" and not stop:  # the page can have links to more pages
+                    for name, queue in _ready(c).items():
+                        new = [j for j in queue if j["job_id"] not in listed]
+                        listed |= {j["job_id"] for j in new}
+                        if new and name not in paused:
+                            sites.setdefault(name, deque()).extend(new)
                 progress(f"{sum(counts.values())} done, {sum(map(len, sites.values()))} to do: {outcome} {job['url'][:100]}")
     finally:
         pool.shutdown(wait=True)
@@ -124,7 +131,7 @@ def recheck(cfg: Config) -> tuple[dict, int]:
 
 def _ready(c) -> dict[str, deque]:
     sites = {}
-    for r in c.execute(f"""SELECT job_id, doc_id, canonical_url AS url, sensitivity, attempts FROM job JOIN document ON doc_id=target_id
+    for r in c.execute(f"""SELECT job_id, input_key, doc_id, canonical_url AS url, sensitivity, attempts FROM job JOIN document ON doc_id=target_id
                            WHERE {READY} ORDER BY attempts, job_id""", {"now": now()}):
         sites.setdefault(urlsplit(r["url"]).hostname, deque()).append(dict(r))
     return sites
@@ -155,7 +162,8 @@ def _one(cfg: Config, fetcher: Fetcher, job: dict) -> tuple[dict, str, str, bool
     """Runs in a thread. Returns (job, status, reason, try again, no answer from the site)."""
     private = job["sensitivity"] != "public"
     try:
-        done = fetch_and_store(cfg, job["url"], fetcher, title=job["doc_id"] if private else None, sensitivity=job["sensitivity"], triage="indexed")
+        more = crawl.options(cfg, fetcher, job) if crawl.is_crawl(job) else {"triage": "indexed"}
+        done = fetch_and_store(cfg, job["url"], fetcher, title=job["doc_id"] if private else None, sensitivity=job["sensitivity"], **more)
         job |= {"stored_as": done["doc_id"], "same_text_as": done["same_text_as"][0]["doc_id"] if done["same_text_as"] else None}
         return job, done["status"], "", False, False
     except Refused as e:
