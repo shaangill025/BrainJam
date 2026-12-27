@@ -1,0 +1,66 @@
+{
+ "questions": 30,
+ "pages": 9,
+ "sources": 99,
+ "count page@5": {
+  "found": 16,
+  "of": 16,
+  "missed": []
+ },
+ "count source@1": {
+  "found": 17,
+  "of": 27,
+  "missed": [
+   "q04",
+   "q08",
+   "q13",
+   "q16",
+   "q20",
+   "q30",
+   "q34",
+   "q36",
+   "q38",
+   "q40"
+  ]
+ },
+ "count source@10": {
+  "found": 27,
+  "of": 30,
+  "missed": [
+   "q16",
+   "q17",
+   "q40"
+  ]
+ },
+ "count source@5": {
+  "found": 25,
+  "of": 30,
+  "missed": [
+   "q16",
+   "q17",
+   "q34",
+   "q36",
+   "q40"
+  ]
+ },
+ "search page@5": {
+  "found": 16,
+  "of": 16,
+  "missed": []
+ },
+ "search source@1": {
+  "found": 27,
+  "of": 27,
+  "missed": []
+ },
+ "search source@10": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ },
+ "search source@5": {
+  "found": 30,
+  "of": 30,
+  "missed": []
+ }
+}
