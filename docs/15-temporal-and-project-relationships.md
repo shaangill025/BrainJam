@@ -81,7 +81,7 @@ The answers are in `brain change show`, in `projects` of `brain learner recheck 
 
 **What is read and stored**
 
-- Only `uv.lock` (version 1) and `package-lock.json` (versions 1 to 3), at the top of a registered folder. Nothing is run or written there.
+- Only `uv.lock` (version 1) and `package-lock.json` (versions 1 to 3), at the top of a registered folder. Nothing is run or written there. One command reads more: `brain learner code` reads committed files for a session that names the project ([13 §12](13-learning-and-assessment.md#12-learn-a-codebase)).
 - A link is not followed, also not inside the folder. A file above 20 MB is not read.
 - Stored: the folder path and its name, package names and versions, the lock file name, and the state and date of the scan. The path is necessary for the next scan. It is in the database and in its backups, but not in a learner export.
 - A version from a Git address, a local folder or a link is stored as `?`, because it says nothing about a release. The address is not stored.

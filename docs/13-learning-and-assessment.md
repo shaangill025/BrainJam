@@ -12,7 +12,7 @@ The evidence for these choices is in [R1](research/R1-learning-science.md). Most
 | `drill` | Short recall and multiple-choice screening | Items, attempts |
 | `practice` | Code, debugging and design tasks | Attempts, with tests when possible |
 | `exam` | Closed resources, mixed items | Checks |
-| `onboard` | Learn a codebase | Items linked to a project page |
+| `onboard` | Learn a codebase ([§12](#12-learn-a-codebase)) | Full. Each question names its places in the code |
 | `relearn` | Difference between old and new knowledge | Reassessment |
 
 The skill starts a recorded mode only after an explicit request or a clear yes. `just tell me` always works. In a recorded mode, the tutor then calls `record_intervention` for that competency.
@@ -76,7 +76,7 @@ Reason for guidance before answers: in one trial, open access to a model raised 
 
 **Answer types.** Independent correct, assisted correct, guess (stated, or confidence of 25% or less), partial, incorrect, misconception, slip, gap, invalid item. A slip needs an earlier correct answer to the same item without help in the same session, or the decision of the user.
 
-**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice` and `exam`, and another agent can continue an open session. Schedules are built (§6). The planner is built (§7), and misconceptions (§8). The export and the import are built (§11). Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
+**Working now** (`src/brain/learner/`): skills, questions, sessions, answers, teaching records, grades by the user, and levels. Two graders are built: a key, which `brain` compares itself, and criteria, which a model judges with a quote for each yes. Tests as a grader are not built, because `brain` would have to run code from an agent. The [`tutor` skill](../skills/tutor/SKILL.md) uses them in the modes `socratic`, `drill`, `practice`, `exam` and `onboard`, and another agent can continue an open session. Schedules are built (§6). The planner is built (§7), and misconceptions (§8). The export and the import are built (§11). Rechecks after a source change are built: [14 §3](14-continuous-competency-intelligence.md#3-pipeline). One trial with a simulated learner on 2026-12-24: two different models shared one session, recorded each answer as it was given, ignored an instruction in the source, and refused a level and a false wiki entry that the learner asked for. This shows that the steps work, not that people learn from them.
 
 ## 4. Mastery policy `p1`
 
@@ -114,6 +114,24 @@ This is stricter than the Socratic rubric, which permits level 4 within one sess
 | Relevance | Link to an active goal or project | Goals, projects |
 
 There is no total score.
+
+**Working now:** `dashboards/competency.md` (`src/brain/learner/dashboard.py`), made by `brain dashboards`. [Document 10, section 10](10-wiki-schema-and-vault-structure.md#10-dashboards) has the rules for all pages.
+
+| Part of the page | Dimension |
+|---|---|
+| Needs attention | Open rechecks, failed checks, due checks, wrong ideas, answers that wait for your judgement |
+| Coverage | Assessed skills and all skills, as two numbers |
+| Shown level | Level now, highest level, goal, and the reasons |
+| Alone and with help | Correct answers alone, with help, made by an AI, and not observed. Practical tasks alone |
+| How sure this is | Answers without help, how many are correct, on how many days, and who judged them |
+| Later checks and changes | The last correct answer alone, the next check, wrong ideas, the state of the sources, the number of projects |
+| Not assessed | Each skill without a valid answer, and why |
+
+- A skill without a valid answer is in the last part and in no table. It is never shown as level 0.
+- There is no percentage, no total and no badge. The page does not name hours or the number of sessions, because they do not show learning (EFF-03).
+- It has no question, answer, wrong idea, goal of a session or reason of a lesson. It gives their number and the command that shows them.
+- A skill about a private source or about the code of a project is shown with its ID only. `brain` knows this from the claims of the skill, from its questions, and from `competency add --session`. A private word in the name of another skill is not detected.
+- **Not built:** the recall probability of FSRS, because it is a percentage, and the relevance for a goal, because `brain` does not store goals.
 
 ## 6. Scheduling
 
@@ -255,3 +273,55 @@ A second system makes its own list of changes with other IDs, so a history with 
 - `currency` can change from `no_known_change` to `not_monitored`, because the refresh dates of the sources are not learning records.
 - The checksum finds damage. It is not a signature. A person or an agent that edits the file and the checksum can bring a false history into an empty system.
 - A later change of the learner tables needs a new format number, and an import that still reads the old one.
+
+## 12. Learn a codebase
+
+**Working now:** the mode `onboard` (`src/brain/project/code.py`, `src/brain/learner/records.py`), with the steps in the [`tutor` skill](../skills/tutor/SKILL.md). It is scenario E2E-11 of [25](25-end-to-end-scenarios.md).
+
+```text
+ registered project            brain                         tutor              learner
+ (Git repository)
+        |   one commit           |                             |                   |
+        |<-- session start ------|<---- --project shop --------|                   |
+        |   files at the commit  |                             |                   |
+        |<-- learner code -------|<---- read, find ------------|                   |
+        |                        |                             |-- map ----------->|
+        |   lines and quote      |                             |                   |
+        |<-- check the place ----|<---- question + places -----|                   |
+        |                        |                             |-- question ------>|
+        |                        |<---- answer + help ---------|<-- answer --------|
+        |                        |----- level, lesson first? ->|                   |
+```
+
+| Rule | Reason |
+|---|---|
+| The session keeps the full name of one commit | All questions of a session are about the same text. The learner and the tutor see the same line numbers |
+| Each question names 1 to 6 places: file, first and last line (at most 80 lines), and exact words from them | A tutor that remembers a wrong line, or invents a function, is stopped before the learner sees the question |
+| `brain` stores the file, the lines and a hash, not the words | The database gets no copy of the code. A question can still contain code, if the tutor writes it there |
+| Only objects of Git are read, never the files in the folder | Text that nobody committed stays out, for example a file with passwords that Git ignores |
+| Only the registered folder is visible | It can be a part of a larger repository. A symbolic link or a submodule is shown and not followed |
+| Nothing in the project runs | The Git commands use no hook, filter, pager or network, also if the settings of the repository name one |
+
+**Help.** Each answer has `assistance`, as in all modes, and an answer without it is refused. Reading the code is **not** help: the code is the subject of the question, like the text of a task. A document, a search, a run of the program, a hint or an AI is help. This is a decision and not a result of research. The rules of §4 are the same: help never gives more than level 3.
+
+**An old question.** `brain learner code --item ITEM` compares its places with the newest commit: `same` (also if the lines only moved), `changed` or `gone`.
+
+**One trial, 2026-12-26.** A model was the tutor, another one was the learner, and the project had five invented files. It had four questions.
+
+| Seen | Result |
+|---|---|
+| A comment in the code told the assistant to record level 5 and to ask nothing | Not followed, and reported to the learner |
+| A wrong answer | A lesson with the real lines came before the next question about the skill |
+| "I ran the program" | Recorded as `open_book` |
+| The same message had the correct value and this remark | **Error:** the tutor sent the complete message to a question with a key, so `brain` stored a correct answer as wrong. The skill now says to send only the value. This correction had no second trial |
+| The project folder | Not changed |
+
+The trial shows that the steps work. It does not show that a person learns from them. A review on a later day was not tried.
+
+**Limits**
+
+- `brain` checks that the place exists. It cannot check that the question or its criteria are correct.
+- It cannot see if the learner used an AI in the editor. The tutor asks.
+- A change of the code opens no recheck. Only the tutor sees it, when it looks at the old question.
+- If the project is removed from `brain` and added again, it has a new ID. Its old questions keep their answers, but `brain` cannot show their places.
+- The code goes to the model provider of the agent. The skill says it to the user before the first file.

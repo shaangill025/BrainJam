@@ -252,8 +252,10 @@ def _references(file: File, links: dict) -> None:
             need("misconception", m["id"], n)
     for n, r in file.rows["session"]:
         state = _json(r["resume_json"] or "null", n, "`resume_json`")
-        if not isinstance(state, dict) or set(state) != {"asked"} or not isinstance(state["asked"], dict):
+        if not isinstance(state, dict) or set(state) - {"code", "skills"} != {"asked"} or not isinstance(state["asked"], dict) or "code" in state and not _code(state["code"]) or not isinstance(state.get("skills", []), list):
             raise _bad(n, "`resume_json` has a wrong form")
+        for key in state.get("skills", []):
+            need("competency", key, n)
         for item, at in state["asked"].items():
             need("item", item, n)
             _time(at, n, "resume_json")
@@ -279,7 +281,7 @@ def _references(file: File, links: dict) -> None:
 
 def _rubric(r: dict, n: int) -> dict:
     x = _json(r["rubric"], n, "`rubric`")
-    good = isinstance(x, dict) and set(x) - {"misconceptions"} in ({"key"}, {"criteria"}) and _list(x.get("misconceptions", []), {"id": str, "predicts": str})
+    good = isinstance(x, dict) and ("code" not in x or _code(x["code"], True)) and set(x) - {"misconceptions", "code"} in ({"key"}, {"criteria"}) and _list(x.get("misconceptions", []), {"id": str, "predicts": str})
     if good and "key" in x:
         good = isinstance(x["key"], list) and x["key"] and all(isinstance(k, str) for k in x["key"])
     elif good:
@@ -287,6 +289,13 @@ def _rubric(r: dict, n: int) -> dict:
     if not good:
         raise _bad(n, "`rubric` has a wrong form")
     return x
+
+
+def _code(x, places: bool = False) -> bool:
+    """The project and the commit of a session, or also the places of a question. The project itself is not in the file."""
+    good = isinstance(x, dict) and set(x) == {"project_id", "commit"} | ({"places"} if places else set()) and all(isinstance(x[k], str) for k in ("project_id", "commit"))
+    return good and re.fullmatch("[0-9a-f]{40,64}", x["commit"]) is not None and (not places or bool(x["places"]) and _list(x["places"], {"path": str, "lines": list, "sha256": str})
+                                                                                 and all(len(p["lines"]) == 2 and all(type(n) is int for n in p["lines"]) for p in x["places"]))
 
 
 def _list(value, needed: dict, also: set = frozenset()) -> bool:
@@ -320,6 +329,7 @@ def _summary(c, rows: dict, states: dict, at: str) -> str:
             rubric = json.loads(i["rubric"])
             out += ["", f"### Question `{i['item_id']}` ({i['form']}{'' if i['validity'] == 'usable' else ', ' + i['validity']}{', for versions ' + _line(i['applies']) if i['applies'] else ''})", "", *_quote(i["prompt"]), ""]
             out += [f"- Accepted: {_line(x)}" for x in rubric.get("key", [])] + [f"- {'Must say' if x['required'] else 'Can say'}: {_line(x['text'])}" for x in rubric.get("criteria", [])]
+            out += [f"- Code: {_line(p['path'])}, lines {p['lines'][0]} to {p['lines'][1]}, commit {rubric['code']['commit'][:12]}" for p in rubric.get("code", {}).get("places", [])]
             for a in answers[k]:
                 if a["item_id"] != i["item_id"]:
                     continue
