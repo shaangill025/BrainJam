@@ -9,7 +9,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-from conftest import codes
+from conftest import codes, table_rows
 from test_claims import line
 from test_import import export, item, link, post
 from test_refresh import DOC, POOL, WAIT, put
@@ -28,6 +28,7 @@ class Page:
         jsonschema.validate(r, {"$ref": "#/$defs/DashboardResult", **SCHEMA})
         self.result, self.one = r, r["pages"][0]
         self.text = self.path.read_text()
+        table_rows(self.text)
         return self.text
 
     def todo(self):
@@ -37,7 +38,7 @@ class Page:
         return re.search(rf"^## {title}\n(.*?)(?=^## |^<!-- )", self.text, re.S | re.M)[1]
 
     def rows(self, title):
-        cells = [[x.strip() for x in row.strip("| ").split("|")] for row in self.part(title).split("\n") if row.startswith("| ")]
+        cells = table_rows(self.part(title))
         return {r[0]: r[1:] for r in cells[1:]}
 
     def numbers(self, title):

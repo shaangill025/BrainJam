@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 import jsonschema
 import pytest
-from conftest import codes
+from conftest import codes, table_rows
 from test_candidates import A, B, C, D, E, GONE, NEW, PKG, claim, compare, lib, propose  # noqa: F401
 from test_coverage import lock
 from test_dashboards import EVIL, dump, set_
@@ -29,6 +29,8 @@ class Pages:
         jsonschema.validate(self.result, {"$ref": "#/$defs/DashboardResult", **SCHEMA})
         self.all = {p["details"]["name"]: p for p in self.result["pages"]}
         self.one = self.all[name] if name else next(iter(self.all.values()), None)
+        for x in self.result["pages"]:
+            table_rows((self.b.vault / x["path"]).read_text())
         self.text = (self.b.vault / self.one["path"]).read_text() if self.one else ""
         return self.text
 
@@ -37,7 +39,7 @@ class Pages:
         return found[1] if found else None
 
     def rows(self, title):
-        return {(r := [x.strip() for x in row.strip("| ").split("|")])[0]: r[1:] for row in re.sub(r"\[\[[^\]|]*\|([^\]]*)\]\]", r"\1", self.part(title)).split("\n") if row.startswith("| ")}
+        return {re.sub(r"\[\[[^\]|]*\\\|([^\]]*)\]\]", r"\1", r[0]): r[1:] for r in table_rows(self.part(title))}
 
     def decisions(self):
         return {d["text"]: ([(k["claim_id"], k["result"]) for k in d["examine_again"]], d["notes"]) for d in self.one["details"]["decisions"]}

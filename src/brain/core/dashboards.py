@@ -33,7 +33,8 @@ def link(path: str, text: str | None, heading: str = "") -> str:
 
 
 def table(head: list[str], rows: list[list]) -> list[str]:
-    line = lambda cells: "| " + " | ".join(map(str, cells)) + " |"
+    """A `|` in a cell, as in a link with a name, gets a backslash. Without it, the cell ends there."""
+    line = lambda cells: "| " + " | ".join(re.sub(r"(?<!\\)\|", r"\\|", str(x)) for x in cells) + " |"
     return [line(head), "|" + "|".join("---:" if rows and isinstance(x, int) else "---" for x in (rows[0] if rows else head)) + "|", *map(line, rows)]
 
 
