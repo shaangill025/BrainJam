@@ -1,9 +1,9 @@
 """The tools of each profile. A tool runs the function behind a command, so each rule exists only once. It gives fixed words and values: a value is
-never read as an option. No tool takes a path, an address, a program or a level."""
+never read as an option. No tool takes a free path, an address, a program or a level: `page` of `author` is a name in the wiki."""
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..core.config import load
 from ..core.errors import BrainError
@@ -76,6 +76,7 @@ class Tool:
     fields: dict = field(default_factory=dict)
     required: str = ""
     writes: bool = False
+    author: bool = False  # it works on the proposal of this server and gets that in place of `run`
     own: tuple | None = None  # the other fields are a message with a contract, and the command checks it
 
     def rule(self) -> dict:
@@ -103,7 +104,13 @@ class Message:
 # ---- read
 
 def _index(run, x):
-    return run("read", "x", name=f"wiki/index/{x['domain']}.md" if "domain" in x else "wiki/index.md", start=x.get("start", 0))
+    names = [f"wiki/index/{x['domain']}.md", f"wiki/index/{x['domain']}-index.md"] if "domain" in x else ["wiki/index.md"]  # -index: a page has the name of the domain
+    for name in names:
+        try:
+            return run("read", "x", name=name, start=x.get("start", 0))
+        except BrainError as e:
+            if e.code != "BRAIN_E_PAGE_NOT_FOUND" or name == names[-1]:
+                raise
 
 
 def _search(run, x):
@@ -124,7 +131,7 @@ def _read(run, x):
 def _verify(run, x):
     def one(q):
         try:
-            return run("quote", "x", "x", revision=q["rev_id"], text=q["quote"], private=x.get("private", False))
+            return run("quote", "x", "x", revision=q["rev_id"], text=q["quote"], private=x.get("private", False), closed=True)
         except BrainError as e:
             return {"rev_id": q["rev_id"], "quote": q["quote"], "found": False, **e.as_dict()}
     return label({"contract": "QuoteCheck/1", "quotes": [one(q) for q in x["quotes"]]})
@@ -240,4 +247,21 @@ LEARN = READ + (
          {"task": text(), "model": text("the name of your model"),
           "verdicts": many(thing("claim_id verdict reason", claim_id=CLAIM, verdict=one_of("affected", "unaffected", "uncertain"), reason=text(), rev=text(pattern=REV), quote=text()), most=5000)}, "task model verdicts", True),
 )
-PROFILES = {"read": READ, "learn": LEARN}
+
+
+# ---- author
+
+HASH = text("`sha256` from wiki_open or from your last write of this file. Leave it out for a new page", pattern="[0-9a-f]{64}")
+FILE = text("for example wiki/concepts/timeouts.md, wiki/index.md or wiki/index/<domain>.md", maxLength=300)
+AUTHOR = tuple(replace(t, fields={k: v for k, v in t.fields.items() if k != "private"}) for t in READ) + (
+    Tool("wiki_begin", "Start the one proposal of this server, on a separate copy of the wiki. Returns the rules for pages.", lambda work, x: work.begin(**x),
+         {"op": one_of("ingest", "query", "lint", "refresh", "promote", "change"), "model": text("the name of your model", maxLength=100)}, "op", True, author=True),
+    Tool("wiki_open", "The exact text of a page or index file in the proposal, with its properties and its hash. Use it before each change.", lambda work, x: work.open(x.pop("page"), **x),
+         {"page": FILE, "start": number(0, 10**9, "continue at this character"), "max_chars": number(1, 20000)}, "page", author=True),
+    Tool("wiki_write", "Write one page or index file of the proposal: the complete text as `content`, or one place `old` that becomes `new`. brain writes wiki/log.md itself.", lambda work, x: work.write(x.pop("page"), **x),
+         {"page": FILE, "expected_sha256": HASH, "content": text(maxLength=200_000), "old": text("exact text that is there once", maxLength=200_000), "new": {"type": "string", "maxLength": 200_000}}, "page", True, author=True),
+    Tool("wiki_check", "Check the proposal: quotes, links, IDs, index and claims. `questions` are lines of the user that it would change; the user decides about them later.", lambda work, x: work.check(), author=True),
+    Tool("wiki_submit", "Check the proposal and end it. It does not change the wiki of the user: a person merges it.", lambda work, x: work.submit(**x),
+         {"summary": text("one line for the log and the user", maxLength=200), "sources": many(text(pattern=REV), "the revisions that these pages now contain", 50)}, "summary", True, author=True),
+)
+PROFILES = {"read": READ, "learn": LEARN, "author": AUTHOR}

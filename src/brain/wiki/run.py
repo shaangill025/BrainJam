@@ -19,13 +19,14 @@ from ..core.git import IDENTITY, git, git_bytes, separate_index
 from ..core.ids import new_id, now
 from ..core.paths import safe_path, write_atomic
 from ..core.revisions import sha
-from . import claims
+from . import claims, index, private
 from .check import SECRET, check
 
 OPS = ("ingest", "query", "lint", "learn", "relearn", "refresh", "promote", "change")
 EDITABLE = ("wiki", "learning")
 HUMAN = ("wiki", "notes", "learning", "personal")
 PAGES, NEW_PAGES = 15, 3
+PAGE = re.compile(r"wiki/(?!index/|log/)[^/]+/.+\.md")
 
 
 def begin(cfg: Config, op: str, model: str | None = None) -> dict:
@@ -124,26 +125,50 @@ def revert(cfg: Config, target: str) -> tuple[dict, int]:
             raise BrainError("RUN_NOT_REVERTIBLE", "This commit also changed files outside wiki/ and learning/. Stored sources are never deleted.")
         saved, head = _save_human(cfg.vault), _head(cfg.vault)
         claims.sync(cfg, c, head)
-        tree = _undo_tree(cfg.vault, old, head)
-        run, title = new_id("run"), git(cfg.vault, "log", "-1", "--format=%s", old)
-        changed = [n for n in git(cfg.vault, "diff", "--name-only", "--no-renames", "-z", head, tree).split("\0") if n]
-        if not changed:
+        tree = apply(cfg.vault, old, head, f"{old}^", "REVERT_CONFLICT", "Later changes depend on this run")
+        if tree == without_log(cfg.vault, head):
             raise BrainError("REVERT_NOTHING", "Nothing remains to undo")
-        log = git_bytes(cfg.vault, "cat-file", "blob", f"{head}:wiki/log.md", check=False).decode()
-        with separate_index(cfg.vault, tree):
-            _stage(cfg.vault, "wiki/log.md", f"{log.rstrip()}\n\n## [{date.today()}] change | Undo: {title}\nRun {trailers['Run']}.\n")
-            report, code = check(cfg, staged=True, vault=cfg.vault)
-            if code:
-                return _report(cfg, c, None, ok=False, stopped_by="check", findings=report["findings"], human_files_saved=saved), 2
-            made = _write_commit(cfg.vault, head, f"change: undo {title}", {"Run": run, "Op": "change", "Actor": "agent", "Reverts": old})
-        mine = sorted({*changed, "wiki/log.md"})
-        _put(cfg.vault, made, mine)
-        c.execute("INSERT INTO run(run_id,op,actor,started_at,base_commit,status) VALUES(?,'change','agent',?,?,'committed')", (run, now(), head))
-        _record(c, run, made, [])
-        changes = claims.sync(cfg, c, made, run)
-        for rev in trailers.get("Source", "").split():
-            c.execute("UPDATE document SET triage='queued' WHERE triage='synthesized' AND doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)", (rev,))
-        return _report(cfg, c, run, human_files_saved=saved, findings=report["findings"], claims=changes), 0
+        title = git(cfg.vault, "log", "-1", "--format=%s", old)
+        r, code = _new_run(cfg, c, head, tree, f"change: undo {title}", f"## [{date.today()}] change | Undo: {title}\nRun {trailers['Run']}.", {"Reverts": old}, saved)
+        if not code:
+            for rev in trailers.get("Source", "").split():
+                c.execute("UPDATE document SET triage='queued' WHERE triage='synthesized' AND doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)", (rev,))
+        return r, code
+
+
+def split_index(cfg: Config) -> tuple[dict, int]:
+    """Divide a large wiki/index.md by domain, as one run that `revert` can undo."""
+    with writer(cfg) as c:
+        if run := _open_run(c):
+            raise BrainError("WIKI_LOCKED", f"{run['run_id']} is open", "End it with commit or abort first", 4)
+        git_is_idle(cfg.vault)
+        saved, head = _save_human(cfg.vault), _head(cfg.vault)
+        claims.sync(cfg, c, head)
+        files, domains = _index_files(cfg.vault, head), _domains(cfg.vault, head)
+        text = files.get(index.MAIN, "")
+        if not index.large(text, sum(index.key(x).lower() in domains for x in text.split("\n"))):
+            raise BrainError("INDEX_SMALL", "wiki/index.md is below the limit", f"The limit is {index.ENTRIES} pages or {index.BYTES // 1000} kB", 4)
+        new = index.split(files, lambda k: domains.get(k.lower()), {k.split("/")[-1] for k in domains})
+        if new == files:
+            raise BrainError("INDEX_SPLIT", "No line of wiki/index.md is an entry of a page with a domain", exit_code=4)
+        if index.links(new) != index.links(files):
+            raise BrainError("INDEX_LINKS", "The new index would not have the same links. Nothing was changed.", exit_code=2)
+        return _new_run(cfg, c, head, _with_index(cfg.vault, without_log(cfg.vault, head), new), "change: divide the index by domain", f"## [{date.today()}] change | Divide the index by domain\n{len(new) - 1} files in wiki/index/.", {}, saved)
+
+
+def _new_run(cfg: Config, c, head: str, tree: str, subject: str, entry: str, trailers: dict, saved: list[str]) -> tuple[dict, int]:
+    """Commit a state that `brain` computed itself, as a run of its own. `tree` has no log; `entry` is its new text."""
+    run = new_id("run")
+    with staged(cfg.vault, head, tree, entry) as names:
+        report, code = check(cfg, staged=True, vault=cfg.vault)
+        if code:
+            return _report(cfg, c, None, ok=False, stopped_by="check", findings=report["findings"], human_files_saved=saved), 2
+        made = _write_commit(cfg.vault, head, subject, {"Run": run, "Op": "change", "Actor": "agent", **trailers})
+    _put(cfg.vault, made, names)
+    c.execute("INSERT INTO run(run_id,op,actor,started_at,base_commit,status) VALUES(?,'change','agent',?,?,'committed')", (run, now(), head))
+    _record(c, run, made, [])
+    changes = claims.sync(cfg, c, made, run)
+    return _report(cfg, c, run, human_files_saved=saved, findings=report["findings"], claims=changes), 0
 
 
 def mark_agent(cfg: Config, target: str) -> dict:
@@ -158,20 +183,23 @@ def mark_agent(cfg: Config, target: str) -> dict:
 
 
 def settle(cfg: Config, c, repair: bool) -> list[str]:
-    """A stop between the Git commit and the database step leaves an open run whose commit exists. Return the run IDs."""
-    run = _open_run(c)
-    if not run:
-        return []
-    for line in git(cfg.vault, "log", "--format=%H %(trailers:key=Brain-Run,valueonly,separator=%x20)", f"{run['base_commit']}..HEAD", check=False).splitlines():
-        made, _, ids = line.partition(" ")
-        if run["run_id"] in ids.split():
-            if repair:
-                git(cfg.vault, "--literal-pathspecs", "reset", "--quiet", "--", *_between(cfg.vault, f"{made}^", made))
-                claims.sync(cfg, c, f"{made}^")  # what a person changed before the run is not a change of the run
-                _record(c, run["run_id"], made, _trailers(cfg.vault, made).get("Source", "").split())
-                claims.sync(cfg, c, made, run["run_id"])
-            return [run["run_id"]]
-    return []
+    """A stop between the Git commit and the database step leaves an open run, or a proposal that waits, whose commit exists. Return the run IDs."""
+    found = []
+    for run in filter(None, [_open_run(c), *c.execute("SELECT * FROM run WHERE status='proposed'").fetchall()]):
+        for line in git(cfg.vault, "log", "--format=%H %(trailers:key=Brain-Run,valueonly,separator=%x20)", f"{run['base_commit']}..HEAD", check=False).splitlines():
+            made, _, ids = line.partition(" ")
+            if run["run_id"] in ids.split():
+                if repair:
+                    names = _between(cfg.vault, f"{made}^", made)
+                    if run["workspace"] == "proposal":  # nobody edited these files on disk; without this they would look like an undo by the user
+                        _put(cfg.vault, "HEAD", [n for n in names if _on_disk(cfg.vault, n) == _blob(cfg.vault, f"{made}^", n)])
+                    git(cfg.vault, "--literal-pathspecs", "reset", "--quiet", "--", *names)
+                    claims.sync(cfg, c, f"{made}^")  # what a person changed before the run is not a change of the run
+                    _record(c, run["run_id"], made, _trailers(cfg.vault, made).get("Source", "").split())
+                    claims.sync(cfg, c, made, run["run_id"])
+                found.append(run["run_id"])
+                break
+    return found
 
 
 def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
@@ -181,9 +209,11 @@ def diagnose(cfg: Config, c, add, repair: bool) -> list[str]:
         with db.transaction(c):
             found = settle(cfg, c, True)
         if found:
-            return [f"recorded {found[0]}"]
-    elif found := settle(cfg, c, False):
-        add("error", "RUN_NOT_RECORDED", "The commit of this run exists, but the database does not know it. Run: brain doctor --repair", found[0])
+            return [f"recorded {x}" for x in found]
+    else:
+        found = settle(cfg, c, False)
+        for x in found:
+            add("error", "RUN_NOT_RECORDED", "The commit of this run exists, but the database does not know it. Run: brain doctor --repair", x)
     if not found and (run := _open_run(c)):
         old = run["started_at"] < (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         add("warn" if old else "info", "RUN_OPEN", f"A wiki run is open since {run['started_at']}. See: brain wiki status. End it with commit or abort.", run["run_id"])
@@ -286,13 +316,22 @@ def _stage(vault: Path, name: str, text: str) -> None:
     git(vault, "update-index", "--add", "--cacheinfo", f"100644,{blob},{name}", index=True)
 
 
-def _write_commit(vault: Path, head: str, subject: str, trailers: dict, approved: bool = False) -> str:
+def _blob(vault: Path, tree: str, name: str) -> bytes | None:
+    """None: there is no such file."""
+    return git_bytes(vault, "cat-file", "blob", f"{tree}:{name}") if git(vault, "cat-file", "-t", f"{tree}:{name}", check=False) == "blob" else None
+
+
+def _on_disk(vault: Path, name: str) -> bytes | None:
+    return p.read_bytes() if (p := vault / name).is_file() and not p.is_symlink() else None
+
+
+def _write_commit(vault: Path, head: str, subject: str, trailers: dict, approved: bool = False, branch: str = "HEAD") -> str:
     lines = [f"Brain-{k}: {v}" for k, v in trailers.items() if v] + (["Brain-Approved: yes"] if approved else [])
     tree = git(vault, "write-tree", index=True)
     if tree == git(vault, "rev-parse", f"{head}^{{tree}}"):
         raise BrainError("WIKI_NOT_CHANGED", "The commit would be empty")
     made = git(vault, *IDENTITY, "commit-tree", tree, "-p", head, "-m", f"{subject}\n\n" + "\n".join(lines))
-    git(vault, "update-ref", "-m", f"brain: {subject}", "HEAD", made, head)  # fails if the branch moved in the meantime
+    git(vault, "update-ref", "-m", f"brain: {subject}", branch, made, head)  # fails if the branch moved in the meantime
     return made
 
 
@@ -307,7 +346,9 @@ def _put(vault: Path, commit: str, names: list[str]) -> None:
         if git(vault, "cat-file", "-t", f"{commit}:{name}", check=False) == "blob":
             write_atomic(vault, name, git_bytes(vault, "cat-file", "blob", f"{commit}:{name}"))
         else:
-            safe_path(vault, name).unlink(missing_ok=True)
+            (path := safe_path(vault, name)).unlink(missing_ok=True)
+            if name.startswith(index.FOLDER) and path.parent.is_dir() and not any(path.parent.iterdir()):
+                path.parent.rmdir()
     git(vault, "--literal-pathspecs", "reset", "--quiet", "--", *names)
 
 
@@ -329,13 +370,14 @@ def _save_human(vault: Path) -> list[str]:
 # ---- what needs the user's approval
 
 def _questions(cfg: Config, c, head: str, names: list[str]) -> list[dict]:
-    pages = [n for n in names if re.fullmatch(r"wiki/(?!index/|log/)[^/]+/.+\.md", n)]
-    old = set(git(cfg.vault, "ls-tree", "-r", "--name-only", "-z", head, "--", "wiki").split("\0"))
-    new = [n for n in pages if n not in old and (cfg.vault / n).exists()]
+    pages = [n for n in names if PAGE.fullmatch(n)]
+    old = set(git(cfg.vault, "ls-tree", "-r", "--name-only", "-z", head, "--", *EDITABLE).split("\0"))
+    here = set(git(cfg.vault, "ls-files", "-z", "--", *EDITABLE, index=True).split("\0"))
+    new = [n for n in pages if n not in old and n in here]
     asked = []
-    if len(pages) > PAGES or len(new) - len([n for n in pages if n in old and not (cfg.vault / n).exists()]) > NEW_PAGES:
+    if len(pages) > PAGES or len(new) - len([n for n in pages if n in old and n not in here]) > NEW_PAGES:
         asked.append({"about": "limit", "detail": f"{len(pages)} pages, {len(new)} of them new. The limit is {PAGES} and {NEW_PAGES}."})
-    return asked + [{"about": "human_line", **line} for line in _lost_human_lines(cfg.vault, c, head, [n for n in names if n in old and n != "wiki/log.md"])]
+    return asked + [{"about": "human_line", **line} for line in _lost_human_lines(cfg.vault, c, head, [n for n in names if n in old and n != "wiki/log.md"])] + private.new_words(cfg, c, head, [n for n in names if n in here])
 
 
 def _lost_human_lines(vault: Path, c, head: str, names: list[str]) -> list[dict]:
@@ -391,28 +433,70 @@ def _marked(c) -> set[str]:
     return set(json.loads(row[0])) if row else set()
 
 
-# ---- undo
+# ---- bring a change into another state: undo and merge
 
-def _undo_tree(vault: Path, old: str, head: str) -> str:
-    """The tree of HEAD without the changes of one commit. The log only grows, so it is not part of this."""
-    trees = []
-    for commit in (old, head, f"{old}^"):
-        with separate_index(vault, commit):
-            git(vault, "update-index", "--force-remove", "wiki/log.md", index=True)
-            trees.append(git(vault, "write-tree", index=True))
-    base, ours, theirs = trees
+@contextmanager
+def staged(vault: Path, head: str, tree: str, entry: str):
+    """A separate index with this tree, and the log of `head` with one more entry. Gives the files that differ from `head`."""
+    log = (_blob(vault, head, "wiki/log.md") or b"").decode()
+    with separate_index(vault, tree):
+        _stage(vault, "wiki/log.md", f"{log.rstrip()}\n\n{entry.strip()}\n")
+        yield [n for n in git(vault, "diff", "--cached", "--name-only", "--no-renames", "-z", head, index=True).split("\0") if n]
+
+
+def without_log(vault: Path, commit: str) -> str:
+    """The log only grows, so it is never merged or undone."""
+    with separate_index(vault, commit):
+        git(vault, "update-index", "--force-remove", "wiki/log.md", index=True)
+        return git(vault, "write-tree", index=True)
+
+
+def apply(vault: Path, base: str, ours: str, theirs: str, code: str, why: str) -> str:
+    """The tree of `ours` with the step from `base` to `theirs`, without the log. An undo is the step from a commit to the one before it."""
+    trees = [without_log(vault, x) for x in (base, ours, theirs)]
+    files = [_index_files(vault, t) for t in trees]
     try:
-        return _merge(vault, base, ours, theirs)
+        if files[0].keys() == files[1].keys():  # else somebody divided the index in the meantime, and Git cannot know where an entry is now
+            try:
+                return _merge(vault, *trees)
+            except _Conflict as e:
+                if not all(map(index.is_index, e.files)):
+                    raise
+        domains = _domains(vault, trees[1]) | _domains(vault, trees[2])
+        taken = {k.split("/")[-1] for k in domains}
+
+        def home(k):
+            name = index.file_for(d, taken) if (d := domains.get(k.lower())) else None
+            return next((n for n in (name, name and name.replace("-index.md", ".md")) if n in files[1]), None)
+        solved = index.solve(*files, home)
+        return _merge(vault, *(_with_index(vault, t, solved) for t in trees))
     except _Conflict as e:
-        if e.files != ["wiki/index.md"]:
-            raise BrainError("REVERT_CONFLICT", f"Later changes depend on this run: {', '.join(e.files[:20])}", "Nothing was undone. Edit these pages in a normal run.", 4)
-    index = _undo_index(*(git_bytes(vault, "cat-file", "blob", f"{t}:wiki/index.md", check=False).decode() for t in trees))
-    fixed = []
-    for t in trees:  # the index is solved by entries, the other files by Git
-        with separate_index(vault, t):
-            _stage(vault, "wiki/index.md", index)
-            fixed.append(git(vault, "write-tree", index=True))
-    return _merge(vault, *fixed)
+        raise BrainError(code, f"{why}: {', '.join(e.files[:20])}", "Nothing was changed. Edit these pages in a normal run.", 4)
+
+
+def _index_files(vault: Path, tree: str) -> dict[str, str]:
+    names = [n for n in git(vault, "ls-tree", "-r", "--name-only", "-z", tree, "--", index.MAIN, index.FOLDER).split("\0") if n.endswith(".md")]
+    return {n: (_blob(vault, tree, n) or b"").decode(errors="replace").replace("\r\n", "\n") for n in names}
+
+
+def _with_index(vault: Path, tree: str, files: dict[str, str]) -> str:
+    with separate_index(vault, tree):
+        for n in _index_files(vault, tree).keys() - files.keys():
+            git(vault, "update-index", "--force-remove", n, index=True)
+        for n, text in files.items():
+            _stage(vault, n, text)
+        return git(vault, "write-tree", index=True)
+
+
+def _domains(vault: Path, tree: str) -> dict[str, str]:
+    """The domain of each page, by its name and by its path, in small letters."""
+    out = {}
+    for row in git_bytes(vault, "grep", "-z", "-m1", "-E", "^domain:", tree, "--", "wiki/*/*.md", ":!wiki/index", ":!wiki/log", check=False).decode(errors="replace").split("\n"):
+        name, _, line = row.partition("\0")
+        if domain := line.partition(":")[2].strip().strip("\"'"):
+            path = name.partition(":")[2].removesuffix(".md").lower()
+            out |= {path: domain, path.split("/")[-1]: domain}
+    return out
 
 
 class _Conflict(Exception):
@@ -446,18 +530,3 @@ def _merge_file(vault: Path, name: str, base: str, ours: str, theirs: str) -> bo
         for p, t in zip(paths, texts):
             p.write_bytes(t)
         return not git_bytes(vault, "merge-file", "-p", *map(str, paths), check=False) and any(texts)
-
-
-def _undo_index(after: str, current: str, before: str) -> str:
-    """Take back the index entries of one run. Entries of later runs stay."""
-    key = lambda line: (re.search(r"\[\[([^\]|#]+)", line) or [None, line])[1].strip()
-    added, removed = ([x for x in a.split("\n") if x.strip() and x not in b.split("\n")] for a, b in ((after, before), (before, after)))
-    old, out = {key(x): x for x in removed}, []
-    for line in current.split("\n"):
-        if line in added:
-            if key(line) in old:
-                out.append(old.pop(key(line)))
-        else:
-            out.append(line)
-    present = {key(x) for x in out}
-    return "\n".join(out).rstrip("\n") + "\n" + "".join(x + "\n" for k, x in old.items() if k not in present)
