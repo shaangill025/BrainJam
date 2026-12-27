@@ -56,6 +56,17 @@ def release_of(c, change_id: str) -> tuple[str, str | None]:
     return (f"{r['subject']}@{version}" if version and r["subject"] else r["to_rev"]), version
 
 
+def newest(c, changes: list[str]) -> str:
+    """The change that gives the release, if one verdict is for more than one change: the one with the highest version. A page without a version
+    does not hide the version that the changelog names. If no change has a version, it is the last one."""
+    def rank(change_id: str) -> tuple:
+        r, version = applicability.event(c, change_id), release_of(c, change_id)[1]
+        if r["tier"] == "removed" and not r["effective_version"] and r["new"] == r["old"]:
+            version = None  # an old entry of a changelog that is gone is not a change in that version
+        return version is not None, _number(version or "") or ()
+    return max(reversed(changes), key=rank)  # `max` takes the first of equal ones
+
+
 def _number(version: str) -> tuple[int, ...] | None:
     found = re.match(r"\s*v?(\d+(?:\.\d+)*)", version)
     if not found:

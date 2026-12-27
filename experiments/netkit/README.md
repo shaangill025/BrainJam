@@ -31,15 +31,14 @@ The documentation is wrong in two places, on purpose:
 | No alarm for authentication and the default order of pages | Yes |
 | The proxy page goes to the user as "uncertain" | Yes |
 | Levels do not change, and old answers stay | Yes |
-| `alpha` later, `beta` now, `gamma` not relevant | Yes, if the changelog was stored last. See error 1 |
+| `alpha` later, `beta` now, `gamma` not relevant | Yes, in each order of the sources |
 | A right answer for 3.1 closes the check, a wrong one does not | Yes |
-| No alarm for a change of form (criterion E2) | **No, two of them.** See difference 2 |
+| No alarm for a change of form (criterion E2) | **No, two of them.** See difference 1 |
 
 ## Differences, not corrected here
 
-1. **Error: the order of the sources changes the result.** `brain change decide` takes the version from the last waiting change of the claim. Smallest example: store `CHANGELOG.md` first and `client.md` second, then the new version of both, and decide that the claim about the timeout is affected. The last change is that of `client.md`, which has no version. So the check has no version, and `brain` cannot say what each project needs. The test has this case as an expected failure. Until it is corrected, give the version: `brain change decide <claim> affected --reason "…" --since 3.1`.
-2. **Two changes without a new meaning reach the user**, both with the mark "read later": a corrected typing error inside a quoted sentence, and the page about pagination, which was written again with the same content. The rules only see that the quoted words are gone.
-3. **The status of the proxy skill says "no known change"** while its claim waits for a decision. The list of waiting changes has it, but the status does not say so.
+1. **Two changes without a new meaning reach the user**, both with the mark "read later": a corrected typing error inside a quoted sentence, and the page about pagination, which was written again with the same content. The rules only see that the quoted words are gone.
+2. **The status of the proxy skill says "no known change"** while its claim waits for a decision. The list of waiting changes has it, but the status does not say so.
 
 ## Limits
 

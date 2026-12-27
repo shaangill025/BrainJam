@@ -207,11 +207,7 @@ def test_e2e_14_the_change_from_2_4_to_3_1(web, site):
     assert {name: state(HERE / "projects" / name) for name in TRUTH["projects"]} == before
 
 
-# An error of brain, not of this set: see experiments/netkit/README.md. `strict` tells us when it is corrected.
-LAST_ONE = pytest.mark.xfail(strict=True, raises=AssertionError, reason="`change decide` takes the release from the change that it saw last, and a page without a version has none")
-
-
-@pytest.mark.parametrize("sources", [["client.md", "CHANGELOG.md"], pytest.param(["CHANGELOG.md", "client.md"], marks=LAST_ONE)], ids=["changelog last", "changelog first"])
+@pytest.mark.parametrize("sources", [["client.md", "CHANGELOG.md"], ["CHANGELOG.md", "client.md"]], ids=["changelog last", "changelog first"])
 def test_the_order_of_the_sources_does_not_matter(web, site, sources):
     x = learn(web, site, sources, ["timeouts"])
     upgrade(x, site)

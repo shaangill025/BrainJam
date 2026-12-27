@@ -103,9 +103,8 @@ B-LLM is the most important one. It has a stop rule in section 2. Each candidate
 
 After relearning: the new attempt for 3.1 is correct and independent, the reassessment is satisfied, and the old attempt for 2.4 is still in the export.
 
-**Result, 2026-12-27** ([`experiments/netkit`](../experiments/netkit/README.md), with fixed verdicts in the place of a model): as in the table, with three differences. The table was not changed.
+**Result, 2026-12-27** ([`experiments/netkit`](../experiments/netkit/README.md), with fixed verdicts in the place of a model): as in the table, with two differences. The table was not changed.
 
-- **Error of `brain`:** if the changelog was stored before the documentation, the check has no version, and the projects get no result.
 - Limit of the rules: a corrected typing error in a quoted sentence, and a page that was written again, reach the user as "read later". So E2 is not met.
 - Not decided in the design: for the proxy, the claim waits in the queue, but the status of the skill says `no_known_change`.
 
