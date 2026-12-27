@@ -2,8 +2,9 @@
 address: it requests nothing, and the fetcher checks the address that it gives like any other. No rule: the address is its own name."""
 import re
 from dataclasses import dataclass
-from urllib.parse import quote, unquote_to_bytes, urlsplit
+from urllib.parse import parse_qs, quote, unquote_to_bytes, urlsplit
 
+VIDEO = re.compile(r"(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$")
 ARXIV = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
 PAPER = re.compile(r"/(?:abs|pdf|html)/(?:arxiv:)?(?:(\d{4}\.\d{4,5})|([a-z-]+)(?:\.[a-z-]+)?/(\d{7}))(v[1-9]\d{0,3})?(?:\.pdf)?/?", re.I)
 GITHUB_FILE = re.compile(r"/([\w-]+)/([\w.-]+)/(?:blob|raw)/(.+/.+)", re.A | re.S)
@@ -28,6 +29,8 @@ def rule(url: str) -> Source | None:
             return None
     except ValueError:
         return None
+    if (film := video(url)) and "/watch?v=" in film:
+        return Source(film, film, film[-11:].lower())  # never requested, see useful.py
     path = quote(unquote_to_bytes(u.path), safe="/:=&~+!$,;'@()*")  # %28 and ( are one letter
     if u.hostname in ARXIV and (m := PAPER.fullmatch(path)):
         number = m[1] or f"{m[2].lower()}/{m[3]}"  # math.GT/0309136 is math/0309136
@@ -41,6 +44,22 @@ def rule(url: str) -> Source | None:
     return Source(f"https://github.com/{repo}/blob/{rest}", f"https://raw.githubusercontent.com/{repo}/{rest}", f"{repo}/")
 
 
+def video(url: str) -> str | None:
+    """The one address of a YouTube video or list. Other pages of YouTube, such as a channel, are not a video."""
+    try:
+        u = urlsplit(url)
+        if not VIDEO.search((u.hostname or "").lower()):
+            return None
+        q = parse_qs(u.query)
+    except ValueError:
+        return None
+    first, _, rest = u.path.strip("/").partition("/")
+    name = q.get("v", [""])[0] if first == "watch" else rest if first in ("embed", "shorts", "live") else first
+    if (first == "playlist" or name == "videoseries") and re.fullmatch(r"[\w-]{10,60}", group := q.get("list", [""])[0], re.A):
+        return f"https://www.youtube.com/playlist?list={group}"
+    return f"https://www.youtube.com/watch?v={name}" if re.fullmatch(r"[\w-]{11}", name, re.A) and name != "videoseries" else None
+
+
 def paper_version(address: str | None, version: str | None) -> int | None:
     """The number of an arXiv version. Only arXiv promises that its versions have an order and do not change."""
     found = re.fullmatch(r"v?(\d{1,4})", version or "")
@@ -50,7 +69,7 @@ def paper_version(address: str | None, version: str | None) -> int | None:
 def code_language(url: str) -> str | None:
     """For a file on GitHub that is code and not text: the word that starts its code block."""
     found = rule(url)
-    if not found or found.paper:
+    if not found or found.paper or video(url):
         return None
     file = found.name.rsplit("/", 1)[1].lower()
     if file in BUILD:

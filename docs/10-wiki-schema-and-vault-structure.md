@@ -139,7 +139,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there are three kinds: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
+`brain dashboards` writes the generated pages. Today there are four kinds: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), `dashboards/coverage.md` ([11 §5](11-ingestion-and-retrieval.md#dashboards)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for all.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 

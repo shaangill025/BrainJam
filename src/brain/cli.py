@@ -10,7 +10,7 @@ from .core.errors import BrainError
 from .core.untrusted import explain, label, lines, words
 
 
-DASHBOARDS = ("knowledge", "competency", "projects")  # each has a part in `_dashboards`
+DASHBOARDS = ("knowledge", "competency", "projects", "coverage")  # each has a part in `_dashboards`
 
 
 class Parser(argparse.ArgumentParser):
@@ -30,14 +30,14 @@ def _parser() -> Parser:
     s = sub.add_parser("doctor", parents=[common], help="check program, vault and database")
     s.add_argument("--repair", action="store_true", help="register raw files that the database does not know")
     sub.add_parser("migrate", parents=[common], help="update the database schema; makes a backup first")
-    s = sub.add_parser("ingest", parents=[common], help="store one web page, PDF, HTML, Markdown or text file as evidence")
+    s = sub.add_parser("ingest", parents=[common], help="store one web page, PDF, HTML, Markdown or text file, or the captions of a video (.vtt, .srt), as evidence")
     s.add_argument("source", help="a web address or a local file")
     for name in ("url", "title", "author", "subject", "subject-version"):
         s.add_argument(f"--{name}")
     s.add_argument("--kind", choices=["web", "post", "book", "repo", "note", "changelog"])
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
     s = sub.add_parser("import", parents=[common], help="store many items from the export of another tool, for example xarchive")
-    s.add_argument("file", nargs="?", help="an xarchive export, or a file with one SourceItem/1 object on each line")
+    s.add_argument("file", nargs="?", help="an xarchive export, a file with one SourceItem/1 object on each line, or a folder of the Obsidian Web Clipper")
     s.add_argument("--tool", help="run this tool from brain.toml and store its output")
     s.add_argument("--dry-run", action="store_true", help="show the counts and store nothing")
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
@@ -59,6 +59,14 @@ def _parser() -> Parser:
     s.add_argument("--limit", type=int, help="start at most this many pages")
     s.add_argument("--retry-failed", action="store_true", help="also try the pages that failed before")
     s.add_argument("--recheck", action="store_true", help="download nothing; take stored pages without useful text out of the search")
+    triage = sub.add_parser("triage", help="which stored sources wait for the wiki; brain never writes a page itself").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = triage.add_parser("run", parents=[common], help="mark a small set with the rules in [triage] of brain.toml; never changes what you chose")
+    s.add_argument("--dry-run", action="store_true", help="show the effect and change nothing")
+    s.add_argument("--all", action="store_true", help="also each source that no rule selects, with the reason")
+    s.add_argument("--private", action="store_true", help="also show titles and addresses of private sources")
+    s = triage.add_parser("set", parents=[common], help="choose yourself; no rule changes it later")
+    s.add_argument("state", choices=["queued", "indexed"], help="queued: waits for the wiki. indexed: only in the search")
+    s.add_argument("source", nargs="+", help="document ID, revision ID or web address")
     s = sub.add_parser("refresh", parents=[common], help="fetch stored web pages again and show what changed; default: the pages that the wiki cites")
     s.add_argument("source", nargs="*", help="only these: document ID, revision ID or web address")
     s.add_argument("--all", action="store_true", help="every stored web page, also pages that the wiki does not cite")
@@ -318,6 +326,9 @@ def _run(a) -> tuple[dict, int]:
             return recheck(load())
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
+    if a.command == "triage":
+        from .acquire import triage
+        return triage.choose(load(), a.state, a.source) if a.action == "set" else triage.run(load(), dry_run=a.dry_run, everything=a.all, private=a.private), 0
     if a.command == "refresh":
         from .acquire.refresh import refresh
         if bool(a.source) + a.all + a.due > 1:
@@ -440,6 +451,8 @@ def _dashboards(cfg: Config, names) -> dict:
             from .currency import knowledge as page
         elif name == "projects":  # one file for each registered project
             from .currency import projects as page
+        elif name == "coverage":
+            from .currency import sites as page
         else:
             from .learner import dashboard as page
         data = page.collect(cfg)
@@ -901,6 +914,20 @@ def _change_text(r: dict) -> str:
     return "\n".join(out)
 
 
+TRIAGE = {"site": "below an address in queue_sites", "words": "its title has a word in queue_words", "wiki": "a wiki page names its address", "links": "other sources link to it", "limit": "over the limit",
+          "index_site": "below an address in index_sites", "short_post": "a short post without a link", "no_rule": "no rule selects it"}
+
+
+def _triage_text(r: dict) -> str:
+    line = lambda x: f"   {x['doc_id'] or '(private)'} {'(private)' if x['title'] is None else words(x['title'])}: {str(x['links']) + ' ' if x['why'] == 'links' else ''}{TRIAGE[x['why']]}"
+    out = [f"SELECTED FOR THE WIKI by the rules: {len(r['selected'])}, at most {r['rules']['limit']}", *(line(x) + (" (NEW)" if x["changed"] else "") for x in r["selected"])]
+    out += [f"NOT SELECTED ANY MORE: {len(r['taken_out'])}", *map(line, r["taken_out"])] if r["taken_out"] else []
+    out += [f"Only in the search: {n}, {TRIAGE[why]}" for why, n in r["indexed_by_reason"].items()] + [line(x) for x in r.get("others", [])]
+    k = r["not_touched"]
+    out.append(f"Not touched: {k['asked']} that you asked for or that changed, {k['chosen']} that you chose with `brain triage set`, {k['synthesized']} in the wiki already")
+    return "\n".join(out + ["Nothing was changed." if r["dry_run"] else "Nothing goes into the wiki by itself: ask your agent for the sources that you want."])
+
+
 def _dashboards_text(r: dict) -> str:
     out = []
     for x in r["pages"]:
@@ -964,6 +991,8 @@ def _text(result: dict) -> str:
         return text(result)
     if result.get("contract") == "ProjectList/1":
         return _project_text(result)
+    if result.get("contract") == "TriageResult/1":
+        return _triage_text(result)
     if result.get("contract") == "DashboardResult/1":
         return _dashboards_text(result)
     if result.get("contract") == "ReadResult/1":

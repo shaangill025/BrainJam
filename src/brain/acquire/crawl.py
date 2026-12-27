@@ -6,7 +6,7 @@ import re
 import signal
 import time
 from collections import Counter
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ..core import db, forgotten
 from ..core.config import Config
@@ -14,12 +14,13 @@ from ..core.errors import BrainError
 from ..core.ids import now
 from ..core.revisions import sha
 from .address import rule
+from .address import video as film
 from .batch import link_document
 from .fetch import Fetcher, Refused
 from .schedule import fetchable
 from .store import find_document
 from .text import canonical_url
-from .useful import VIDEO, video
+from .useful import video
 from .web import look
 
 LIMITS = {"depth": 5, "max_pages": 200, "max_mb": 500}
@@ -140,22 +141,6 @@ def _permitted(s: dict, url: str) -> bool:
     return any(_inside(url, place) for place in [_main(s), *s["also"]])
 
 
-def _video(url: str) -> str | None:
-    """The one address of a YouTube video or list. Other pages of YouTube, such as a channel, are not a part of a course."""
-    try:
-        u = urlsplit(url)
-        if not VIDEO.search((u.hostname or "").lower()):
-            return None
-        q = parse_qs(u.query)
-    except ValueError:
-        return None
-    first, _, rest = u.path.strip("/").partition("/")
-    name = q.get("v", [""])[0] if first == "watch" else rest if first in ("embed", "shorts", "live") else first
-    if (first == "playlist" or name == "videoseries") and re.fullmatch(r"[\w-]{10,60}", group := q.get("list", [""])[0]):
-        return f"https://www.youtube.com/playlist?list={group}"
-    return f"https://www.youtube.com/watch?v={name}" if re.fullmatch(r"[\w-]{11}", name) and name != "videoseries" else None
-
-
 # ---- which pages belong to the crawl, and their order
 
 def _paths(known: dict) -> dict[str, tuple]:
@@ -195,8 +180,8 @@ def _plan(s: dict, keep: set, refuse) -> tuple[list[str], dict[str, str]]:
         if "gone" in k:
             out[url] = "removed"
             continue
-        film = s["connector"] == "course" and _video(url)
-        why = ("outside" if not film and not _permitted(s, url) else "nofollow" if k.get("nofollow") else "query" if urlsplit(url).query and not s["queries"] and not film and k["from"]
+        clip = s["connector"] == "course" and film(url)
+        why = ("outside" if not clip and not _permitted(s, url) else "nofollow" if k.get("nofollow") else "query" if urlsplit(url).query and not s["queries"] and not clip and k["from"]
                else "file_type" if NOT_TEXT.search(urlsplit(url).path) else refuse(url) or ("depth" if len(paths[url]) > s["depth"] else "max_mb" if full else "max_pages" if room < 1 else None))
         if why:
             out[url] = why
@@ -218,7 +203,7 @@ def _add_links(c, s: dict, page: str, links: list) -> None:
         links = sorted(links, key=lambda x: x[3])  # the content of the page has the order of the course, not the menu
     for at, (href, section, label, _, nofollow) in enumerate(links):
         try:
-            url = _video(href) or canonical_url(href)
+            url = film(href) or canonical_url(href)
         except BrainError:
             continue
         new = {"from": page, "at": at, **{k: v for k, v in (("section", section), ("label", label)) if v}}
@@ -314,7 +299,7 @@ def _refuse(c, s: dict, fetcher: Fetcher | None = None, ask: bool = False):
         if _removed(c, url):  # also if the removal was confirmed and is not complete
             return "removed"
         k = s["known"][url]
-        if fetcher and not k.get("robots") and not _video(url) and not fetcher.permits(url, ask):
+        if fetcher and not k.get("robots") and not film(url) and not fetcher.permits(url, ask):
             k["robots"] = True
         return "robots" if k.get("robots") else None
     return reason
@@ -469,7 +454,7 @@ def _report(c, key: str, seed: str, s: dict, private: bool, results: dict | None
             continue
         dead = next((j for j in mine if j["status"] == "dead"), None) if not any(j["status"] in ("pending", "running") for j in mine) else None
         reason = results.get(url, {}).get("reason") if dry else dead and dead["last_error"]
-        if dry and not reason and _video(url):
+        if dry and not reason and film(url) and not (d and d["rev_id"]):
             reason = f"failed: {video(url)}"
         status = "failed" if reason and (dry or not d or not d["rev_id"]) else "stored" if d and d["rev_id"] else "to_download" if dry else "waiting"
         counts[status] += 1

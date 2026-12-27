@@ -10,6 +10,8 @@ from .errors import BrainError
 DEFAULT_VAULT = "~/Knowledge/vault"
 FETCH = {"max_bytes": 50_000_000, "timeout_seconds": 30, "interval_seconds": 1.0, "allow_hosts": [], "max_pdf_pages": 1000}
 
+TRIAGE = {"queue_sites": [], "queue_words": [], "index_sites": [], "linked_from": 3, "limit": 20}
+
 
 @dataclass(frozen=True)
 class Config:
@@ -18,6 +20,7 @@ class Config:
     fetch: dict = field(default_factory=lambda: dict(FETCH))
     tools: dict[str, list[str]] = field(default_factory=dict)
     backup: str | None = None
+    triage: dict = field(default_factory=lambda: dict(TRIAGE))
     private_providers: tuple[str, ...] = ()  # who may receive private texts from the MCP server
 
     @property
@@ -43,7 +46,7 @@ def resolve(vault: str | None = None, data: str | None = None) -> Config:
             stored = tomllib.loads((folder / "brain.toml").read_text())
         except tomllib.TOMLDecodeError as e:
             raise BrainError("CONFIG_INVALID", f"brain.toml cannot be read: {e}", str(folder / "brain.toml"))
-    return Config(_path(vault or os.environ.get("BRAIN_VAULT_PATH") or stored.get("vault_path") or DEFAULT_VAULT), folder, _fetch(stored.get("fetch", {})), _tools(stored.get("tools", {})), _backup(stored.get("backup", {})), _mcp(stored.get("mcp", {})))
+    return Config(_path(vault or os.environ.get("BRAIN_VAULT_PATH") or stored.get("vault_path") or DEFAULT_VAULT), folder, _fetch(stored.get("fetch", {})), _tools(stored.get("tools", {})), _backup(stored.get("backup", {})), _triage(stored.get("triage", {})), _mcp(stored.get("mcp", {})))
 
 
 def _fetch(stored: dict) -> dict:
@@ -58,6 +61,14 @@ def _backup(stored) -> str | None:
     if not isinstance(stored, dict) or set(stored) - {"folder"} or not isinstance(stored.get("folder", ""), str):
         raise BrainError("CONFIG_INVALID", "[backup] in brain.toml needs only: folder = \"/path/on/another/disk\"")
     return stored.get("folder") or None
+
+
+def _triage(stored) -> dict:
+    for key, value in stored.items() if isinstance(stored, dict) else [("", None)]:
+        right = isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value) if isinstance(TRIAGE.get(key), list) else type(value) is int and value >= 0
+        if key not in TRIAGE or not right:
+            raise BrainError("CONFIG_INVALID", f"[triage] {key} in brain.toml is unknown or has a wrong value", "Lists of texts: queue_sites, queue_words, index_sites. Numbers: linked_from, limit")
+    return {**TRIAGE, **stored}
 
 
 def _mcp(stored) -> tuple[str, ...]:

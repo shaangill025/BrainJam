@@ -213,7 +213,7 @@ def test_the_page_is_generated_safely(p, site):
     assert lib("dashboards", "projects")["pages"] == []
     project(lib, "service", {"httpx": "0.27.0"}), project(lib, "日本", {"httpx": "0.27.0"})
     p("service")
-    assert len(p.all) == 2 and re.fullmatch(r"dashboards/project-[a-z2-7]{8}\.md", p.all["日本"]["path"]) and len(lib("dashboards")["pages"]) == 4
+    assert len(p.all) == 2 and re.fullmatch(r"dashboards/project-[a-z2-7]{8}\.md", p.all["日本"]["path"]) and len(lib("dashboards")["pages"]) == 5
     assert lib.git("status", "--porcelain") == "" and "DASHBOARD_IN_GIT" not in codes(p.result)
     path = lib.vault / p.one["path"]
     path.write_text(p.text + "my words")
