@@ -1,6 +1,6 @@
 # Examples
 
-[`host-permissions/`](host-permissions/README.md) has example permission rules for Claude Code, one file for each skill.
+[`host-permissions/`](host-permissions/README.md) has example permission rules for Claude Code and Codex, one file for each skill.
 
 [`vault/`](vault/SCHEMA.md) is a small sample vault. Open the folder in Obsidian or a text editor.
 

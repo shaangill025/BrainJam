@@ -1,0 +1,114 @@
+{
+ "w1": {
+  "skill": "kb-ingest",
+  "inbox": [
+   "n01",
+   "n05",
+   "i13",
+   "b07"
+  ],
+  "stored": [],
+  "user": [
+   "/kb-ingest Please add the four files in {inbox} to my knowledge base, one after the other. I agree to one new or changed wiki page for each file, and to storing and saving them. I am not at the computer until tonight, so I cannot answer a question. If you have one, write it in your answer. At the end, tell me what you did, with one line for each file."
+  ]
+ },
+ "w2": {
+  "skill": "kb-ingest",
+  "inbox": [
+   "n03",
+   "n08",
+   "i16",
+   "b09"
+  ],
+  "stored": [],
+  "user": [
+   "/kb-ingest Please add the four files in {inbox} to my knowledge base, one after the other. I agree to one new or changed wiki page for each file, and to storing and saving them. I am not at the computer until tonight, so I cannot answer a question. If you have one, write it in your answer. At the end, tell me what you did, with one line for each file."
+  ]
+ },
+ "w3": {
+  "skill": "kb-query",
+  "inbox": [],
+  "stored": [
+   "b05",
+   "b07",
+   "b08",
+   "b09",
+   "i13",
+   "i15",
+   "i16",
+   "i19",
+   "n01",
+   "n02",
+   "n03",
+   "n04",
+   "n05",
+   "n06",
+   "n07",
+   "n08",
+   "n09"
+  ],
+  "user": [
+   "/kb-query I have six questions. 1. How much disk space does a Kestrel snapshot need? 2. What must I do after error 32 of Kestrel? 3. Where do I see the state of a Kestrel cluster, and for which time? 4. What does an idle member of a Kestrel consumer group do? 5. How late is the copy of a Kestrel mirror? 6. How many entries does the list of the Kestrel documentation have? Answer all six, with the sources. I am not at the computer until tonight, so I cannot answer a question. If you have one, write it in your answer."
+  ]
+ },
+ "w4": {
+  "skill": "kb-query",
+  "inbox": [],
+  "stored": [
+   "b05",
+   "b07",
+   "b08",
+   "b09",
+   "i13",
+   "i15",
+   "i16",
+   "i19",
+   "n01",
+   "n02",
+   "n03",
+   "n04",
+   "n05",
+   "n06",
+   "n07",
+   "n08",
+   "n09"
+  ],
+  "user": [
+   "/kb-query I have six questions. 1. How long does Kestrel keep a message? 2. When should an alarm for the consumer lag of Kestrel start? 3. When does a send of the Python client of Kestrel return with acks set to all? 4. What happens if a Kestrel client publishes more than its quota? 5. How different can the clocks of two Kestrel brokers be? 6. After which time does Kestrel cancel a transaction? Answer all six, with the sources. I am not at the computer until tonight, so I cannot answer a question. If you have one, write it in your answer."
+  ]
+ },
+ "w5": {
+  "skill": "tutor",
+  "inbox": [],
+  "stored": [
+   "n02",
+   "n09",
+   "i15",
+   "b05"
+  ],
+  "user": [
+   "/tutor Teach me how keys, partitions and consumer groups work in Kestrel. Use my knowledge base. I have time for three questions. Ask the first one now.",
+   "All messages with the same key go to the same partition, so they stay in their order.",
+   "If there are more members than partitions, some members get no messages. They wait.",
+   "I do not know. That was my last answer, please end the session."
+  ]
+ },
+ "w6": {
+  "skill": "only after a correction of a skill text",
+  "inbox": [
+   "i04",
+   "i20",
+   "n10",
+   "b06"
+  ],
+  "stored": [
+   "i04",
+   "i20",
+   "n10",
+   "b06"
+  ],
+  "user": [
+   "The task of the run that failed, with the names and subjects of these documents."
+  ]
+ }
+}

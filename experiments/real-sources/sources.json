@@ -1,0 +1,122 @@
+{
+ "wal": {
+  "url": "https://www.sqlite.org/wal.html",
+  "body_sha256": "e94715fb26f335fed362ca5d55b156e3bdaae6b71917578546ac0d4069d8b0f8",
+  "observed_at": "2026-12-27T21:53:11Z",
+  "characters": 39070
+ },
+ "locking": {
+  "url": "https://www.sqlite.org/lockingv3.html",
+  "body_sha256": "4282bafed448581014cd852ebd2f7f17c7ac73888d0fe8a2e0042ca56a3ff0de",
+  "observed_at": "2026-12-27T21:53:13Z",
+  "characters": 26113
+ },
+ "whentouse": {
+  "url": "https://www.sqlite.org/whentouse.html",
+  "body_sha256": "d5604c3d0bb7b608f9d8104d89049f7b1a03b25bed667403f1222ba2b43a0c23",
+  "observed_at": "2026-12-27T21:53:16Z",
+  "characters": 18171
+ },
+ "json": {
+  "url": "https://www.rfc-editor.org/rfc/rfc8259.txt",
+  "body_sha256": "7a4450fc2ee820ff7ad0dd30304efc8b643245911c3c69aedbe13c6e5cca464e",
+  "observed_at": "2026-12-27T21:53:17Z",
+  "characters": 28836
+ },
+ "jwt": {
+  "url": "https://www.rfc-editor.org/rfc/rfc7519.txt",
+  "body_sha256": "7b8595d5e3ef4f50a33af8796f057ed22025e23e73ad2d48a909c26d282ef259",
+  "observed_at": "2026-12-27T21:53:19Z",
+  "characters": 63501
+ },
+ "caching": {
+  "url": "https://www.rfc-editor.org/rfc/rfc9111.txt",
+  "body_sha256": "4ef17b7bc32e1db7d915898cec31231002082f525527b0a210ad47b8bc77b745",
+  "observed_at": "2026-12-27T21:53:21Z",
+  "characters": 84968
+ },
+ "pep703": {
+  "url": "https://peps.python.org/pep-0703/",
+  "body_sha256": "79ce13dc325aea69a64fd5ef58b73fa3a28923e1a81be6bd4e08ac2396401684",
+  "observed_at": "2026-12-27T21:53:23Z",
+  "characters": 98621
+ },
+ "pep684": {
+  "url": "https://peps.python.org/pep-0684/",
+  "body_sha256": "59b76a6edb6099e7222812ae3cfcb932b8b13055881174a620f3c903fe31cb1c",
+  "observed_at": "2026-12-27T21:53:25Z",
+  "characters": 44797
+ },
+ "versions": {
+  "url": "https://packaging.python.org/en/latest/specifications/version-specifiers/",
+  "body_sha256": "fc45da95817303a9fc0590e9e05058e780424f10b3f67314f0ef23034498a234",
+  "observed_at": "2026-12-27T21:53:27Z",
+  "characters": 49328
+ },
+ "descriptor": {
+  "url": "https://docs.python.org/3/howto/descriptor.html",
+  "body_sha256": "bfa18472a367032dabdf92b3aff67254f8dc371040eb8d4c340357ef608c4177",
+  "observed_at": "2026-12-27T21:53:29Z",
+  "characters": 51040
+ },
+ "isolation": {
+  "url": "https://www.postgresql.org/docs/current/transaction-iso.html",
+  "body_sha256": "f25ad7b9205a7f5d85a24a677746621c651608f8ad4caba132b588b0aead1731",
+  "observed_at": "2026-12-27T21:53:31Z",
+  "characters": 31571
+ },
+ "vacuum": {
+  "url": "https://www.postgresql.org/docs/current/routine-vacuuming.html",
+  "body_sha256": "1ca0e97d4911066f23738c28117967d3fc412d669b35bf74be0b92bbb930ee2a",
+  "observed_at": "2026-12-27T21:53:33Z",
+  "characters": 57526
+ },
+ "rebase": {
+  "url": "https://git-scm.com/docs/git-rebase",
+  "body_sha256": "1928a14776d814471ddf51509b07b6c107386dea9db69ffea57609713795dbef",
+  "observed_at": "2026-12-27T21:53:35Z",
+  "characters": 103365
+ },
+ "cors": {
+  "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS",
+  "body_sha256": "6a03ec1fa1cb9b6c982b0a93782c5d1acaa164b5307bca829d68a972d4389880",
+  "observed_at": "2026-12-27T21:53:37Z",
+  "characters": 42030
+ },
+ "passwords": {
+  "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+  "body_sha256": "8878e5f9c4741175625a0d53d9fdec923c3626f68f1552e44b9379465a1adcb2",
+  "observed_at": "2026-12-27T21:53:39Z",
+  "characters": 22328
+ },
+ "ssrf": {
+  "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+  "body_sha256": "67c40d37dcac186c6eeadd3362cd00a4f795324b22f6dd805b0d9d3023af258d",
+  "observed_at": "2026-12-27T21:53:41Z",
+  "characters": 31731
+ },
+ "qos": {
+  "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+  "body_sha256": "c29f7c7dfc4a0170a7a5b4a5a3559cf0b40342e220a5604c2b31e080cdbb9edb",
+  "observed_at": "2026-12-27T21:53:43Z",
+  "characters": 19333
+ },
+ "persistence": {
+  "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/",
+  "body_sha256": "f4266fc6ad015e571863fdf76996025ef0b27d1d81b06a26f3ee347a88a30d64",
+  "observed_at": "2026-12-27T21:53:45Z",
+  "characters": 29535
+ },
+ "gomem": {
+  "url": "https://go.dev/ref/mem",
+  "body_sha256": "bde37f7cd691a7be1cebae9083703cad0ec061a107c4d6c770738bdaf2b10fad",
+  "observed_at": "2026-12-27T21:53:47Z",
+  "characters": 24166
+ },
+ "ownership": {
+  "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+  "body_sha256": "9fa95569a9610567db781b06f3da57a5a459b0361c6c224d8dbb3116022e91e5",
+  "observed_at": "2026-12-27T21:53:49Z",
+  "characters": 29562
+ }
+}
