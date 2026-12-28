@@ -15,7 +15,7 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | ID | Task | P | Size | Depends on | Tests |
 |---|---|---|---|---|---|
 | BL-01 | Package, `brain.toml`, `safe_path`, IDs, JSON errors, CI with the E2E runner | 1 | S | BL-00 | E2E-36 |
-| BL-02 | `state.sqlite` with schema 5, forward migrations, `doctor` base checks | 1 | S | 01 | E2E-36 |
+| BL-02 | `state.sqlite` with its schema (now 6), forward migrations, `doctor` base checks | 1 | S | 01 | E2E-36 |
 | BL-03 | `brain init`: vault layout, `SCHEMA.md`, `AGENTS.md`, `CLAUDE.md`, hook path | 1 | S | 01 | E2E-29 |
 | BL-08 | **First real use:** `kb-ingest` skill with plain Git and one source file that the user saved by hand | 1 | S | 03 | E2E-29 |
 | BL-04 | Safe fetcher: address checks at each redirect, robots, rate, size, status gate | 1 | M | 01 | E2E-31 |
@@ -105,7 +105,7 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | BL-64 | 8 | Register and scan projects (**done** 2026-12-27) | 2 | S | E2E-19 |
 | BL-65 | 8 | Project page, decisions to reconsider (**done** 2026-12-27, invented projects only) | 2 | M | E2E-19 |
 | BL-66 | 8 | Urgency from several projects (**done** 2026-12-27, two real projects) | 2 | S | E2E-20 |
-| BL-67 | 9 | Matched-pair assignment and blind grading | 2 | M | E2E-45 |
+| BL-67 | 9 | Matched-pair assignment and blind grading (**done** 2026-12-27, tested with a simulated learner; no real trial yet) | 2 | M | E2E-45 |
 | BL-68 | 9 | Report and comparison with Shikhu | 2 | M | E2E-45 |
 
 ## First two to three weeks

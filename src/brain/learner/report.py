@@ -4,7 +4,7 @@ import json
 from ..core import db
 from ..core.config import Config
 from ..core.errors import BrainError
-from . import misconceptions, records
+from . import misconceptions, records, trial
 
 
 def status(cfg: Config, only: str | None = None, *, attempt: str | None = None) -> dict:
@@ -32,7 +32,7 @@ def _one(c, r) -> dict:
     last = c.execute("SELECT status, target_version, COALESCE(decided_at, created_at) AS at FROM reassessment WHERE competency_id=? AND reason='external_change' ORDER BY status<>'open', at DESC LIMIT 1", (r["competency_id"],)).fetchone()
     return {"contract": "CompetencyStatus/1", **{k: r[k] for k in ("competency_id", "statement", "target_level", "highest_level", "independent_evidence_n", "last_independent_success_at",
                                                                  "review_due_at", "oldest_check_at", "currency")},
-            "demonstrated_level": now.level, "delayed_check_pending": r["last_independent_success_at"] is not None and not now.delayed, "because": now.because, "missing": now.missing, "last_recheck": dict(last) if last else None}
+            "demonstrated_level": now.level, "delayed_check_pending": r["last_independent_success_at"] is not None and not now.delayed, "because": now.because, "missing": now.missing, "trial": trial.steps(c).get(r["competency_id"]), "last_recheck": dict(last) if last else None}
 
 
 def resume(cfg: Config, key: str | None = None) -> dict:

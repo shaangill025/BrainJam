@@ -111,6 +111,7 @@ def sync(c, competency: str) -> None:
 
 def due(cfg: Config, days: int = 0, notes: dict | None = None) -> dict:
     """What to ask until the end of this day, the most urgent first, each with its reason. `notes` says what a check means for the projects of the user."""
+    from . import records, trial
     c = db.open_state(cfg.state)
     try:
         with db.transaction(c):
@@ -120,23 +121,31 @@ def due(cfg: Config, days: int = 0, notes: dict | None = None) -> dict:
         today = _time(now).astimezone().replace(hour=23, minute=59, second=59, microsecond=999999)
         until = _text(today + timedelta(days=days))
         out, busy = [], set()
+        tests, quiet = trial.steps(c), set()
         ideas = {}
         for m in misconceptions.active(c):
             ideas.setdefault(m["competency_id"], m)  # one for each skill, the most urgent
         late = lambda at: max(0, (today.date() - _time(at).astimezone().date()).days)
+        for key, x in tests.items():  # the test comes first. While a skill waits for it, only a source change can come before it: other answers would be practice
+            if x["step"] == "test":
+                busy.add(key)
+                out.append({"kind": "trial_test", "competency_id": key, "statement": records.find(c, "competency", key)["statement"], "item_id": None, "reassessment_id": None, "misconception": None,
+                            "due_at": x["test_from"], "days_late": late(x["test_from"]), "why": f"the test of a trial: {x['questions'] - x['asked']} new questions in an exam, without a lesson before it"})
+            if x["step"] in ("wait", "test"):
+                quiet.add(key)
         for r in c.execute("""SELECT r.*, k.statement FROM reassessment r JOIN competency k USING(competency_id)
                               WHERE r.status='open' AND k.active=1 ORDER BY CASE r.urgency WHEN 'now' THEN 0 WHEN 'before_migration' THEN 1 ELSE 2 END, r.created_at""").fetchall():
-            if r["competency_id"] in busy:
+            changed = r["reason"] == "external_change"
+            if r["competency_id"] in busy or r["competency_id"] in quiet and not changed:
                 continue
             busy.add(r["competency_id"])
-            changed = r["reason"] == "external_change"
             why = f"a source changed: {r['release_key']}" if changed else f"the check on {r['created_at'][:10]} was not correct"
             if note := (notes or {}).get(r["reassessment_id"]):
                 why += f"; {note}"
             out.append({"kind": "source_changed" if changed else "forgotten", "competency_id": r["competency_id"], "statement": r["statement"], "item_id": None, "reassessment_id": r["reassessment_id"], "misconception": None if changed else _idea(ideas.get(r["competency_id"])),
                         "due_at": r["created_at"], "days_late": late(r["created_at"]), "why": why})
         for key, m in ideas.items():  # one question can be about the idea and also be the skill check
-            if key not in busy and m["due_at"] <= until:
+            if key not in busy | quiet and m["due_at"] <= until:
                 busy.add(key)
                 out.append({"kind": "misconception", "competency_id": key, "statement": m["statement"], "item_id": None, "reassessment_id": None, "misconception": _idea(m),
                             "due_at": m["due_at"], "days_late": late(m["due_at"]), "why": f"a wrong idea is {m['status']}: {m['because']}"})
@@ -144,12 +153,12 @@ def due(cfg: Config, days: int = 0, notes: dict | None = None) -> dict:
                             WHERE k.active=1 ORDER BY s.scheduler<>'ladder', s.due_at, s.schedule_id""").fetchall()
         for r in rows:
             state = json.loads(r["state_json"])
-            if r["due_at"] > until or r["scheduler"] == "ladder" and r["skill"] in busy:
+            if r["due_at"] > until or r["skill"] in quiet or r["scheduler"] == "ladder" and r["skill"] in busy:
                 continue
             why = f"check {state['days']} days after {state['since'][:10]}" if r["scheduler"] == "ladder" else f"last answer {state['last'][:10]}"
             out.append({"kind": "skill_check" if r["scheduler"] == "ladder" else "recall", "competency_id": r["skill"], "statement": r["statement"], "item_id": r["item_id"], "reassessment_id": None, "misconception": None,
                         "due_at": r["due_at"], "days_late": late(r["due_at"]), "why": why})
-        after = [r["due_at"] for r in rows if r["due_at"] > until and not (r["scheduler"] == "ladder" and r["skill"] in busy)] + [m["due_at"] for key, m in ideas.items() if m["due_at"] > until and key not in busy]
+        after = [x["test_from"] for x in tests.values() if x["step"] == "wait"] + [r["due_at"] for r in rows if r["due_at"] > until and r["skill"] not in quiet and not (r["scheduler"] == "ladder" and r["skill"] in busy)] + [m["due_at"] for key, m in ideas.items() if m["due_at"] > until and key not in busy | quiet]
         return {"contract": "DueList/1", "until": until, "due": out, "next_due_at": min(after, default=None), "recall_method": "FSRS-6 with default settings"}
     finally:
         c.close()

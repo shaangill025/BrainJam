@@ -198,6 +198,23 @@ def _parser() -> Parser:
     s.add_argument("--session")
     s.add_argument("--method", required=True, help="for example: worked example, contrast, explanation")
     s.add_argument("--reason", required=True)
+    s.add_argument("--minutes", type=int, help="how long the lesson was; a skill in a trial needs it")
+    s.add_argument("--outside-trial", action="store_true", help="the user wants a lesson that does not fit the open trial; the pair of this skill then does not count")
+    group = learner.add_parser("trial", help="compare two ways to learn with pairs of equal skills and a random method for each").add_subparsers(dest="verb", required=True, parser_class=Parser)
+    s = group.add_parser("create", parents=[common], help="fix the question, the two methods, the number of pairs and the days until the test, from a file with one Trial/1 object")
+    s.add_argument("file", type=Path)
+    s = group.add_parser("pair", parents=[common], help="add two skills that are equally difficult; brain chooses the method of each at random")
+    s.add_argument("first", metavar="COMPETENCY")
+    s.add_argument("second", metavar="COMPETENCY")
+    s.add_argument("--why", required=True, help="why they are equally difficult")
+    s = group.add_parser("show", parents=[common], help="show the pairs, the method of each skill and its next step, without a score; default: the open trial")
+    s.add_argument("trial", nargs="?")
+    s = group.add_parser("grade", parents=[common], help="without a file: the answers that wait for a grade, without the method. With a file: store one BlindGrades/1 object")
+    s.add_argument("file", type=Path, nargs="?")
+    s = group.add_parser("close", parents=[common], help="end the open trial; before all pairs have their test, only the user can do this, in a terminal")
+    s.add_argument("--reason")
+    s = group.add_parser("result", parents=[common], help="show all scores, the differences and what chance alone would give; only after the end")
+    s.add_argument("trial", nargs="?")
     group = learner.add_parser("competency", help="skills").add_subparsers(dest="verb", required=True, parser_class=Parser)
     s = group.add_parser("add", parents=[common], help="add something that a person can do")
     s.add_argument("statement")
@@ -534,6 +551,12 @@ def _learner(cfg: Config, a) -> dict:
         if not 1 <= a.limit <= material.MOST or a.topic is not None and not a.curriculum:
             raise BrainError("USAGE", f"--limit is 1 to {material.MOST}, and --topic needs --curriculum")
         return material.exercises(cfg, None if a.due else a.skill or material.topic_skills(cfg, *material.find(cfg, [a.curriculum]), a.topic), a.limit, a.name)
+    if a.action == "trial":
+        from .learner import trial
+        if a.verb == "grade":
+            return trial.grade(cfg, a.file) if a.file else trial.task(cfg)
+        return {"create": lambda: trial.create(cfg, a.file), "pair": lambda: trial.pair(cfg, a.first, a.second, a.why), "show": lambda: trial.show(cfg, a.trial), "close": lambda: trial.close(cfg, a.reason),
+                "result": lambda: trial.result(cfg, a.trial)}[a.verb]()
     if a.action == "misconception":
         from .learner import misconceptions
         if a.verb == "list":
@@ -585,7 +608,7 @@ def _learner(cfg: Config, a) -> dict:
         recheck.settle(cfg)
         return planner.plan(cfg, a.minutes, applicability.notes(cfg))
     if a.action == "taught":
-        return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason))
+        return done(intervention_id=records.teach(cfg, a.competency, a.session, a.method, a.reason, a.minutes, a.outside_trial))
     if a.action == "grade":
         from .currency import recheck
         competency = records.grade(cfg, a.attempt)
@@ -604,6 +627,8 @@ def _level_text(x: dict) -> list[str]:
     out = [f"{x['competency_id']} {x['statement']}", f"   {level}{earlier}, goal {x['target_level']}: {'; '.join(x['because'])}"]
     if x["missing"] and (x["demonstrated_level"] or 0) < x["target_level"]:
         out.append(f"   next level needs: {'; '.join(x['missing'])}")
+    if t := x["trial"]:
+        out.append("   IN A TRIAL: " + {"lesson": f"the next lesson uses `{t['method']}`: {t['how']}", "wait": f"the test is from {(t['test_from'] or '')[:10]}, and no lesson before it", "test": f"the test is now, {t['questions'] - t['asked']} new questions in an exam, and no lesson before it"}[t["step"]])
     names = {"needs_recheck": "a source changed: recheck this", "no_known_change": "no known change in its sources", "not_monitored": "no source is checked for changes"}
     last = x["last_recheck"]
     if last and last["status"] == "satisfied":
@@ -614,7 +639,7 @@ def _level_text(x: dict) -> list[str]:
     return out + ([f"   {names[x['currency']]}"] if x["currency"] in names and not any(s["state"] == "claim_changed" for s in x.get("states", [])) else [])
 
 
-WORK_NAMES = {"source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "misconception": "WRONG IDEA", "practice": "practical task", "learn": "topic"}
+WORK_NAMES = {"trial_test": "TEST OF THE TRIAL", "source_changed": "CHANGED", "forgotten": "FAILED CHECK", "skill_check": "skill check", "recall": "recall question", "misconception": "WRONG IDEA", "practice": "practical task", "learn": "topic"}
 
 
 def _plan_text(r: dict) -> str:
@@ -626,6 +651,29 @@ def _plan_text(r: dict) -> str:
 def _due_text(r: dict) -> str:
     out = [f"{WORK_NAMES[x['kind']]}: {x['statement']} ({x['why']}{', ' + str(x['days_late']) + (' day late' if x['days_late'] == 1 else ' days late') if x['days_late'] else ''}) {x['item_id'] or x['competency_id']}" for x in r["due"]]
     return "\n".join((out or ["Nothing is due"]) + ([f"After that: {r['next_due_at'][:10]}"] if r["next_due_at"] else []))
+
+
+def _trial_text(r: dict) -> str:
+    """The view, the task or the result of a trial."""
+    kind = r["contract"].split("/")[0]
+    if kind == "BlindTask":
+        out = [line for x in r["answers"] for line in ("", f"{x['code']}: {x['prompt']}", *(f"   {k['id']}: {k['text']}{'' if k['required'] else ' (not required)'}" for k in x["criteria"]), f"   ANSWER: {x['response']}")]
+        return "\n".join([f"{len(r['answers'])} answers to grade now, {r['later']} later when their pair is complete", *out])
+    if kind == "BlindResult":
+        return f"{r['stored']} grades stored"
+    out = [f"{r['trial_id']}: {r['question']}", *(f"   {m['id']}: {m['how']}" for m in r["methods"])]
+    if kind == "TrialResult":
+        for p in r["pairs"]:
+            out.append(f"pair {p['pair']}: difference {p['difference']:+.2f}")
+            out += [f"   {s['method']}: {s['score']:.2f} ({', '.join(format(a['score'], '.2f') for a in s['answers'])}), {s['lessons']} lessons, {s['minutes']} minutes, test after {s['days_until_test']} days: {s['statement']}" for s in p["skills"]]
+        out += [f"pair {x['pair']} does not count: {x['why']}" for x in r["left_out"]]
+        return "\n".join([*out, *([f"mean difference {r['mean_difference']:+.2f}"] if r["pairs"] else []), r["reading"]])
+    steps = {"lesson": "needs a lesson with this method", "wait": "waits for the test", "test": "TEST NOW", "done": "test complete", "broken": "does not count"}
+    out.append(f"{r['tested_pairs']} of {r['planned_pairs']} pairs are tested, {r['questions']} questions for each skill, {r['days']} days after the lesson{'' if not r['closed_at'] else '. Closed: ' + r['close_reason']}")
+    for p in r["pairs"]:
+        out.append(f"pair {p['pair']}, {p['state']}: {p['why']}")
+        out += [f"   {s['competency_id']} {s['method']}: {steps[s['step']]}{', from ' + s['test_from'][:10] if s['step'] == 'wait' else ''}{', ' + str(s['asked']) + ' of ' + str(s['questions']) + ' answers' if s['step'] == 'test' else ''}{': ' + s['broken'] if s['broken'] else ''}: {s['statement']}" for s in p["skills"]]
+    return "\n".join(out + ([f"{r['to_grade']} answers wait for a grade. See: brain learner trial grade"] if r["to_grade"] else []))
 
 
 def _ideas_text(r: dict) -> str:
@@ -1037,6 +1085,8 @@ def _text(result: dict) -> str:
         return _digest_text(result)
     if result.get("contract") == "ReviewList/1":
         return _review_text(result)
+    if result.get("contract") in ("TrialView/1", "TrialResult/1", "BlindTask/1", "BlindResult/1"):
+        return _trial_text(result)
     if result.get("contract") == "EffectReport/1":
         return _effect_text(result)
     if result.get("contract") == "CoverageReport/1":

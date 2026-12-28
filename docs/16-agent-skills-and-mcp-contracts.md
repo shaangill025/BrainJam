@@ -73,7 +73,8 @@ brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]  
 brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] [--session SESSION] | competency retire SKILL
 brain learner session start --mode MODE [--project PROJECT [--commit C]] | session resume [SESSION] | session end SESSION | item add FILE | ask ITEM|--new FILE --session SESSION [--no-lesson] | attempt add FILE
 brain learner code [PATH] --session SESSION [--lines A-B | --find TEXT] | code --item ITEM
-brain learner taught SKILL --method M --reason TEXT [--session SESSION] | grade ATTEMPT   (grade: only the user, in a terminal)
+brain learner taught SKILL --method M --reason TEXT [--session SESSION] [--minutes N] [--outside-trial] | grade ATTEMPT   (grade: only the user, in a terminal)
+brain learner trial create FILE | trial pair SKILL SKILL --why TEXT | trial show [TRIAL] | trial grade [FILE] | trial close [--reason TEXT] | trial result [TRIAL]
 brain learner material check [FILE…]            brain learner item show ITEM
 brain learner exercises --skill SKILL… | --curriculum FILE [--topic T] | --due [--limit N] [--name N]
 brain learner export FOLDER                    brain learner import FOLDER [--drop-missing]
@@ -94,6 +95,8 @@ brain mcp --profile read|author|learn [--provider NAME]
 `brain refresh --due` and `brain schedule` are built. Their outputs are `RefreshResult/1` and `ScheduleList/1`. No command starts itself: the user or an agent must run `brain refresh --due`. An agent sets a schedule only if the user chose it. The limits are in [11 §6](11-ingestion-and-retrieval.md#6-refresh).
 
 `brain learner code` is built. Its output is `CodeView/1`. It reads the code of the registered project of a session, at the commit of the session. The rules are in [13 §12](13-learning-and-assessment.md#12-learn-a-codebase).
+
+`brain learner trial` is built. Its inputs are `Trial/1` and `BlindGrades/1`, and its outputs `TrialView/1`, `BlindTask/1`, `BlindResult/1` and `TrialResult/1`. The rules are in [13 §9](13-learning-and-assessment.md#9-does-teaching-work). It has no MCP tool. In the profile `learn`, the status of a skill has `trial`, and `learn_intervention` takes `minutes` and `outside_trial`.
 
 `brain learner material check` and `brain learner exercises` are built. Their outputs are `MaterialCheck/1` and `ExerciseSet/1`. The first one has levels from the records; an agent never writes them into the file. The second one names the questions and never shows an answer or a criterion. `brain learner item show` (`ItemView/1`) gives the criteria to judge an answer from paper, and it does not give the question out. The rules are in [13 §13](13-learning-and-assessment.md#13-study-material-and-exercises). None of them is a tool of the MCP server.
 

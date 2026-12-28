@@ -435,7 +435,7 @@ Defined in [13 §4](13-learning-and-assessment.md) and [14 §3](14-continuous-co
 
 | From | To |
 |---|---|
-| v0.4 | No deployed data exists. The DDL starts at schema version 5. |
+| v0.4 | No deployed data exists. The DDL starts at schema version 5. Version 6 adds the trials. |
 | Existing Research vault | Optional, read-only import: `sources/` become documents, `concepts/` become draft pages for review, `sessions/` become historical notes. A `mastery_level` in frontmatter becomes a **self-reported note**. It is not converted to attempts, because the evidence does not exist. Requires separate permission. |
 | Schema changes | Numbered forward-only SQL files. `brain migrate` makes a backup first. |
 | Index changes | No migration. Rebuild. |

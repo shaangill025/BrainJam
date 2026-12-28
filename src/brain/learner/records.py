@@ -230,13 +230,17 @@ def _ask(c, item: str, session: str, no_lesson: bool) -> dict:
             **({"code": rubric["code"]} if "code" in rubric else {})}  # the key itself is never shown here
 
 
-def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str) -> str:
+def teach(cfg: Config, competency: str, session: str | None, method: str, reason: str, minutes: int | None = None, outside_trial: bool = False) -> str:
+    from . import trial
+    if minutes is not None and not 1 <= minutes <= 1440:
+        raise BrainError("USAGE", "--minutes is 1 to 1440")
     with _writing(cfg) as c:
         find(c, "competency", competency)
+        trial.check_lesson(c, competency, method, minutes, outside_trial)
         if session:
             open_session(c, session)
         key = new_id("intervention")
-        c.execute("INSERT INTO intervention(intervention_id,competency_id,session_id,method,rationale,at) VALUES(?,?,?,?,?,?)", (key, competency, session, method, reason, precise()))
+        c.execute("INSERT INTO intervention(intervention_id,competency_id,session_id,method,rationale,seconds,at) VALUES(?,?,?,?,?,?,?)", (key, competency, session, method, reason, minutes and minutes * 60, precise()))
         update_level(c, competency)
         return key
 

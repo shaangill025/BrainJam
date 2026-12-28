@@ -7,7 +7,7 @@ from conftest import ROOT, codes
 def test_e2e_36_install_gives_a_healthy_system(brain):
     assert brain("doctor", code=2)["findings"][0]["code"] == "NOT_INITIALIZED"
     r = brain.init()
-    assert r["created"] and r["schema"] == 5
+    assert r["created"] and r["schema"] == 6
     report = brain("doctor")
     assert report["ok"] and report["findings"] == []
     trailers = brain.git("log", "-1", "--format=%(trailers)")

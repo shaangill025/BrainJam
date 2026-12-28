@@ -25,7 +25,8 @@ FORMAT = "LearnerExport/1"
 LINES, SUMMARY = "learner.jsonl", "summary.md"
 # a table comes after the tables that it refers to
 TABLES = ("competency", "competency_prereq", "competency_claim", "item", "item_claim", "session", "attempt", "grade_revision", "intervention", "mastery_event",
-          "review_schedule", "misconception", "misconception_occurrence", "reassessment")
+          "review_schedule", "misconception", "misconception_occurrence", "reassessment", "trial", "trial_skill", "trial_grade")
+NEWER = ("trial", "trial_skill", "trial_grade")  # an export from before schema 6 does not name them
 STATES = ("current", "under_review", "superseded", "retired")
 ENDED = ("superseded", "retired")
 TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z")
@@ -183,7 +184,7 @@ def _parse(data: bytes) -> File:
             raise _bad(n, "`record` is unknown or absent")
         _fields(r, fields[t], n)
         rows[t].append((n, r))
-    if head["counts"] != {t: len(rows[t]) for t in TABLES}:
+    if not isinstance(head["counts"], dict) or {**dict.fromkeys(NEWER, 0), **head["counts"]} != {t: len(rows[t]) for t in TABLES}:
         raise _bad(1, "`counts` does not agree with the records")
     file = File(rows, head["claims"])
     _references(file, links)
@@ -270,6 +271,19 @@ def _references(file: File, links: dict) -> None:
         for n, r in file.rows[t]:
             if r[column] and answered[r[column]] != r["competency_id"]:
                 raise _bad(n, f"{r[column]} is an answer for another skill")
+    designs = {}
+    for n, r in file.rows["trial"]:
+        x = designs[r["trial_id"]] = _json(r["design_json"], n, "`design_json`")
+        if not isinstance(x, dict) or set(x) != {"methods", "pairs", "questions", "days"} or not _list(x["methods"], {"id": str, "how": str}) or len(x["methods"]) != 2 or not all(type(x[k]) is int and x[k] > 0 for k in ("pairs", "questions", "days")):
+            raise _bad(n, "`design_json` has a wrong form")
+    for n, r in file.rows["trial_skill"]:
+        if r["method"] not in [m["id"] for m in designs[r["trial_id"]]["methods"]]:
+            raise _bad(n, "`method` is not a method of this trial")
+    questions = {r["attempt_id"]: rubrics[r["item_id"]] for _, r in file.rows["attempt"]}
+    for n, r in file.rows["trial_grade"]:
+        judged = _json(r["criteria_json"] or "null", n, "`criteria_json`")
+        if "criteria" not in questions[r["attempt_id"]] or judged is not None and (not _list(judged, {"id": str, "met": bool}, {"learner_quote"}) or sorted(k["id"] for k in judged) != sorted(k["id"] for k in questions[r["attempt_id"]]["criteria"])):
+            raise _bad(n, "`criteria_json` does not fit the question")
     for n, r in file.rows["misconception"]:
         if r["root_hypothesis"] is not None:
             need("misconception", r["root_hypothesis"], n)
@@ -343,6 +357,9 @@ def _summary(c, rows: dict, states: dict, at: str) -> str:
         history += [(e["created_at"], f"new check, {'a source changed: ' + _line(e['release_key'] or 'unknown') if e['reason'] == 'external_change' else e['reason'].replace('_', ' ')}. Now {e['status']}") for e in of("reassessment", "competency_id", k)]
         if history:
             out += ["", "### History", "", *(f"- {t[:10]}: {text}" for t, text in sorted(history))]
+    for t in rows["trial"]:
+        n = len({r["pair"] for r in of("trial_skill", "trial_id", t["trial_id"])})
+        out += ["", f"## Trial: {_line(t['question'])}", "", f"`{t['trial_id']}`, {n} pairs, {'open' if not t['closed_at'] else 'closed on ' + t['closed_at'][:10]}."]
     if rows["misconception"]:
         out += ["", "## Wrong ideas"]
     for m in rows["misconception"]:
