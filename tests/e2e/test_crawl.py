@@ -247,15 +247,14 @@ def test_a_stop_after_the_page_and_before_its_job(web, site):
 
 
 def test_one_request_at_a_time(web, site):
-    web.limits(interval_seconds=0.3)
+    web.limits(interval_seconds=0.8)
     seed = page(site, "/d/", *(f"/d/{i}" for i in range(5)))
     for i in range(5):
         page(site, f"/d/{i}")
     crawl(web, seed, "--dry-run")
     crawl(web, seed)
     work(web)
-    times = [t for t, _, _ in site.requests]
-    assert len(times) == 14 and min(b - a for a, b in zip(times, times[1:])) >= 0.25
+    site.check_pauses(14, 0.8)
 
 
 def test_pages_that_are_here_already(web, site, docs):

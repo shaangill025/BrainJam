@@ -98,11 +98,10 @@ def write(brain, query):
 
 
 def test_one_site_gets_one_request_at_a_time(web, site):
-    web.limits(interval_seconds=0.3)
+    web.limits(interval_seconds=0.8)
     load(web, [page(site, f"/p{i}") for i in range(10)])
     assert run(web)["stored"] == 10
-    times = [t for t, _, _ in site.requests]
-    assert len(times) == 11 and min(b - a for a, b in zip(times, times[1:])) >= 0.25
+    site.check_pauses(11, 0.8)
 
 
 @pytest.mark.parametrize("how", [signal.SIGINT, signal.SIGKILL])

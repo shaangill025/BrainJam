@@ -68,6 +68,13 @@ class Site:
     def paths(self):
         return [p for _, p, _ in self.requests]
 
+    def check_pauses(self, count, seconds):
+        """`brain` waits between the starts of two requests, but this is the time of arrival. A late arrival makes the next pause look
+        shorter. So half of the pauses can be too short, but none can be shorter than half of the interval."""
+        times = [t for t, _, _ in self.requests]
+        pauses = [b - a for a, b in zip(times, times[1:])]
+        assert len(times) == count and min(pauses) >= seconds / 2 and sum(p < seconds - 0.05 for p in pauses) <= (len(pauses) + 1) / 2, pauses
+
     def close(self):
         self.server.shutdown()
         self.server.server_close()
