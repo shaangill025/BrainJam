@@ -139,8 +139,7 @@ def test_e2e_31_rate_limit_holds_between_commands(web, site):
     web.limits(interval_seconds=0.6)
     for i in range(2):
         web("ingest", site.add(f"/p{i}", ARTICLE.replace("five", str(i))))
-    times = [t for t, _, _ in site.requests]
-    assert len(times) == 4 and min(b - a for a, b in zip(times, times[1:])) >= 0.55
+    site.check_pauses(4, 0.6)
 
 
 def test_e2e_32_redirects_become_names_of_one_document(web, site):
