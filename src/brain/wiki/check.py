@@ -12,6 +12,7 @@ from ..core.git import git, git_bytes
 from ..core.markdown import CODE_SPAN, fences
 from ..core.quotes import Source, check_length
 from ..core.revisions import parse_text, sha
+from .index import ENTRIES, MAIN, is_index, large
 
 FOLDERS = {"topic": "topics", "concept": "concepts", "entity": "entities", "comparison": "comparisons", "project": "projects", "question": "questions"}
 REQUIRED = ("id", "type", "title", "summary", "domain", "status", "updated")
@@ -41,13 +42,13 @@ class Disk:
 class Staged:
     """The files as the next commit will have them. This can differ from the files on disk."""
 
-    def __init__(self, vault: Path):
+    def __init__(self, vault: Path, before: str | None = None):
         self.vault, self.links, self.names = vault, [], []
         for line in git(vault, "ls-files", "-s", "-z", index=True).split("\0"):
             if line:
                 mode, name = line.split(" ", 1)[0], line.split("\t", 1)[1]
                 (self.links if mode == "120000" else self.names).append(name)
-        self.before = git(vault, "rev-parse", "--verify", "--quiet", "HEAD", check=False)
+        self.before = before or git(vault, "rev-parse", "--verify", "--quiet", "HEAD", check=False)
         rows = git(vault, "diff", "--cached", "--name-status", "--no-renames", "-z", self.before or "4b825dc642cb6eb9a060e54bf8d69288fbee4904", index=True).split("\0")
         self.changes = dict(zip(rows[1::2], rows[0::2]))
         self.cache = {}
@@ -66,15 +67,16 @@ class Staged:
         return self.cache[name]
 
 
-def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None, pages: dict | None = None, quoted: set | None = None) -> tuple[dict, int]:
-    """A list in `claims` receives the tracked claims of the pages, a dictionary in `pages` their properties, and a set in `quoted` the revisions with a proved quote."""
+def check(cfg: Config, staged: bool = False, vault: Path | None = None, claims: list | None = None, pages: dict | None = None, quoted: set | None = None, before: str | None = None) -> tuple[dict, int]:
+    """A list in `claims` receives the tracked claims of the pages, a dictionary in `pages` their properties, and a set in `quoted` the revisions with a proved quote.
+    `before` is the commit to compare the staged files with; default: the last one."""
     known, vault = vault, vault or cfg.vault
     if staged and not known:  # the hook can run in a clone or another worktree
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
         vault = Path(top) if top and (Path(top) / "SCHEMA.md").exists() else vault
     if not (vault / "SCHEMA.md").exists():
         raise BrainError("VAULT_MISSING", f"No SCHEMA.md in {vault}", exit_code=2)
-    files = Staged(vault) if staged else Disk(vault)
+    files = Staged(vault, before) if staged else Disk(vault)
     c = _Check(cfg, files)
     c.run()
     if claims is not None:
@@ -182,7 +184,7 @@ class _Check:
         self.cfg, self.files, self.findings, self.verified, self.quotes, self.claims = cfg, files, [], 0, quotes, []
         self.quoted = set()
         self.names = {}
-        for n in files.names:
+        for n in sorted(files.names, key=is_index):  # a page wins over the index file of a domain with the same name
             p = Path(n)
             for key in (p.stem if p.suffix == ".md" else p.name, n.removesuffix(".md")):
                 self.names.setdefault(key.lower(), n)
@@ -429,17 +431,24 @@ class _Check:
     # ---- index, log and staged changes
 
     def _index(self, texts: dict) -> None:
-        listed = defaultdict(int)
+        listed, main = defaultdict(int), set()
         for name in [n for n in self.files.names if n == "wiki/index.md" or n.startswith("wiki/index/") and n.endswith(".md")]:
             for i, (line, code) in enumerate(fences(self.text(name) or ""), 1):
                 if not code:
                     self._links(name, i, line)
                     for m in WIKILINK.finditer(line):
-                        listed[self.names.get(m.group(1).strip().removesuffix(".md").lower())] += 1
+                        listed[target := self.names.get(m.group(1).strip().removesuffix(".md").lower())] += 1
+                        if name == MAIN:
+                            main.add(target)
         for name in self.pages:
             self.linked[name] = {n for n in self.linked[name] if not n.startswith("wiki/index")}
             if listed[name] != 1:
-                self.add("error", "INDEX_ENTRY", name, "The page is not in wiki/index.md" if not listed[name] else f"The page is in the index {listed[name]} times")
+                self.add("error", "INDEX_ENTRY", name, "The page is not in wiki/index.md or in an index file of a domain" if not listed[name] else f"The page is in the index {listed[name]} times")
+        if MAIN in self.files.names and large(self.text(MAIN) or "", entries := len(main & set(self.pages))):
+            self.add("warn", "INDEX_LARGE", MAIN, f"{entries} pages in one index. The limit is {ENTRIES} pages or 40 kB. Divide it by domain with: brain wiki split-index")
+        for name in self.files.names:
+            if is_index(name) and name != MAIN and name.endswith(".md") and name not in main:
+                self.add("warn", "INDEX_UNLISTED", name, "wiki/index.md has no link to this index file, so a reader does not find its pages")
         if "wiki/log.md" in self.files.names:
             for i, line in enumerate((self.text("wiki/log.md") or "").split("\n"), 1):
                 if line.startswith("## ") and not re.fullmatch(r"## \[\d{4}-\d\d-\d\d\] \w+ \| .+", line):

@@ -153,7 +153,7 @@ def test_the_start(brain, host):
     h = host(brain)
     assert h.p.wait(20) == 1 and b"BRAIN_E_NOT_INITIALIZED" in h.p.stderr.read() and h.p.stdout.read() == b""
     brain.init()
-    for args in (["author"], ["all"]):  # `author` does not exist yet
+    for args in (["write"], ["all"]):
         assert host(brain, *args).p.wait(20) == 1
     settings = brain.data / "brain.toml"
     good = settings.read_text()

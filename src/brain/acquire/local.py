@@ -1,25 +1,39 @@
-"""Connector for one local file: Markdown, text, saved HTML or PDF."""
+"""Connector for one local file: Markdown, text, saved HTML, PDF or the captions of a video."""
+import json
 import re
 from pathlib import Path
 
 from ..core.config import Config
 from ..core.errors import BrainError
 from .address import rule
+from .captions import convert_captions
 from .convert import convert_html, convert_pdf
 from .fetch import Refused
 from .store import store
 from .text import canonical_url
 
-TEXT, PDF, CODE = "text@1", "pdf@1", "code@1"
+TEXT, PDF, CODE, CAPTIONS = "text@1", "pdf@1", "code@1", "captions@1"
 
 
 def split_properties(text: str) -> tuple[dict, str]:
-    """Web Clipper files start with properties. Use title, author and source; the blob keeps the rest."""
+    """Web Clipper files start with properties. Use title, author, source and dates; the blob keeps the rest."""
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
     if not m:
         return {}, text
-    found = dict(re.findall(r"^(title|author|source|url|published):[ \t]*(\S.*)$", m.group(1), re.M))
-    return {k: v.strip().strip("\"'") for k, v in found.items()}, text[m.end():]
+    found = {}
+    for key, value, items in re.findall(r"^(title|author|source|url|published|created):[ \t]*(.*)((?:\n[ \t]*-[ \t].*)*)", m.group(1), re.M):
+        values = [value] if value.strip() else re.findall(r"^[ \t]*-[ \t](.*)", items, re.M)  # Web Clipper writes the authors as a list of links
+        if value := ", ".join(filter(None, map(_value, values))):
+            found[key] = re.sub(r"\[\[(?:[^\[\]|]*\|)?([^\[\]|]*)\]\]", r"\1", value) if key == "author" else value
+    return found, text[m.end():]
+
+
+def _value(text: str) -> str:
+    try:
+        read = json.loads(text) if text.strip().startswith('"') else None  # with escaped quotation marks inside
+    except ValueError:
+        read = None
+    return " ".join((read or text.strip().strip("\"'")).split())
 
 
 def ingest_file(cfg: Config, source: Path, *, url=None, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public") -> dict:
@@ -60,8 +74,12 @@ def _html(data: bytes, cfg, url):
     return {**found, "url": address or None}, found["extractor"], "web"
 
 
+def _captions(data: bytes, cfg, url):
+    return {**convert_captions(data), "url": None}, CAPTIONS, "video"
+
+
 def _pdf(data: bytes, cfg, url):
     return convert_pdf(data, cfg.fetch["max_pdf_pages"]), PDF, "pdf"
 
 
-READERS = {".md": _text, ".markdown": _text, ".txt": _text, ".html": _html, ".htm": _html, ".pdf": _pdf}
+READERS = {".md": _text, ".markdown": _text, ".txt": _text, ".html": _html, ".htm": _html, ".pdf": _pdf, ".vtt": _captions, ".srt": _captions}

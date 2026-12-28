@@ -165,7 +165,23 @@ The levels in the output come from the recorded answers. They are never in the f
 | 200 to 2,000 | `index.md` lists domains. `wiki/index/<domain>.md` lists pages. |
 | More than 2,000 | Same files. Agents use `search` first and the index to browse. |
 
-Split when an index file passes 40 kB or 200 entries. These limits are judgments. Karpathy reports that one index works for hundreds of pages. `brain wiki check` verifies that each page is listed once and that each entry exists.
+Split when `wiki/index.md` passes 40 kB or 200 pages. These limits are judgments. Karpathy reports that one index works for hundreds of pages. `brain wiki check` verifies that each page is listed once and that each entry exists.
+
+**The split, working now** (`brain wiki split-index`, `src/brain/wiki/index.py`, 2026-12-27):
+
+| Point | Rule |
+|---|---|
+| When | `brain wiki check` warns with `INDEX_LARGE`. Below the limit, the command refuses. Nothing splits by itself. |
+| What moves | Each list item whose first link is a page with a `domain`. Its words do not change, only the space before it. |
+| What stays | Headings, sentences, code, and items without such a page |
+| Name of a file | `wiki/index/<domain>.md`. If a page has the same name, `wiki/index/<domain>-index.md`, because links use the name of the page |
+| Lines of the user | They stay lines of the user, so a later change still needs the approval |
+| Undo | It is one normal run: `brain wiki revert RUN`. Later entries stay |
+| An older run or proposal after a split | `revert` and `merge` find each entry in its new file |
+| A new page after the split | Its line goes into the file of its domain. A line in `wiki/index.md` is also correct |
+| More entries later | The same command moves them, when `wiki/index.md` passes the limit again |
+
+Before the commit, the command compares all links and stops if one is absent. `INDEX_UNLISTED` warns of an index file that `wiki/index.md` does not link. A file of one domain has no limit of its own yet.
 
 `log.md` keeps the format `## [2026-12-23] ingest | HTTPX timeouts`. At the end of each year it moves to `wiki/log/<year>.md`.
 
@@ -178,7 +194,7 @@ Split when an index file passes 40 kB or 200 entries. These limits are judgments
 
 ## 10. Dashboards
 
-`brain dashboards` writes the generated pages. Today there are three kinds from this command: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `brain learner exercises` writes a fourth one, `dashboards/exercises-<name>.md` ([13 §13](13-learning-and-assessment.md#13-study-material-and-exercises)). It is here and not in `learning/`, because the user can write answers in it, and `learning/` is in Git. `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for both.
+`brain dashboards` writes the generated pages. Today there are four kinds from this command: `dashboards/knowledge.md` ([example](examples/vault/dashboards/knowledge.md)), `dashboards/competency.md` ([example](examples/vault/dashboards/competency.md)), `dashboards/coverage.md` ([11 §5](11-ingestion-and-retrieval.md#dashboards)), and `dashboards/project-<name>-<id>.md` for each registered project ([15 §5](15-temporal-and-project-relationships.md#5-project-page)). `brain learner exercises` writes a fifth one, `dashboards/exercises-<name>.md` ([13 §13](13-learning-and-assessment.md#13-study-material-and-exercises)). It is here and not in `learning/`, because the user can write answers in it, and `learning/` is in Git. `changes.md` and `review-queue.md` are not built. The table below is about `knowledge.md`; the parts of `competency.md` are in [13 §5](13-learning-and-assessment.md#5-separate-dimensions). The other rules are the same for all.
 
 **The page does not update itself.** It shows the moment that the line under its title names. Run the command again for new numbers.
 

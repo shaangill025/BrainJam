@@ -181,8 +181,7 @@ def test_a_guide_needs_a_source_or_a_mark_for_each_statement(s):
 def test_private_names_stay_out(s):
     title = "Diary of the harbour master"
     private = s.b("ingest", s.b.file("p.md", f"# {title}\n\nThe secret tide table is in the third drawer of the desk.\n"), "--sensitivity", "private", "--title", title)["rev_id"]
-    s.w.begin()
-    s.w.run("commit", "-m", "p", s.w.edit("concepts/p1.md", page(1, f"- The table is in the drawer.[^1] [class:: sourced] ^clm-pppppppp\n\n[^1]: [[{private}|x]] — \"The secret tide table is in the third drawer\"")), s.w.index("p1"), s.w.log("p"))
+    s.w.agreed(1, f"- The table is in the drawer.[^1] [class:: sourced] ^clm-pppppppp\n\n[^1]: [[{private}|x]] — \"The secret tide table is in the third drawer\"")
     k = s("competency", "add", "Find the hidden tide table", "--requires", "clm-pppppppp")["competency_id"]
     topic = f"## Tides\n- skill: {k}\n- page: [[p1]]\n"
     s.plan(topic, objectives=None, hours=None)
@@ -200,6 +199,40 @@ def test_private_names_stay_out(s):
     s.plan("## One\n- no source: all\n", objectives=f'"[[{hidden}]]"')
     r = s("material", "check")
     assert "OBJECTIVE_MISSING" in codes(r) and "vault of the bank" not in json.dumps(r)
+
+
+def test_a_wrong_quote_of_a_private_source_gets_no_help(s):
+    text = "The secret tide table is in the third drawer of the desk."
+    private = s.b("ingest", s.b.file("p.md", f"# P\n\n{text}\n"), "--sensitivity", "private")["rev_id"]
+    wrong = "A secret tide table is in the ninth drawer of a desk"
+    s.plan(f"## Tides\n- no source: all\n- source: [[{private}|x]] — \"{wrong}\"\n", objectives=None, hours=None)
+    s.write("learning/harbour/guide.md", f"---\ntype: guide\n---\n# G\n\nThe table is in a drawer of the desk.[^1]\n\n[^1]: [[{private}|x]] — \"{wrong}\"\n")
+    r = s("material", "check")
+    assert [f["code"] for f in r["findings"]].count("QUOTE_NOT_FOUND") == 2 and "third" not in json.dumps(r) and "third" not in shown(s.b, "material", "check")
+    # the commit asks for the words and also for the ID alone, as the skill says
+    (s.b.vault / PLAN).unlink()  # else `begin` saves it as text of the user
+    s.w.begin("learn")
+    for line in (f'- source: [[{private}|x]] — "{text[:-1]}"', f"- note: see {private}"):
+        name = s.plan(f"## Tides\n- no source: all\n{line}\n", objectives=None, hours=None)
+        assert s("material", "check", name)["ok"]
+        r = s.w.run("commit", "-m", "learn: tides", name, code=2)
+        assert r["stopped_by"] == "approval" and [(q["about"], q["file"], q["text"]) for q in r["questions"]] == [("private_text", name, line)]
+    assert s.w.run("commit", "-m", "learn: tides", name, "--approve", r["approval"])["status"] == "committed"
+
+
+def test_a_plan_after_the_split_of_the_index(s):
+    """The domain has the name of the page, so the link could also mean the new index file."""
+    p = s.w.w / "concepts/p0.md"
+    s.w.human("wiki/concepts/p0.md", re.sub(r"(?m)^domain:.*$", "domain: p0", p.read_text()))
+    s.w.human("wiki/index.md", s.w.read("index.md") + "\n" + "My own words.\n" * 3000)
+    s.plan()
+    before = s("material", "check")
+    assert before["ok"] and before["files"][0]["topics"][0]["pages"] == ["wiki/concepts/p0.md"]
+    s.w.human(PLAN, (s.b.vault / PLAN).read_text())
+    s.w.run("split-index")
+    assert "[[p0|" in s.w.read("index/p0-index.md") and "[[p0|" not in s.w.read("index.md")
+    assert s("material", "check") == before
+    assert s.set("--curriculum", PLAN, code=0)["contract"] == "ExerciseSet/1"
 
 
 def test_hostile_files(s):

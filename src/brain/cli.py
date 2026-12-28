@@ -10,7 +10,7 @@ from .core.errors import BrainError
 from .core.untrusted import explain, label, lines, words
 
 
-DASHBOARDS = ("knowledge", "competency", "projects")  # each has a part in `_dashboards`
+DASHBOARDS = ("knowledge", "competency", "projects", "coverage")  # each has a part in `_dashboards`
 
 
 class Parser(argparse.ArgumentParser):
@@ -30,14 +30,14 @@ def _parser() -> Parser:
     s = sub.add_parser("doctor", parents=[common], help="check program, vault and database")
     s.add_argument("--repair", action="store_true", help="register raw files that the database does not know")
     sub.add_parser("migrate", parents=[common], help="update the database schema; makes a backup first")
-    s = sub.add_parser("ingest", parents=[common], help="store one web page, PDF, HTML, Markdown or text file as evidence")
+    s = sub.add_parser("ingest", parents=[common], help="store one web page, PDF, HTML, Markdown or text file, or the captions of a video (.vtt, .srt), as evidence")
     s.add_argument("source", help="a web address or a local file")
     for name in ("url", "title", "author", "subject", "subject-version"):
         s.add_argument(f"--{name}")
     s.add_argument("--kind", choices=["web", "post", "book", "repo", "note", "changelog"])
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
     s = sub.add_parser("import", parents=[common], help="store many items from the export of another tool, for example xarchive")
-    s.add_argument("file", nargs="?", help="an xarchive export, or a file with one SourceItem/1 object on each line")
+    s.add_argument("file", nargs="?", help="an xarchive export, a file with one SourceItem/1 object on each line, or a folder of the Obsidian Web Clipper")
     s.add_argument("--tool", help="run this tool from brain.toml and store its output")
     s.add_argument("--dry-run", action="store_true", help="show the counts and store nothing")
     s.add_argument("--sensitivity", choices=["public", "licensed", "private"], default="public")
@@ -59,6 +59,14 @@ def _parser() -> Parser:
     s.add_argument("--limit", type=int, help="start at most this many pages")
     s.add_argument("--retry-failed", action="store_true", help="also try the pages that failed before")
     s.add_argument("--recheck", action="store_true", help="download nothing; take stored pages without useful text out of the search")
+    triage = sub.add_parser("triage", help="which stored sources wait for the wiki; brain never writes a page itself").add_subparsers(dest="action", required=True, parser_class=Parser)
+    s = triage.add_parser("run", parents=[common], help="mark a small set with the rules in [triage] of brain.toml; never changes what you chose")
+    s.add_argument("--dry-run", action="store_true", help="show the effect and change nothing")
+    s.add_argument("--all", action="store_true", help="also each source that no rule selects, with the reason")
+    s.add_argument("--private", action="store_true", help="also show titles and addresses of private sources")
+    s = triage.add_parser("set", parents=[common], help="choose yourself; no rule changes it later")
+    s.add_argument("state", choices=["queued", "indexed"], help="queued: waits for the wiki. indexed: only in the search")
+    s.add_argument("source", nargs="+", help="document ID, revision ID or web address")
     s = sub.add_parser("refresh", parents=[common], help="fetch stored web pages again and show what changed; default: the pages that the wiki cites")
     s.add_argument("source", nargs="*", help="only these: document ID, revision ID or web address")
     s.add_argument("--all", action="store_true", help="every stored web page, also pages that the wiki does not cite")
@@ -143,6 +151,12 @@ def _parser() -> Parser:
     s.add_argument("--all", action="store_true", help="all changed files, also edits of the user")
     s = wiki.add_parser("revert", parents=[common], help="undo one run with a new commit")
     s.add_argument("run", help="run ID or commit")
+    wiki.add_parser("split-index", parents=[common], help="divide wiki/index.md by domain when it passes 200 pages or 40 kB; revert undoes it")
+    wiki.add_parser("proposals", parents=[common], help="list the unattended runs that work, wait for you or were abandoned")
+    s = wiki.add_parser("merge", parents=[common], help="show a proposal of an unattended run; you can then merge it, only in a terminal")
+    s.add_argument("run")
+    s = wiki.add_parser("drop", parents=[common], help="remove a proposal; its changes are kept as a patch")
+    s.add_argument("run")
     s = wiki.add_parser("mark-agent", parents=[common], help="an agent made this commit under the user's name; do not protect its lines")
     s.add_argument("commit")
     claim = sub.add_parser("claim", help="tracked claims: state, evidence and history").add_subparsers(dest="action", required=True, parser_class=Parser)
@@ -245,7 +259,8 @@ def _parser() -> Parser:
     s = sub.add_parser("quote", parents=[common], help="find an exact quote in a stored source, and its page or section")
     s.add_argument("revision")
     s.add_argument("text")
-    s.set_defaults(private=True)  # the MCP server sets it
+    s.add_argument("--private", action="store_true", help="for a private source: also show the nearest words if the quote is wrong")
+    s.set_defaults(closed=False)  # the MCP server sets it: no answer about a private source
     s = sub.add_parser("search", parents=[common], help="find passages in the wiki and in stored sources by their words")
     s.add_argument("query", nargs="+", help="""words; or, inside single quotes: '"an exact phrase" -excluded'""")
     s.add_argument("--layer", choices=["wiki", "evidence"], help="default: both, as two lists")
@@ -283,7 +298,7 @@ def _parser() -> Parser:
     s.add_argument("--data-dir")
     s.add_argument("--keep-vault", action="store_true", help="restore only the data folder and connect it to the vault that is there")
     s = sub.add_parser("mcp", help="tools for an agent over standard input and output; the agent program starts it")
-    s.add_argument("--profile", required=True, choices=["read", "learn"], help="read: search and read. learn: also the learning records")
+    s.add_argument("--profile", required=True, choices=["read", "learn", "author"], help="read: search and read. learn: also the learning records. author: read, and write one proposal for the wiki within the limits of brain.toml")
     s.add_argument("--provider", metavar="NAME", help="who receives the answers. Private texts need this name in [mcp] of brain.toml")
     return p
 
@@ -298,12 +313,15 @@ def _call(*command: str, **values) -> dict:
 def _run(a) -> tuple[dict, int]:
     if a.command == "mcp":
         from .mcp.server import serve
+        if a.profile == "author":
+            from .wiki.proposal import Work
+            raise SystemExit(serve(a.profile, a.provider, _call, Work(load())))
         raise SystemExit(serve(a.profile, a.provider, _call))
     if a.command in ("doctor", "restore"):
         from .currency import forget
         from .learner import report
-        from .wiki import claims, run
-        doctor.CHECKS[:] = [run.diagnose, forget.diagnose, claims.diagnose, report.diagnose]
+        from .wiki import claims, proposal, run
+        doctor.CHECKS[:] = [run.diagnose, proposal.diagnose, forget.diagnose, claims.diagnose, report.diagnose]
     if a.command == "init":
         from .wiki.setup import init
         return init(resolve(a.vault, a.data_dir), a.existing), 0
@@ -331,6 +349,9 @@ def _run(a) -> tuple[dict, int]:
             return recheck(load())
         show = (lambda text: None) if a.json else (lambda text: print(text, file=sys.stderr, flush=True))
         return work(load(), max_minutes=a.max_minutes, limit=a.limit, retry_failed=a.retry_failed, progress=show)
+    if a.command == "triage":
+        from .acquire import triage
+        return triage.choose(load(), a.state, a.source) if a.action == "set" else triage.run(load(), dry_run=a.dry_run, everything=a.all, private=a.private), 0
     if a.command == "refresh":
         from .acquire.refresh import refresh
         if bool(a.source) + a.all + a.due > 1:
@@ -423,6 +444,11 @@ def _run(a) -> tuple[dict, int]:
             return run.abort(load(), a.files, a.all), 0
         if a.action == "revert":
             return run.revert(load(), a.run)
+        if a.action == "split-index":
+            return run.split_index(load())
+        if a.action in ("proposals", "merge", "drop"):
+            from .wiki import proposal
+            return proposal.merge(load(), a.run, ask=not a.json) if a.action == "merge" else (proposal.report(load()) if a.action == "proposals" else proposal.drop(load(), a.run), 0)
         return run.mark_agent(load(), a.commit), 0
     if a.command == "claim":
         from .wiki import claims
@@ -433,7 +459,7 @@ def _run(a) -> tuple[dict, int]:
         return _learner(load(), a), 0
     if a.command == "quote":
         from .core.quotes import verify
-        found = verify(load(), a.revision, a.text, a.private)
+        found = verify(load(), a.revision, a.text, a.private, a.closed)
         return found, 0 if found["found"] else 2
     options = dict(title=a.title, author=a.author, kind=a.kind, subject=a.subject, subject_version=a.subject_version, sensitivity=a.sensitivity)
     if a.source.lower().startswith(("http://", "https://")):
@@ -453,6 +479,8 @@ def _dashboards(cfg: Config, names) -> dict:
             from .currency import knowledge as page
         elif name == "projects":  # one file for each registered project
             from .currency import projects as page
+        elif name == "coverage":
+            from .currency import sites as page
         else:
             from .learner import dashboard as page
         data = page.collect(cfg)
@@ -943,6 +971,20 @@ def _change_text(r: dict) -> str:
     return "\n".join(out)
 
 
+TRIAGE = {"site": "below an address in queue_sites", "words": "its title has a word in queue_words", "wiki": "a wiki page names its address", "links": "other sources link to it", "limit": "over the limit",
+          "index_site": "below an address in index_sites", "short_post": "a short post without a link", "no_rule": "no rule selects it"}
+
+
+def _triage_text(r: dict) -> str:
+    line = lambda x: f"   {x['doc_id'] or '(private)'} {'(private)' if x['title'] is None else words(x['title'])}: {str(x['links']) + ' ' if x['why'] == 'links' else ''}{TRIAGE[x['why']]}"
+    out = [f"SELECTED FOR THE WIKI by the rules: {len(r['selected'])}, at most {r['rules']['limit']}", *(line(x) + (" (NEW)" if x["changed"] else "") for x in r["selected"])]
+    out += [f"NOT SELECTED ANY MORE: {len(r['taken_out'])}", *map(line, r["taken_out"])] if r["taken_out"] else []
+    out += [f"Only in the search: {n}, {TRIAGE[why]}" for why, n in r["indexed_by_reason"].items()] + [line(x) for x in r.get("others", [])]
+    k = r["not_touched"]
+    out.append(f"Not touched: {k['asked']} that you asked for or that changed, {k['chosen']} that you chose with `brain triage set`, {k['synthesized']} in the wiki already")
+    return "\n".join(out + ["Nothing was changed." if r["dry_run"] else "Nothing goes into the wiki by itself: ask your agent for the sources that you want."])
+
+
 def _dashboards_text(r: dict) -> str:
     out = []
     for x in r["pages"]:
@@ -1010,8 +1052,15 @@ def _text(result: dict) -> str:
     if result.get("contract") == "ForgetResult/1":
         from .currency.forget import text
         return text(result)
+    if result.get("contract") == "MergeResult/1":
+        from .wiki.proposal import text
+        return text(result)
+    if result.get("contract") == "ProposalList/1":
+        return "\n".join(f"{x['run_id']} {x['state'].upper()} since {x['started_at'][:16]}, about {x['cost_usd']:.2f} US dollars: {words(x['title']) if x['title'] else x['op']}" for x in result["proposals"]) or "No proposals"
     if result.get("contract") == "ProjectList/1":
         return _project_text(result)
+    if result.get("contract") == "TriageResult/1":
+        return _triage_text(result)
     if result.get("contract") == "DashboardResult/1":
         return _dashboards_text(result)
     if result.get("contract") == "ReadResult/1":
@@ -1024,7 +1073,7 @@ def _text(result: dict) -> str:
     out = [f"{k}: {show(k, v)}" for k, v in result.items() if k not in ("findings", "questions", "claims", "same_text_as", "same_text", "untrusted_fields") and v not in (None, []) and not (k == "newest_rev" and v == result["rev_id"])]
     out += _same_text(result)
     out += [f"claims {k}: {', '.join(v)}" for k, v in result.get("claims", {}).items()]
-    out += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
+    out += [f"ASK THE USER: {q['detail']}" if q["about"] == "limit" else f"ASK THE USER: {q['file']} has new words of a private source: {words(q['text'])}" if q["about"] == "private_text" else f"ASK THE USER: {q['file']}:{q['line']} loses this line: {q['text']}" for q in result.get("questions", [])]
     return "\n".join(out + [f"{f['severity']}: {f['code']} {f['target']} — {show('detail', f['detail'])}" for f in result.get("findings", [])])
 
 

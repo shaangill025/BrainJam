@@ -132,7 +132,7 @@ def test_skills_about_private_text_have_only_an_id(ready):
     dash, wiki = Page(x), Wiki(ready)
     words = "The hidden plan has five steps and one name."
     rev = ready("ingest", ready.file("p.md", f"# Hidden\n\n{words}\n"), "--sensitivity", "private")["rev_id"]
-    wiki.add(0, f"- A statement.[^1] [class:: sourced] [applies:: pkg:pypi/httpx >=0.18] ^clm-aaaaaaaa\n\n[^1]: [[{rev}|S]] — \"{words}\"\n")
+    wiki.agreed(0, f"- A statement.[^1] [class:: sourced] [applies:: pkg:pypi/httpx >=0.18] ^clm-aaaaaaaa\n\n[^1]: [[{rev}|S]] — \"{words}\"\n")
     ready("claim", "list")
     private = x("competency", "add", "Name the five hidden steps", "--requires", "clm-aaaaaaaa")["competency_id"]
     s = x.begin()["session_id"]
@@ -178,7 +178,7 @@ def test_it_only_writes_its_page_and_keeps_changes_by_hand(dash, x):
     dash()
     copy = dash.one["copy"]
     assert re.fullmatch(r"dashboards/competency\.edited-\d{8}T\d{6}Z\.md", copy) and "My note" in (b.vault / copy).read_text() and copy in dash.text and codes(dash.result) == {"DASHBOARD_EDITED"}
-    assert [p["path"] for p in b("dashboards")["pages"]] == ["dashboards/knowledge.md", "dashboards/competency.md"] and b.git("status", "--porcelain") == ""
+    assert [p["path"] for p in b("dashboards")["pages"]] == ["dashboards/knowledge.md", "dashboards/competency.md", "dashboards/coverage.md"] and b.git("status", "--porcelain") == ""
     b.git("add", "-f", "dashboards/competency.md")
     dash()
     assert codes(dash.result) == {"DASHBOARD_IN_GIT"}

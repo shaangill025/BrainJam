@@ -21,7 +21,7 @@ You choose, map and write. `brain` checks each link and quote, and it owns the l
 1. Ask for what is missing, in one message: the goal, the date if there is one, and the hours that the user has.
 2. `brain learner material check --json` lists the present files. If one has this goal, change it.
 3. For an exam, the official list of objectives must be a stored source. If it is not, ask the user for its address or file and store it as the skill `kb-ingest` says. Do not write objectives from memory: exams change.
-4. Read `wiki/index.md`, then `brain search '<words>' --json` and `brain read '<id>' --json` for each topic. `brain claim list --json` has the tracked claims, `brain learner status --json` the skills.
+4. Read `wiki/index.md` (if it lists files in `wiki/index/`, read the one of the domain), then `brain search '<words>' --json` and `brain read '<id>' --json` for each topic. `brain claim list --json` has the tracked claims, `brain learner status --json` the skills.
 
 ## 2. Propose, then wait
 
@@ -39,7 +39,7 @@ After the yes: `brain learner competency add "<statement>" [--requires <claim>] 
 1. `brain wiki begin --op learn --json`. It first saves unsaved text of the user.
 2. Write only in `learning/<goal>/`.
 3. `brain learner material check <file> --json`. Correct each error. Never change a statement only to pass the check.
-4. Add one entry at the end of `wiki/log.md`. Then `brain wiki commit -m "learn: <goal>" <each file> --json`. If it stops with `approval`, show the user each line of theirs that would go, and use `--approve` only after their yes. If they did not agree, put the line back.
+4. Add one entry at the end of `wiki/log.md`. Then `brain wiki commit -m "learn: <goal>" <each file> --json`. If it stops with `approval`, show the user each line of theirs that would go, and use `--approve` only after their yes. If they did not agree, put the line back. `private_text` names a new line with words or the ID of a private source: say that each model that reads the vault will see it, and that Git keeps it. If they do not agree, take the line out and write `no source`.
 
 **Curriculum**, `learning/<goal>/curriculum.md`:
 
@@ -81,7 +81,7 @@ objectives: "[[res_0123456789ab.r1#Exam objectives]]"
 
 Each line can be repeated, but not `hours`. A topic has no other text.
 
-**Guide**, `learning/<goal>/guide.md`, with `type: guide` and a title. For each topic: the short answer, how it works, one example, the limits, and three questions without answers for the reader. Write it new, in short sentences; do not copy long parts of a source. Each statement has a footnote in the form of `SCHEMA.md`: `[^1]: [[res_….r1|Title]] — "exact words"`. Test a quote with `brain quote <revision> "<words>"`. A quote proves only that the words are there: read it again and ask if it supports your statement. Do not cite a wiki page as evidence; link it for more reading.
+**Guide**, `learning/<goal>/guide.md`, with `type: guide` and a title. For each topic: the short answer, how it works, one example, the limits, and three questions without answers for the reader. Write it new, in short sentences; do not copy long parts of a source. Each statement has a footnote in the form of `SCHEMA.md`: `[^1]: [[res_….r1|Title]] — "exact words"`. Test a quote with `brain quote <revision> "<words>"`. For a private source, a wrong quote gives no nearest words: ask the user for the exact words, or leave the quote out. A quote proves only that the words are there: read it again and ask if it supports your statement. Do not cite a wiki page as evidence; link it for more reading.
 
 ## 4. Questions
 

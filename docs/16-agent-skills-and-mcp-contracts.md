@@ -60,12 +60,14 @@ brain forget SOURCE [--allow] [--private]        (the removal: only the user, in
 brain ingest <url|file|export> [--url U] [--subject S --subject-version V] [--kind K] [--sensitivity L]
 brain crawl [ADDRESS] [--dry-run] [--course] [--prefix P] [--also A] [--depth N] [--max-pages N] [--max-mb N] [--queries] [--private]
 brain refresh [SOURCE…] [--all | --due]        brain work [--max-minutes N] [--recheck] [--synthesize]
+brain triage run [--dry-run] [--all] [--private] | set queued|indexed SOURCE…
 brain change effect [CLAIM]
 brain digest [--days N] [--private]
 brain review list [--all] | pages [DOMAIN] [--all] | add FILE --model NAME | decide FINDING accepted|dismissed --reason TEXT
 brain schedule list [SOURCE…] [--due] [--private] | coverage [--private] | set never|on_demand|weekly|monthly SOURCE…
-brain status [--cost]  (not built)             brain dashboards [knowledge|competency]
-brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | merge RUN | revert RUN | mark-agent COMMIT | lint | status
+brain status [--cost]  (not built)             brain dashboards [knowledge|competency|projects|coverage]
+brain wiki begin --op OP | check [--staged] | commit -m MSG FILE… | abort FILE… | revert RUN | mark-agent COMMIT | lint | status
+brain wiki proposals | merge RUN | drop RUN | split-index       (merge: only the user, in a terminal)
 brain claim list [--state S] [--source DOC|REV] [--recheck] | show CLAIM | set CLAIM under_review|current|retired
 brain search QUERY [--layer wiki|evidence] …   brain read PAGE|REV[#locator]     brain verify FILE
 brain learner status [SKILL] | show SKILL | competency add STATEMENT [--requires CLAIM] [--session SESSION] | competency retire SKILL
@@ -84,7 +86,7 @@ brain change compare [PACKAGE|SOURCE] [--private] | propose FILE --model NAME
 brain change waive REASSESSMENT --reason TEXT  (not built)
 brain project add FOLDER [--name N] | scan [PROJECT…] | list [PROJECT…] [--packages] | remove PROJECT
 brain project map SOURCE PACKAGE | map SOURCE --remove
-brain mcp --profile read|learn [--provider NAME]            (`author`: not built)
+brain mcp --profile read|author|learn [--provider NAME]
 ```
 
 `brain forget` is built. Its output is `ForgetResult/1`. For an agent, a pipe or `--json` it shows the list and changes nothing (`not_confirmed`). No option confirms it. An agent shows the list and gives the user the command. It uses `--allow` only if the user wants the source again.
@@ -99,9 +101,11 @@ brain mcp --profile read|learn [--provider NAME]            (`author`: not built
 
 `brain project` is built for eight lock files of Python and JavaScript. Its output is `ProjectList/1`. An agent registers a folder or maps a source only if the user named it. The answers for each project are in `ChangeList/1` (`applicability`) and `RecheckList/1` (`projects`). `unknown` is not "not affected": the agent must say it. The rules and limits are in [15 §4](15-temporal-and-project-relationships.md#4-project-applicability).
 
+`brain wiki proposals`, `merge`, `drop` and `split-index` are built. The outputs are `ProposalList/1`, `MergeResult/1` and `WikiRun/1`. For an agent, `merge` only shows the changes (`not_confirmed`), and no option confirms them: the agent gives the user the command. The rules are in [12 §3](12-knowledge-compilation-and-maintenance.md#3-batch-synthesis).
+
 ## 5. MCP server
 
-`brain mcp --profile read|learn [--provider NAME]` is built (`src/brain/mcp/`). The profile `author` is not. [Examples](examples/mcp/README.md) for a host.
+`brain mcp --profile read|author|learn [--provider NAME]` is built (`src/brain/mcp/`). [Examples](examples/mcp/README.md) for a host.
 
 - Transport: `stdio` only. The host starts the process and ends it. There is no port and no service.
 - Protocol revision 2026-07-28, which has no session handshake (R3-15). The server also accepts the older `initialize` handshake (2025-11-25 and 2025-06-18), because many hosts still use it.
@@ -128,14 +132,19 @@ All are read-only for the vault. As with the commands, they can update the searc
 
 ### Profile `author` (adds to `read`)
 
-Not built.
+For a run that nobody watches. Each tool returns `Proposal/1` with what is left of the limits. The rules are in [12 §3](12-knowledge-compilation-and-maintenance.md#3-batch-synthesis).
 
 | Tool | Input | Effect |
 |---|---|---|
-| `wiki_begin` | `op, source?` | Opens a run on an isolated worktree |
-| `wiki_write` | `path under wiki/ or learning/, content, expected_sha256` | Writes one file. Rejects a stale hash. |
-| `wiki_check` | – | Findings |
-| `wiki_submit` | `summary` | Commits to `proposal/<run>`. The run is `proposed`. **A person merges** with `brain wiki merge`. |
+| `wiki_begin` | `op, model?` | Opens the only run of this server, on an isolated worktree. Returns the rules of `SCHEMA.md` |
+| `wiki_open` | `page, start?, max_chars ≤ 20000` | The exact text of a page or index file in this proposal, and its hash. `kb_read` shows the vault, not the proposal |
+| `wiki_write` | `page, expected_sha256?`, and `content` or `old` with `new` | Writes one file in the folders for pages, `wiki/index.md` or `wiki/index/`. Refuses an old hash. A new page has no `expected_sha256` |
+| `wiki_check` | – | Findings, and the lines of the user that would be lost |
+| `wiki_submit` | `summary, sources?` | Does all checks, then commits to `proposal/<run>`. **A person merges** with `brain wiki merge` |
+
+- `kb_index`, `kb_search`, `kb_read`, `kb_verify` and `kb_status` have no field `private` in this profile, and the server refuses `--provider`.
+- `page` is a name in the wiki, not a path: `..`, a link, another folder and `wiki/log.md` are refused.
+- There is no tool to merge, approve, delete, undo, or end a run of another server.
 
 ### Profile `learn` (adds to `read`)
 

@@ -8,7 +8,7 @@ from .address import code_language, rule
 from .convert import convert_html, convert_pdf
 from .fetch import HTML, Fetcher, Refused
 from .local import CODE, PDF, TEXT, split_properties
-from .store import find_document, refuse, store
+from .store import ASKED, find_document, refuse, store
 from .text import canonical_url
 from .useful import problem, video
 
@@ -23,7 +23,7 @@ def ingest_url(cfg: Config, url: str, **options) -> tuple[dict, int]:
         return refuse(cfg, asked, e.status, e.reason), 3
 
 
-def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage="queued", known: dict | None = None,
+def fetch_and_store(cfg: Config, url: str, fetcher: Fetcher, *, title=None, author=None, kind=None, subject=None, subject_version=None, sensitivity="public", triage=ASKED, known: dict | None = None,
                     permit=None, learn=None) -> dict:
     """Raises Refused if there is no page to store. `known` is the stored document that is fetched again. For a crawl: `permit` is asked before each
     request, and `learn` gets the page and its links before the page is stored."""
