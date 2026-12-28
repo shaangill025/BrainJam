@@ -396,7 +396,7 @@ merge(proposal run):                                          # only a person st
 
 Git is first because the SQLite step can be replayed from the files. The opposite order cannot be repaired.
 
-A page may return to an earlier body (A, then B, then A). That is a third revision, because the comparison uses only the latest one. `raw/` frontmatter holds every field that the identity tables need, so step 1 of `doctor` also works after a restore from an old backup.
+A page may return to an earlier body (A, then B, then A). That is a third revision, because the comparison uses only the latest one. `raw/` frontmatter, with `restricted/` for closed sources, holds every field that the identity tables need, so step 1 of `doctor` also works after a restore from an old backup.
 
 ### 9.3 Quote verification
 

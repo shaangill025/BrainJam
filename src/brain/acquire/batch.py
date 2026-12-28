@@ -214,7 +214,7 @@ def _write(cfg: Config, c, tool: str, items, sensitivity: str, skipped: Counter)
         run, paths = new_id("run"), []
         with db.transaction(c):
             if start == 0:  # files from a run that stopped before its SQLite step
-                missing, bad = scan_raw(c, cfg.vault)
+                missing, bad = scan_raw(c, cfg.vault, cfg.data)
                 if bad:
                     raise BrainError(bad[0]["code"], f"{bad[0]['target']}: {bad[0]['detail']}", "Run: brain doctor", 2)
                 for m, path in missing:

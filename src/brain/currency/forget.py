@@ -209,7 +209,7 @@ def _plan(cfg: Config, c, doc: str) -> dict:
     group = _group(c, doc)
     crawls = crawl.mentions(c, group, _addresses(c, group))
     d, mark = c.execute("SELECT * FROM document WHERE doc_id=?", (doc,)).fetchone(), forgotten.mark(c, doc)
-    missing, _ = scan_raw(c, cfg.vault, f"*/{doc}.r*.md")
+    missing, _ = scan_raw(c, cfg.vault, cfg.data, f"*/{doc}.r*.md")
     if missing:
         raise BrainError("RAW_NOT_REGISTERED", f"{missing[0][1]} is not in the database", "Run first: brain doctor --repair", 4)
     revisions = [dict(r) for r in c.execute(f"SELECT rev_id, md_path, observed_at FROM revision r WHERE doc_id=? AND NOT {forgotten.gone('r')} ORDER BY seq", (doc,))]

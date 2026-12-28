@@ -23,7 +23,8 @@ class Tool:
         self.env = {**keep, "HOME": str(tmp), "BRAIN_DATA_DIR": str(tmp / "none"), "QA_RUNS": str(tmp / "runs")}
 
     def __call__(self, *args, code=0):
-        r = subprocess.run([sys.executable, self.script, *map(str, args)], capture_output=True, text=True, env=self.env)
+        script, args = (self.script.with_name("add_run.py"), args[1:]) if args[0] == "add" else (self.script, args)
+        r = subprocess.run([sys.executable, script, *map(str, args)], capture_output=True, text=True, env=self.env)
         assert r.returncode == code, r.stdout + r.stderr
         assert "Traceback" not in r.stderr, r.stderr
         return r.stderr if code else r.stdout
@@ -70,7 +71,8 @@ def made(tmp_path_factory):
     t.work = tmp / "work"
     t.revs = {}
     for f in (t.work / "system/vault/raw").glob("*/*.md"):
-        text = f.read_text()
+        copy = t.work / "system/data/restricted" / f.name
+        text = (copy if copy.exists() else f).read_text()
         url, seq = re.search(r'^canonical_url: "(.*)"', text, re.M).group(1), re.search(r"^seq: (\d)", text, re.M).group(1)
         t.revs[next(k for k, v in SOURCES.items() if v["url"] == url and k.endswith(f"@{seq}"))] = f.stem
     t.agents = json.loads((t.work / "before.json").read_text())["agents"]
@@ -96,7 +98,9 @@ def run(made, tmp_path):
             (work / name / "answers.json").write_text(json.dumps({q: answers[q] for q in a["questions"]}))
         if act:
             act(work)
+        raw = {f: f.read_bytes() for f in (work / "system/vault/raw").rglob("*.md")}
         out = made("add", "held-out", "--model", model, work)
+        assert {f: f.read_bytes() for f in raw} == raw and b"intranet.example" not in b"".join(raw.values())
         return made("report", out.strip().rsplit(" in ", 1)[1])
     go.revs, go.agents = made.revs, made.agents
     return go

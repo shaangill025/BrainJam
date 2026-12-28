@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import jsonschema
 import pytest
@@ -109,6 +110,48 @@ def test_title_of_a_closed_source_is_not_in_the_git_log(ready, web, site, label)
     assert subject() == f"acquire: {rev[:-1]}2"
     ready("ingest", ready.file("open.md", "# Open talk\n\nThree.\n"))
     assert subject() == "acquire: Open talk" and ready("doctor")["findings"] == []
+
+
+@pytest.mark.parametrize("label", ["private", "licensed"])
+def test_title_author_and_address_of_a_closed_source_are_not_in_the_vault(ready, label):
+    text = "---\ntitle: Salary talk\nauthor: Ann Hidden\nsource: https://secret.example/pay\n---\n\nThe words %s.\n"
+    first = ready("ingest", ready.file("a.md", text % "one"), "--sensitivity", label)
+    rev, stub = first["rev_id"], ready.vault / first["path"]
+    ready("ingest", ready.file("b.md", "# Salary note\n\nNo address.\n"), "--sensitivity", label)
+    ready("ingest", ready.file("open.md", "# Open talk\n\nThree.\n"), "--url", "https://e.org/open")
+    seen = ready.git("log", "-p", "--all") + "".join(p.read_text() for p in (ready.vault / "raw").rglob("*.md"))
+    assert not [w for w in ("alary", "Ann Hidden", "secret.example") if w in seen] and "Open talk" in seen and "https://e.org/open" in seen
+
+    row = ("Salary talk", "Ann Hidden", "https://secret.example/pay")
+    def known():
+        return ready.sql("SELECT title, author, canonical_url FROM document WHERE doc_id=?", rev[:-3])[0]
+
+    def lose_database(copies):
+        for p in ready.data.glob("*.sqlite*"):
+            p.unlink()
+        if not copies:
+            (ready.data / "restricted").rename(ready.data / "away")
+        ready("init", "--existing", "--vault", ready.vault)
+
+    assert known() == row and ready("read", rev, "--private")["title"] == "Salary talk"
+    lose_database(copies=True)  # the registry comes back from both files
+    ready("doctor", "--repair")
+    assert known() == row and ready("doctor")["findings"] == []
+
+    lose_database(copies=False)  # a clone on another computer
+    assert codes(ready("doctor", "--repair")) == {"TEXT_NOT_HERE"} and known() == (None, None, None)
+    (ready.data / "away").rename(ready.data / "restricted")
+    assert codes(ready("doctor")) == {"TITLE_NOT_REGISTERED"} and known() == (None, None, None)
+    assert len(ready("doctor", "--repair")["repaired"]) == 2 and known() == row and ready("doctor")["findings"] == []
+
+    for words, status in (("one", "unchanged"), ("two", "new_revision")):  # without the copies, the source itself gives the fields again
+        lose_database(copies=False)
+        ready("doctor", "--repair")
+        before = stub.read_bytes()
+        assert ready("ingest", ready.file("a.md", text % words), "--sensitivity", label)["status"] == status
+        assert known() == row and stub.read_bytes() == before and "alary" not in ready.git("log", "-p", "--all")
+        shutil.rmtree(ready.data / "restricted")
+        (ready.data / "away").rename(ready.data / "restricted")
 
 
 def test_e2e_26_active_content_is_removed_outside_code(ready):

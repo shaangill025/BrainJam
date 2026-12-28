@@ -71,7 +71,7 @@ prerequisites: ["[[tls-certificates]]"]
 
 Forbidden here: mastery, review dates and processing status.
 
-`raw/` files have fixed provenance fields: `rev_id`, `doc_id`, `kind`, `title`, `author`, `canonical_url`, `published_at`, `observed_at`, `subject`, `subject_version`, `extractor`, `body_sha256`, `sensitivity`, and for recovery `seq`, `cause`, `origin` and `blob_sha256`. `brain doctor` can register a document and its revisions again from these fields.
+`raw/` files have fixed provenance fields: `rev_id`, `doc_id`, `kind`, `title`, `author`, `canonical_url`, `published_at`, `observed_at`, `subject`, `subject_version`, `extractor`, `body_sha256`, `sensitivity`, and for recovery `seq`, `cause`, `origin` and `blob_sha256`. `brain doctor` can register a document and its revisions again from these fields. For `private` and `licensed` sources, `title`, `author` and `canonical_url` are empty here and complete in the copy in `restricted/`.
 
 ## 5. Citations and claims
 
@@ -187,7 +187,7 @@ Before the commit, the command compares all links and stops if one is absent. `I
 
 ## 9. Git
 
-- `raw/` text of `public` documents is tracked. The body of a `licensed` or `private` document is in `restricted/`, outside the vault, and `raw/` has a stub with the provenance fields. A clone then has the quotes but not the full text. Configuration can also exclude large public sources.
+- `raw/` text of `public` documents is tracked. The body of a `licensed` or `private` document is in `restricted/`, outside the vault, and `raw/` has a stub with the provenance fields, without title, author and address. A clone then has the quotes but not the full text. Configuration can also exclude large public sources.
 - `dashboards/` is ignored by Git, because the application makes it again.
 - `personal/` is tracked only if `personal_in_git = true`. The default is false. Local backup covers it.
 - Commit messages look like `ingest: HTTPX timeouts`, with trailers `Brain-Run`, `Brain-Op`, `Brain-Actor`, `Brain-Model` and `Brain-Source`.
