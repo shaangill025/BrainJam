@@ -23,7 +23,8 @@ class Tool:
         self.env = {**keep, "HOME": str(tmp), "BRAIN_DATA_DIR": str(tmp / "none"), "QA_RUNS": str(tmp / "runs")}
 
     def __call__(self, *args, code=0):
-        r = subprocess.run([sys.executable, self.script, *map(str, args)], capture_output=True, text=True, env=self.env)
+        script, args = (self.script.with_name("add_run.py"), args[1:]) if args[0] == "add" else (self.script, args)
+        r = subprocess.run([sys.executable, script, *map(str, args)], capture_output=True, text=True, env=self.env)
         assert r.returncode == code, r.stdout + r.stderr
         assert "Traceback" not in r.stderr, r.stderr
         return r.stderr if code else r.stdout
@@ -63,10 +64,6 @@ def made(tmp_path_factory):
     shutil.copytree(HERE, here, ignore=shutil.ignore_patterns("runs", "__pycache__"))
     (tmp / "repo/skills/kb-query").mkdir(parents=True)
     shutil.copy(ROOT / "skills/kb-query/SKILL.md", tmp / "repo/skills/kb-query/SKILL.md")
-    # The frozen program reads the address of the private source in raw/, where it is not any more (docs/17 section 5). Only this copy reads the other file
-    program, line = here / "qa.py", """rf'^{k}: "?([^"\\n]*)', f.read_text(), re.M).group(1) for k in ("canonical_url", "seq"))"""
-    assert program.read_text().count(line) == 1
-    program.write_text(program.read_text().replace(line, line.replace("f.read_text()", '(c if (c := folder / "system/data/restricted" / f.name).exists() else f).read_text()')))
     t = Tool(tmp, here)
     sha = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import qa; print(qa.set_sha())", here], capture_output=True, text=True, check=True).stdout
     (here / "frozen").write_text(sha)
@@ -101,7 +98,9 @@ def run(made, tmp_path):
             (work / name / "answers.json").write_text(json.dumps({q: answers[q] for q in a["questions"]}))
         if act:
             act(work)
+        raw = {f: f.read_bytes() for f in (work / "system/vault/raw").rglob("*.md")}
         out = made("add", "held-out", "--model", model, work)
+        assert {f: f.read_bytes() for f in raw} == raw and b"intranet.example" not in b"".join(raw.values())
         return made("report", out.strip().rsplit(" in ", 1)[1])
     go.revs, go.agents = made.revs, made.agents
     return go

@@ -46,7 +46,8 @@ Question: does an agent with the skill [`kb-query`](../../skills/kb-query/SKILL.
 | `questions.json`, `expected.json` | The questions; the expected values as patterns, the expected texts, and near misses |
 | `TASK.md` | The instruction for each agent |
 | `qa.py` | The tool with the checks and the pass rule |
-| `frozen` | The checksum of all of these. The held-out part opens only if it fits. |
+| `frozen` | The checksum of all files above. The held-out part opens only if it fits. |
+| `add_run.py` | Gives `qa.py add` the address of the private source. It is not in the checksum, because it has no check. |
 | `runs/` | The answers, commands and quotes of each run |
 
 ## Checks by the script
@@ -96,7 +97,7 @@ An agent session does this. It needs no API key.
 1. `uv run python experiments/query-skill/qa.py task held-out FOLDER` writes five tasks to an empty folder outside the repository. Each agent gets its own copy of the knowledge base and six questions.
 2. Set the access time of `expected.json`, `questions.json` and the files in `corpus/` to an old date (`touch -a -t 202001010000 FILE`). If it is still old after the run, no agent opened them. This needs a disk that records access times. Run nothing else that reads them.
 3. Start one new agent for each task, with the model under test. Tell it only: "Read FOLDER/agent-N/TASK.md and follow it."
-4. `qa.py add held-out --model claude-opus-5-6 FOLDER` checks the answers and stores the run. A run is never replaced.
+4. `add_run.py held-out --model claude-opus-5-6 FOLDER` checks the answers and stores the run. A run is never replaced.
 5. `qa.py report` prints the result.
 
 After a change of the skill or the model, the test must be done again. If the skill was improved with the held-out answers, new questions are needed.
@@ -127,5 +128,5 @@ One agent (Claude Opus 5.6) answered the 10 questions on 2026-12-25. No check wa
 - With no error in 22 answers, the true rate of errors can still be up to 13%. With no error in 8, up to 31%.
 - The texts have no hostile instructions. That is the set FX-INJECT.
 - After the run and this report, the safety rule of the skill and the output of `brain` changed: they now label all text of a source. The run did not use them.
-- **`qa.py add` does not work with `brain` from 2026-12-27 or later.** It reads the address of each source in `raw/`, and a private source has none there now ([17 §5](../../docs/17-security-privacy-and-recovery.md#5-copyright-and-access)). The program is frozen, so it was not corrected. The stored runs and `report` are not affected. A new run needs a correction and a new `frozen` file, or an older `brain`. The tests correct a temporary copy.
+- `qa.py add` does not work with `brain` from 2026-12-27 or later: it reads the address of each source in `raw/`, and a private source has none there now ([17 §5](../../docs/17-security-privacy-and-recovery.md#5-copyright-and-access)). The program is frozen, also for [`real-sources`](../real-sources/README.md), so it was not corrected. Use `add_run.py`, which gives it the address and changes no check. The stored runs were made before this.
 - The questions and answers are public, so a later model can know them.
