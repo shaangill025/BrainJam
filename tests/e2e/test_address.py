@@ -248,7 +248,7 @@ def test_e2e_04_a_paper_and_its_references(net):
     w.rev = a["rev_id"]
     w.add(0, sourced(w, "clm-aaaaaaaa", ONE), "ingest", "--source", w.rev)
     net("work")
-    assert set(asked(net)) == {"arxiv.org/pdf/2401.01234"} and net.sql("SELECT count(*) FROM job") == [(0,)] and documents(net) == 1
+    assert set(asked(net)) == {"arxiv.org/pdf/2401.01234"} and net.sql("SELECT count(*) FROM job WHERE stage='fetch'") == [(0,)] and documents(net) == 1
     ingest(net, "https://arxiv.org/abs/2402.00002")
     assert documents(net) == 2 and asked(net)[-1] == "arxiv.org/pdf/2402.00002" and net("doctor")["findings"] == []
 

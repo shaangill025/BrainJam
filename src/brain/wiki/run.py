@@ -132,7 +132,7 @@ def revert(cfg: Config, target: str) -> tuple[dict, int]:
         r, code = _new_run(cfg, c, head, tree, f"change: undo {title}", f"## [{date.today()}] change | Undo: {title}\nRun {trailers['Run']}.", {"Reverts": old}, saved)
         if not code:
             for rev in trailers.get("Source", "").split():
-                c.execute("UPDATE document SET triage='queued' WHERE triage='synthesized' AND doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)", (rev,))
+                _give_back(cfg, c, rev)
         return r, code
 
 
@@ -257,7 +257,19 @@ def _need_run(c):
 def _record(c, run_id: str, made: str, sources: list[str]) -> None:
     c.execute("UPDATE run SET status='committed', ended_at=?, result_commit=? WHERE run_id=?", (now(), made, run_id))
     for rev in sources:
+        c.execute("""INSERT INTO job(stage,target_id,input_key,status,last_error,updated_at) SELECT 'synthesize', doc_id, 'before', 'done', triage, ?
+                     FROM document WHERE triage<>'synthesized' AND doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)
+                     ON CONFLICT(stage,target_id,input_key) DO UPDATE SET last_error=excluded.last_error, updated_at=excluded.updated_at""", (now(), rev))
         c.execute("UPDATE document SET triage='synthesized' WHERE doc_id=(SELECT doc_id FROM revision WHERE rev_id=?)", (rev,))
+
+
+def _give_back(cfg: Config, c, rev: str) -> None:
+    """After an undo, the source has the state from before the wiki used it: `queued`, or `indexed` if it only had to be searchable. It stays
+    `synthesized` if a page still has its newest text. Runs from before 2026-12-28 did not record the state, so their sources wait again."""
+    d = c.execute("""SELECT doc_id, (SELECT rev_id FROM revision n WHERE n.doc_id=r.doc_id ORDER BY seq DESC LIMIT 1) AS newest FROM revision r JOIN document USING(doc_id)
+                     WHERE rev_id=? AND triage='synthesized'""", (rev,)).fetchone()
+    if d and not git(cfg.vault, "grep", "-lF", "-e", f"[[{d['newest']}|", "-e", f"[[{d['newest']}#", "-e", f"[[{d['newest']}]]", "HEAD", "--", "wiki", "learning", ":(exclude)wiki/log.md", ":(exclude)wiki/log", check=False):
+        c.execute("UPDATE document SET triage=COALESCE((SELECT last_error FROM job WHERE stage='synthesize' AND target_id=?1 AND input_key='before'), 'queued') WHERE doc_id=?1", (d["doc_id"],))
 
 
 def _report(cfg: Config, c, run_id: str | None, ok: bool = True, **more) -> dict:
