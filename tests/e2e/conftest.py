@@ -12,6 +12,20 @@ import pytest
 ROOT = Path(__file__).parents[2]
 
 
+def pytest_addoption(parser):
+    parser.addoption("--part", metavar="N/M", help="run only every M-th test, from the N-th one. The parts 1 to M together are all tests. It needs the =, for example --part=1/3")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    if part := config.getoption("--part"):
+        if not (m := re.fullmatch(r"([1-9])/([1-9])", part)) or m[1] > m[2]:
+            raise pytest.UsageError(f"--part=N/M, for example --part=1/3, and not {part}")
+        n, of = int(m[1]), int(m[2])
+        config.hook.pytest_deselected(items=[x for i, x in enumerate(items) if i % of != n - 1])
+        items[:] = items[n - 1::of]
+
+
 class Brain:
     def __init__(self, tmp: Path):
         self.tmp, self.vault, self.data = tmp, tmp / "vault", tmp / "data"
