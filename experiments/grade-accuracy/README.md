@@ -19,7 +19,27 @@ One person labelled all 60 answers. Then Claude Opus 5.6 graded the 45 held-out 
 - Each grader opened only its own file, and no grade was refused. One of the three read its file with a shell command, although `GRADER.md` says to run no program.
 - The labels of single answers are not published.
 
-A clean second test needs new answers, and labels that a second person or a second blind pass confirms before the grading.
+A clean second test needs new answers, and labels that a second person or a second blind pass confirms before the grading. The second set below does this.
+
+## The second set, 2026-12-28
+
+**The labels are missing, so there is no result yet.** The set has 60 new invented answers to 20 new questions, all in the held-out part.
+
+```bash
+uv run python experiments/grade-accuracy/fxgrade.py --second label
+```
+
+| Pass | What you do |
+|---|---|
+| 1 | Judge the points of all 60 answers. About 20 minutes (an estimate) |
+| 2 | The same answers in another order, best on another day. The tool does not show what you said before |
+| Last look | Only the answers where your two labels are different |
+
+Then the labels are locked, and three new agents grade the answers as before, with `--second` in each command. The pass rule, `GRADER.md` and the steps are the same as in the first test, and they were fixed before this set existed. The files are in `second/`. Please do not open them before you finish: `design.json` names the types.
+
+By the types that the writer wanted, about 37 answers are wrong and 23 are correct. With 37 wrong answers and no false pass, the true rate can still be up to 8%. So this test also can find a bad grader, but cannot prove 5%.
+
+The writer of the answers is again a model of the same family as the grader, and it knew the result of the first test.
 
 ## Label the answers
 

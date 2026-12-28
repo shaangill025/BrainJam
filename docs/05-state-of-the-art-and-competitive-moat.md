@@ -77,6 +77,8 @@ Parts that can ship alone: the acquisition CLI, the wiki transaction tool, the l
 | H5 | Give the same tasks to a folder, a coding agent, qmd, Anki and one short skill | Results are equal with little effort |
 | H6 | Remove reminders after eight weeks | The user keeps the wiki and ignores the competency layer |
 
+**H2, 2026-12-28:** the rules are compared, and the use for four weeks has not started: [`experiments/shikhu`](../experiments/shikhu/README.md). The two programs look at different changes. H2 is not decided.
+
 H1 runs in Phase 2 ([20](20-architecture-4-validation-experiment.md)). H2, H3 and H5 start after Phase 7.
 
 No commercial requirement from this document enters the v0.5 specification, except the choice of permissive dependencies.

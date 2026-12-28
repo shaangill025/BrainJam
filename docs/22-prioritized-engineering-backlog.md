@@ -57,7 +57,7 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | BL-31 | YouTube captions with time windows (**done** 2026-12-27 for files of the user; no download, because YouTube does not permit it) | 2 | S | E2E-39 |
 | BL-32 | `clipper` connector (**done** 2026-12-27) | 2 | S | E2E-39 |
 | BL-33 | Triage rules and coverage dashboard (**done** 2026-12-27) | 1 | S | E2E-01 |
-| BL-34 | Optional Docling extractor | 3 | S | E2E-39 |
+| BL-34 | Optional Docling extractor (**closed** 2026-12-28, not built: the PDF files that the user stored give readable text. Signal to start again: an important PDF gives text that cannot be used) | 3 | S | E2E-39 |
 
 ## Phase 4, search, MCP, maintenance
 
@@ -83,7 +83,7 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | BL-47 | Misconceptions, occurrences, relapse, root hypothesis | 1 | M | E2E-13 |
 | BL-48 | FSRS for recall items, delayed checks for skills | 1 | M | E2E-49 |
 | BL-49 | Planner with reasons | 1 | M | E2E-18 |
-| BL-50 | Dispute, void, calibration on FX-GRADE | 1 | M | E2E-42 |
+| BL-50 | Dispute, void, calibration on FX-GRADE (second set is ready since 2026-12-28; the labels of the user are missing) | 1 | M | E2E-42 |
 | BL-51 | Export and import | 1 | S | E2E-42 |
 | BL-52 | MCP profile `learn`, privacy checks | 1 | S | E2E-43 |
 | BL-53 | `dashboards/competency.md` | 2 | S | E2E-43 |
@@ -106,7 +106,7 @@ Priority: **1** necessary, **2** important, **3** optional. Size: S up to 0.5 da
 | BL-65 | 8 | Project page, decisions to reconsider (**done** 2026-12-27, invented projects only) | 2 | M | E2E-19 |
 | BL-66 | 8 | Urgency from several projects (**done** 2026-12-27, two real projects) | 2 | S | E2E-20 |
 | BL-67 | 9 | Matched-pair assignment and blind grading (**done** 2026-12-27, tested with a simulated learner; no real trial yet) | 2 | M | E2E-45 |
-| BL-68 | 9 | Report and comparison with Shikhu | 2 | M | E2E-45 |
+| BL-68 | 9 | Report and comparison with Shikhu (`brain learner trial result` is the report, and [the rules are compared](../experiments/shikhu/README.md); a real trial and the four weeks of use are missing) | 2 | M | E2E-45 |
 
 ## First two to three weeks
 
@@ -123,3 +123,4 @@ BL-00 → 01 → 03 → **08 (use it with a real saved source)** → 02 → 04 �
 | Batch tagging | Filters by domain are needed for unsynthesized documents |
 | Fitted FSRS | 512 next-day reviews exist |
 | Method personalization | Phase 9 shows a stable difference |
+| Docling | An important PDF gives text that cannot be used |

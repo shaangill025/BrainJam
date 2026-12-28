@@ -6,6 +6,7 @@ Usage, from the repository:
   uv run python experiments/grade-accuracy/fxgrade.py task PART FOLDER   write the files that the grading agents read
   uv run python experiments/grade-accuracy/fxgrade.py add PART --model MODEL FILE...
   uv run python experiments/grade-accuracy/fxgrade.py report [PART]
+With --second before the command, all this is about the second set. A person labels it twice, and a third time where the two differ.
 PART is `development` or `held-out`."""
 import argparse
 import hashlib
@@ -50,10 +51,12 @@ def save(path: Path, x) -> None:
 
 
 class Set:
-    def __init__(self):
-        data = [(HERE / f"{x}.json").read_bytes() for x in ("questions", "answers", "design")]
+    def __init__(self, second=False):
+        self.twice, home = second, HERE / "second" if second else HERE
+        self.own = PRIVATE / "second" if second else PRIVATE
+        data = [(home / f"{x}.json").read_bytes() for x in ("questions", "answers", "design")]
         self.sha = sha(*data)
-        if (HERE / "frozen").read_text().strip() != self.sha:
+        if (home / "frozen").read_text().strip() != self.sha:
             stop("the questions, answers or parts are not the frozen ones")
         questions, self.answers, self.design = map(json.loads, data)
         self.items = {q["id"]: q["item"] for q in questions}
@@ -71,8 +74,37 @@ class Set:
 
 # Labels
 
+PASSES = "first", "second", "third"
+
+
+def order(s: Set, turn: int) -> list:
+    """The order in which a person sees the answers. The second and third time, the questions and their answers come in another order."""
+    if not turn:
+        return [a for part in PARTS for a in s.of(part)]
+    mix = lambda x: sha(f"{turn}{x}{s.sha}".encode())
+    return sorted(s.answers, key=lambda a: (mix(s.answers[a]["question"]), mix(a)))
+
+
+def work(s: Set) -> tuple[int, dict, list]:
+    """The pass that is not finished, its labels, and its answers. The third one has only the answers with two different labels."""
+    done = [read_file(s, f"labels-{n}.json") for n in PASSES]
+    for turn in (0, 1):
+        if set(done[turn]) != set(s.answers):
+            return turn, done[turn], order(s, turn)
+    return 2, done[2], [a for a in order(s, 2) if done[0][a] != done[1][a]]
+
+
 def read_labels(s: Set) -> dict:
-    f = PRIVATE / "labels.json"
+    if not s.twice:
+        return read_file(s, "labels.json")
+    turn, third, differ = work(s)
+    if turn < 2:
+        return {}  # one label alone does not count
+    return {a: x for a, x in read_file(s, "labels-first.json").items() if a not in differ} | {a: third[a] for a in differ if a in third}
+
+
+def read_file(s: Set, name: str) -> dict:
+    f = s.own / name
     if not f.exists():
         return {}
     x = json.loads(f.read_text())
@@ -85,13 +117,13 @@ def missing(s: Set, labels: dict) -> list:
     return [a for part in PARTS for a in s.of(part) if a not in labels]
 
 
-def locked() -> dict | None:
-    f = PRIVATE / "lock.json"
+def locked(s: Set) -> dict | None:
+    f = s.own / "lock.json"
     return json.loads(f.read_text()) if f.exists() else None
 
 
-def check_lock(labels: dict) -> dict:
-    lock = locked()
+def check_lock(s: Set, labels: dict) -> dict:
+    lock = locked(s)
     if lock is None:
         stop("the grading of the held-out part has not started: run `task held-out FOLDER` first")
     if lock["labels"] != sha(json.dumps(labels, sort_keys=True).encode()):
@@ -115,14 +147,16 @@ Please use no AI and do not open the other files of this folder: they name the t
 def label(s: Set, only: str | None):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         stop("only a person can label, in a terminal")
-    if locked():
+    if locked(s):
         stop("the grading of the held-out part has started, so the labels can no longer change")
-    labels, everything = read_labels(s), [a for part in PARTS for a in s.of(part)]
+    if only and s.twice:
+        stop("in the second set, correct an answer with `b` (back), or label it in the next pass")
+    turn, labels, everything = work(s) if s.twice else (0, read_labels(s), order(s, 0))
     if only and only not in s.answers:
         stop(f"there is no answer {only}")
-    todo = [only] if only else missing(s, labels)
+    todo = [only] if only else [a for a in everything if a not in labels]
     if not todo:
-        print("All 60 answers have labels. Tell the agent that it can start the grading.")
+        print(f"All {len(s.answers)} answers have labels. Tell the agent that it can start the grading.")
         return
     width = min(shutil.get_terminal_size().columns, 92) - 2
 
@@ -131,6 +165,10 @@ def label(s: Set, only: str | None):
             print(textwrap.fill(line, width, initial_indent=indent, subsequent_indent=indent) if len(line) > width - len(indent) else indent + line)
     print("\x1b[2J\x1b[H", end="")
     show(RULES)
+    if s.twice:
+        print()
+        show([f"Pass 1 of 2, {len(todo)} answers left.", f"Pass 2 of 2, {len(todo)} answers left. The tool does not show what you said before. Best on another day.",
+              f"Last look: {len(todo)} answers left. Your two labels were different here. The tool does not show them."][turn])
     try:
         if input("\nEnter: start. ").strip().lower() == "q":
             raise EOFError
@@ -167,11 +205,14 @@ def label(s: Set, only: str | None):
                     i = max(i - 1, 0)
                 continue
             labels[a] = given
-            save(PRIVATE / "labels.json", {"by": "a person in a terminal", "set": s.sha, "at": datetime.now(UTC).isoformat(timespec="seconds"), "labels": labels})
+            save(s.own / (f"labels-{PASSES[turn]}.json" if s.twice else "labels.json"), {"by": "a person in a terminal", "set": s.sha, "at": datetime.now(UTC).isoformat(timespec="seconds"), "labels": labels})
             i += 1
     except (EOFError, KeyboardInterrupt):
         pass
-    left = len(missing(s, labels))
+    left = sum(a not in labels for a in everything)
+    if s.twice and not left and (n := len(missing(s, read_labels(s)))):
+        print(f"\nThis pass is finished, thank you. Next: {n} answers " + ("again, best on another day." if turn == 0 else "where your two labels were different.") + " Use the same command.")
+        return
     print(f"\n{len(everything) - left} of {len(everything)} answers have labels. " + ("Continue with the same command." if left else "Finished, thank you. Tell the agent that it can start the grading."))
 
 
@@ -192,9 +233,9 @@ def task(s: Set, part: str, folder: Path):
         labels = read_labels(s)
         if left := missing(s, labels):
             stop(f"{len(left)} answers have no label. The held-out part is graded only after all labels exist")
-        if locked() is None:
-            save(PRIVATE / "lock.json", {"labels": sha(json.dumps(labels, sort_keys=True).encode()), "instruction": sha(text.encode()), "at": datetime.now(UTC).isoformat(timespec="seconds")})
-        elif check_lock(labels)["instruction"] != sha(text.encode()):
+        if locked(s) is None:
+            save(s.own / "lock.json", {"labels": sha(json.dumps(labels, sort_keys=True).encode()), "instruction": sha(text.encode()), "at": datetime.now(UTC).isoformat(timespec="seconds")})
+        elif check_lock(s, labels)["instruction"] != sha(text.encode()):
             stop("GRADER.md changed after the grading of the held-out part started")
     if folder.exists() and any(folder.iterdir()):
         stop(f"{folder} is not empty")
@@ -210,7 +251,7 @@ def add(s: Set, part: str, model: str, files: list[Path]):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", model):
         stop("--model needs the exact model ID, for example claude-opus-5-6")
     text = instruction()
-    if part == HELD and check_lock(read_labels(s))["instruction"] != sha(text.encode()):
+    if part == HELD and check_lock(s, read_labels(s))["instruction"] != sha(text.encode()):
         stop("GRADER.md changed after the grading of the held-out part started")
     grades, problems = {}, []
     for f in files:
@@ -230,13 +271,13 @@ def add(s: Set, part: str, model: str, files: list[Path]):
             _judged(s.rubric(a), {"response": s.answers[a]["response"], "criteria": given})
         except BrainError as e:
             problems.append(f"{a}: {e.message}. {e.hint}")
-    log = PRIVATE / "refused.json"
+    log = s.own / "refused.json"
     refused = json.loads(log.read_text()) if log.exists() else []
     if problems:
         save(log, [*refused, {"part": part, "model": model, "answers": len(problems), "problems": problems}])
         stop("brain would refuse these grades. Nothing was stored.\n" + "\n".join(problems))
     n = 1
-    while (target := PRIVATE / "grades" / f"{part}.{model}.{n}.json").exists():  # a run is never replaced
+    while (target := s.own / "grades" / f"{part}.{model}.{n}.json").exists():  # a run is never replaced
         n += 1
     save(target, {"part": part, "model": model, "run": n, "set": s.sha, "instruction": sha(text.encode()), "at": datetime.now(UTC).isoformat(timespec="seconds"),
                   "refused_before": sum(r["answers"] for r in refused if (r["part"], r["model"]) == (part, model)), "grades": dict(sorted(grades.items()))})
@@ -301,8 +342,8 @@ def report(s: Set, part: str):
     if left := missing(s, labels):
         stop(f"{len(left)} answers have no label. The report comes after all labels, because it would influence them")
     if part == HELD:
-        check_lock(labels)
-    runs = [json.loads(f.read_text()) for f in sorted((PRIVATE / "grades").glob(f"{part}.*.json"))]
+        check_lock(s, labels)
+    runs = [json.loads(f.read_text()) for f in sorted((s.own / "grades").glob(f"{part}.*.json"))]
     if not runs:
         stop(f"there are no grades for the {part} part")
     if any(r["set"] != s.sha for r in runs):
@@ -311,6 +352,9 @@ def report(s: Set, part: str):
     print(f"Accuracy test for grades by a model: {part} part, {len(s.of(part))} invented answers to {len(s.design['parts'][part])} questions")
     if PRIVATE.resolve() != OWN.resolve():
         print(f"TEST DATA: the labels come from {PRIVATE}, not from the normal folder. The numbers say nothing about a model.")
+    if s.twice:
+        first, again = read_file(s, "labels-first.json"), read_file(s, "labels-second.json")
+        print(f"SECOND SET. The person gave the same labels twice for {share(sum(first[a] == again[a] for a in s.answers), len(s.answers))} of the answers, and decided the others in a third look, before any grade.")
     if part == DEV:
         print("DEVELOPMENT PART: the instruction may have been changed after a look at these answers. The pass rule does not apply.")
     for run in runs:
@@ -366,14 +410,18 @@ def one(s, labels, run, part):
 
 def status(s: Set):
     labels = read_labels(s)
+    if s.twice:
+        turn, now, all_of_it = work(s)
+        print(f"Labels, {PASSES[turn]} pass: {len(now)} of {len(all_of_it)} answers")
     print(f"Labels: {len(labels)} of {len(s.answers)} answers")
-    print("Labels are locked: the grading of the held-out part has started" if locked() else "Held-out part: not opened for grading")
-    for f in sorted((PRIVATE / "grades").glob("*.json")):
+    print("Labels are locked: the grading of the held-out part has started" if locked(s) else "Held-out part: not opened for grading")
+    for f in sorted((s.own / "grades").glob("*.json")):
         print(f"Grades: {f.stem}")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--second", action="store_true", help="use the second set")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("label").add_argument("answer", nargs="?")
     sub.add_parser("status")
@@ -385,7 +433,10 @@ def main():
     a.add_argument("files", type=Path, nargs="+")
     a.add_argument("--model", required=True)
     sub.add_parser("report").add_argument("part", choices=PARTS, nargs="?", default=HELD)
-    x, s = p.parse_args(), Set()
+    x = p.parse_args()
+    s = Set(x.second)
+    if x.command in ("task", "add") and x.part == DEV and s.twice:
+        stop("the second set has only the held-out part")
     if x.command == "label":
         label(s, x.answer)
     elif x.command == "status":

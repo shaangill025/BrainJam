@@ -177,7 +177,7 @@ If Phase 2 says no-go, Phases 3 to 6 are still valuable, and Phase 7 becomes a s
 | Status | Features |
 |---|---|
 | Necessary | Revisions, transaction, quote check, ingest, query, lint, attempts, policy, backup |
-| Optional | Vectors, Docling, unattended synthesis, project module |
+| Optional | Unattended synthesis, project module. Vectors and Docling were closed and not built |
 | Experimental | Tracked claims, change interpretation, relearning, cross-domain misconceptions |
 | Deferred | Notion, RSS, Whisper, vision, Playwright, batch tagging, EPUB, fitted FSRS, personalization |
 | Not planned | Hosted service, multiple users, mobile application, graph database |

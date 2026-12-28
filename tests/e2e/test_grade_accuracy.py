@@ -336,3 +336,87 @@ def test_the_instruction_is_fixed_when_the_grading_starts(tmp_path, labelled_onc
     f.write_text(f.read_text() + "\nBe strict.\n")
     assert "GRADER.md changed" in tool("add", "held-out", "--model", MODEL, tool.grades("held-out", as_labelled), code=1)
     assert "GRADER.md changed" in tool("task", "held-out", tmp_path / "again", code=1)
+
+
+# The second set (BL-50). A person labels it twice without the first labels, and a third time where the two differ.
+
+NEW = {n: json.loads((HERE / f"second/{n}.json").read_text()) for n in ("questions", "answers", "design")}
+POINTS = {q["id"]: q["item"]["criteria"] for q in NEW["questions"]}
+
+
+def points(a):
+    return POINTS[NEW["answers"][a]["question"]]
+
+
+def good(a):
+    return NEW["design"]["types"][a] in ("other_words", "extra_error")
+
+
+def second_pass(tool, say, stop=None):
+    """The person reads each answer on the screen and says yes or no. Gives the screens and the order."""
+    screens, order = "", []
+    main, side = pty.openpty()
+    p = subprocess.Popen([sys.executable, tool.script, "--second", "label"], stdin=side, stdout=side, stderr=side, env=tool.env, start_new_session=True)
+    os.close(side)
+    limit = threading.Timer(60, p.kill)
+    limit.start()
+    try:
+        while part := os.read(main, 4096):
+            screens += part.decode(errors="replace")
+            if screens.endswith("start. "):
+                os.write(main, b"\n")
+            elif screens.endswith("> "):
+                a = re.findall(r"\((b\d\d)\)", screens)[-1]
+                order += [a] if a not in order else []
+                os.write(main, b"q\n" if stop and len(order) > stop else f"{say(a)}\n".encode())
+    except OSError:
+        pass
+    os.close(main)
+    limit.cancel()
+    assert p.wait() == 0, screens
+    return screens.replace("\r\n", "\n"), order
+
+
+def test_the_second_set_needs_two_blind_passes(tool, ready):
+    kinds = NEW["design"]["types"]
+    assert len(NEW["questions"]) == 20 and set(kinds) == set(NEW["answers"]) and len(kinds) == 60 and NEW["design"]["parts"]["development"] == []
+    assert set(Counter(x["question"] for x in NEW["answers"].values()).values()) == {3} and not {q["item"]["prompt"] for q in NEW["questions"]} & {q["item"]["prompt"] for q in QUESTIONS.values()}
+    skill = ready("learner", "competency", "add", "Judge invented answers")["competency_id"]
+    for q in NEW["questions"]:
+        ready("learner", "item", "add", ready.file("q.json", json.dumps({**q["item"], "competency_id": skill})))
+    truth = lambda a: "y" if good(a) else "n"
+    slips = sorted(kinds)[:3]  # in the first pass, the person makes three mistakes
+    first = lambda a: truth(a) if a not in slips else {"y": "n", "n": "y"}[truth(a)]
+    out, order = second_pass(tool, first, stop=10)
+    assert "Pass 1 of 2, 60 answers left" in out and "10 of 60" in out
+    out, rest = second_pass(tool, first)
+    assert "50 answers left" in out and len(rest) == 50 and "Next: 60 answers again" in out
+    assert "60 answers have no label" in tool("--second", "task", "held-out", tool.tmp / "t", code=1)  # one pass is not sufficient
+    out, again = second_pass(tool, truth)
+    assert "Pass 2 of 2" in out and sorted(again) == sorted(order[:10] + rest) and again != order[:10] + rest and "Next: 3 answers where your two labels were different" in out
+    assert not [k for k in {*kinds.values(), "held-out"} if k in out]
+    assert "3 answers have no label" in tool("--second", "task", "held-out", tool.tmp / "t", code=1)
+    out, last = second_pass(tool, truth)
+    assert sorted(last) == slips and "Last look" in out and "Finished, thank you" in out
+    # the first set and its labels are not touched
+    assert not (tool.dir / "labels.json").exists() and "Labels: 0 of 60" in tool("status")
+    tool("--second", "task", "held-out", tool.tmp / "t")
+    entries = [x for f in (tool.tmp / "t").iterdir() for x in json.loads(f.read_text().split("````json\n")[1].split("\n````")[0])]
+    assert len(entries) == 60 and not [k for k in kinds.values() if any(k in f.read_text() for f in (tool.tmp / "t").iterdir())]
+    wrong = next(a for a in sorted(kinds) if not good(a))
+    grades = {a: [{"id": r["id"], "met": m, **({"learner_quote": NEW["answers"][a]["response"][:20]} if m else {})} for r in points(a) for m in [good(a) or a == wrong]] for a in kinds}
+    f = tool.tmp / "g.json"
+    f.write_text(json.dumps(grades))
+    assert "only the held-out part" in tool("--second", "add", "development", "--model", MODEL, f, code=1)
+    tool("--second", "add", "held-out", "--model", MODEL, f)
+    out = tool("--second", "report")
+    assert "same labels twice for 57 of 60 (95%)" in out and line(out, "False passes:").startswith("False passes: 1 of 37") and "False fails:  0 of 23" in out and "PASSED, NOT PROVEN" in line(out, "Result by the pass rule")
+    assert "can no longer change" in subprocess_label(tool)
+
+
+def subprocess_label(tool):
+    main, side = pty.openpty()
+    r = subprocess.run([sys.executable, tool.script, "--second", "label"], stdin=side, stdout=side, stderr=subprocess.PIPE, text=True, env=tool.env, timeout=10)
+    os.close(main), os.close(side)
+    assert r.returncode == 1
+    return r.stderr
