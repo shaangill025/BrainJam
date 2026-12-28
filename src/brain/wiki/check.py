@@ -104,6 +104,33 @@ def read_claims(cfg: Config, quotes: bool) -> list[dict]:
     return c.claims
 
 
+def study_files(cfg: Config, names: list[str], guides: set[str]) -> tuple[list[dict], dict[str, str]]:
+    """For `brain learner material check`: secrets and links of files in learning/, and for each guide also its quotes and the statements that have neither a source nor
+    the mark `(no source)`. Returns the findings, and the file behind each link name."""
+    c = _Check(cfg, Disk(cfg.vault))
+    for name in names:
+        if (text := c.text(name)) is None:
+            continue
+        if m := SECRET.search(text):
+            c.add("error", "SECRET", name, "This looks like a key or token. Remove it and replace the key.", text[:m.start()].count("\n") + 1)
+        lines = [(i, "" if code else CODE_SPAN.sub("", line)) for i, (line, code) in enumerate(fences(text), 1)]
+        notes = c._notes([(i, "" if code else line) for i, (line, code) in enumerate(fences(text), 1)]) if name in guides else {}
+        for line, note in notes.values():
+            c._citation(name, line, note)
+        inside, used = {i for line, note in notes.values() for i in range(line, line + note.count("\n") + 1)}, set()
+        for i, line in lines:
+            if i not in inside:
+                c._links(name, i, line)
+                used |= {(i, k) for k in FOOTNOTE.findall(line)} if name in guides else set()
+        for i, key in sorted(used):
+            if key not in notes:
+                c.add("error", "FOOTNOTE_MISSING", name, f"[^{key[:40]}] has no text", i)
+        for i, statement in without_source(text) if name in guides else []:
+            if "(no source)" not in statement:
+                c.add("error", "NO_SOURCE", name, "Give this statement a footnote with a quote, or write (no source) in it", i)
+    return [{k: v for k, v in f.items() if k != "link"} | ({"detail": "learning/ must not refer to personal/"} if f["code"] == "LINK_PERSONAL" else {}) for f in c.findings], c.names
+
+
 def claim_text(line: str) -> str:
     """The statement alone: no list mark, footnotes, properties or block ID."""
     return " ".join(re.sub(r"\[\^[^\]\s]+\]|\[\w+::[^\]]*\]|\^clm-\S*\s*$|^\s*(?:[-*+]|\d+\.)\s+", " ", line).split())

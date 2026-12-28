@@ -1,6 +1,6 @@
 # 24 — Requirements Traceability
 
-Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40, 41 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. The parts of E2E-26, 40 and 41 for `author`, the merge and the limits are in `test_author.py`, and the split of the index is in `test_index.py`. Of E2E-43, the part about `read` is in `test_mcp.py`. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
+Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The short text here is for reading. All tests are end-to-end ([ADR-0019](adr/0019-end-to-end-tests-only.md)). The tests are in `tests/e2e/`, and each name holds its number. So far, E2E-10, 21, 22, 24, 25, 26, 29, 31, 32, 33, 36, 40, 41 and 43 exist **in part**, for web pages, PDF, HTML, Markdown and text files. The parts of E2E-26, 40 and 41 for `author`, the merge and the limits are in `test_author.py`, and the split of the index is in `test_index.py`. Of E2E-43, the part about `read` is in `test_mcp.py`. E2E-10 has the parts of the application (`test_material.py`), not the steps of an agent. No requirement is accepted yet. The spikes tested some assumptions. They do not accept requirements.
 
 ## 1. Requirement → component → test
 
@@ -54,7 +54,7 @@ Requirement text is defined only in [07](07-system-design-spec-v0.5.md). The sho
 | LRN-09 | Build a session plan for a stated number of minutes and explain each choice | `learner` | E2E-18 | 5 |
 | LRN-10 | Let the user dispute a grade or void an item | `learner` | E2E-42 | 5 |
 | LRN-11 | Report learner dimensions separately | `learner` | E2E-38, 43 | 2 |
-| LRN-12 | Generate study guides, quizzes and codebase onboarding material in `learning/` | `study-material` | E2E-10, 11 | 6 |
+| LRN-12 | Generate study guides, quizzes and codebase onboarding material in `learning/` | `study-material`, `learner`, `tutor` | E2E-10, 11 | 6 (built) |
 | LRN-13 | Export all learner records as JSON Lines and Markdown, and import them | `learner` | E2E-42 | 5 |
 | LRN-14 | Send an evidence-checked discovery from a session to the wiki through the normal transaction | `tutor`, `wiki` | E2E-09 | 5 |
 | CUR-01 | Compare revisions by section and assign a deterministic tier | `currency` | E2E-14 | 2 |

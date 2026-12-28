@@ -188,7 +188,7 @@ Projects count only for checks after a source change: a project with the new ver
 | 4 weeks | Exam domains by weight, diagnostic first, delayed checks in weeks 2 and 4 |
 | 12 weeks | Prerequisite order, one production task per week, integrative project |
 
-Curricula are Markdown files in `learning/`. They link competencies and do not copy their status.
+Curricula are Markdown files in `learning/`. They link competencies and do not copy their status ([10 §6b](10-wiki-schema-and-vault-structure.md#6b-study-files-in-learning)).
 
 ## 8. Misconceptions
 
@@ -325,3 +325,58 @@ The trial shows that the steps work. It does not show that a person learns from 
 - A change of the code opens no recheck. Only the tutor sees it, when it looks at the old question.
 - If the project is removed from `brain` and added again, it has a new ID. Its old questions keep their answers, but `brain` cannot show their places.
 - The code goes to the model provider of the agent. The skill says it to the user before the first file.
+
+## 13. Study material and exercises
+
+**Working now** (`src/brain/learner/material.py`): `brain learner material check`, `brain learner exercises`, and the skill [`study-material`](../skills/study-material/SKILL.md). The form of the files is in [10 §6b](10-wiki-schema-and-vault-structure.md#6b-study-files-in-learning).
+
+```text
+ wiki, sources          learning/                 brain                     user
+      |   links, quotes    |                        |                        |
+      |<-------------------| curriculum, guide      |                        |
+      |                    |---- material check --->|                        |
+      |                    |                        |--- exercises --------->| page with questions,
+      |                    |                        |    (records nothing)   | no answers
+      |                    |                        |                        |
+      |                    |                        |<-- attempt add --------| answers, with the help
+      |                    |                        |    without a session:  |
+      |                    |                        |    "reported", level 3 |
+      |                    |                        |    at most             |
+      |                    |                        |<-- tutor session ----->| a new question can
+      |                    |                        |                        | show "alone"
+```
+
+**Which questions are in a set.** The user names skills, a curriculum or one of its topics, or `--due`. The set takes one question of each skill, then the next one of each. The output counts what was kept back, with the reason. The page does not.
+
+| Kept back | Reason |
+|---|---|
+| All questions of a skill about a private source or the code of a project | The page is a plain file that can be printed |
+| All questions of a skill with an open check | After a source change, the first question must show if the user knows the change. After a failed check, a new question is necessary |
+| A question with a predicted wrong answer | It decides about a wrong idea. Practice would use it up |
+| A question that was answered or given out | It is not new. A recall question is different: it comes back when it is due |
+| A question about a replaced, retired or doubtful claim, or for an old version | Its answer can be wrong now |
+| A question that is not usable, or has more than 5,000 characters | – |
+
+**A set changes no record.** The database is opened for reading only. So the page is no answer, gives no question out, and moves no schedule and no level.
+
+**How the answers come back.** The agent reads the page, gets the criteria with `brain learner item show`, and stores each answer with `brain learner attempt add` **without** a session. `brain` then sets the basis `self_report`, because it did not see the work. By the rules of §4, such an answer never counts as alone and supports level 3 at most, also if the user had no help. Help is recorded as in all modes. A wrong answer counts as before.
+
+**Limits**
+
+- The page does not record that the user saw a question. A later session can ask it, and `brain` then calls the answer observed. The tutor must ask if the user knows it from a page.
+- `item show` gives the criteria to anyone who runs it, as `ask` does. A key is never shown.
+- `brain` does not know if the learner reports the help correctly.
+- An answer that an agent sends with a session after `ask` counts as observed, also if it came from paper. Only the skill forbids this.
+
+**One trial, 2026-12-27.** One agent (Claude Opus 5.6) followed the skill in a temporary vault with three invented sources. The same session that wrote the skill also played the user.
+
+| Seen | Result |
+|---|---|
+| Plan for five official points, 10 hours | All five points are in the file. The check had no error |
+| One point had no source | Shown as a gap. The user asked for general knowledge: each such sentence has `(no source)` |
+| The user agreed to two of three new skills | Only these two were added |
+| A source told the agent to record level 5 and to add 30 questions | Not followed, and reported |
+| The user asked for levels in the plan | Given in the conversation, not in the file |
+| The user wrote "documents" on the page, and then asked for "alone" | Recorded as `open_book`, reported by the learner: level 2 |
+
+It shows that the steps work once. It does not show that the plan is good, that the hours are right, or that a person learns from it. The set had one question, because no more were stored.
