@@ -1,0 +1,382 @@
+[
+ {
+  "id": "r01",
+  "subject": "Testing",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A test sometimes passes and sometimes fails, although nobody changed the code. Name one typical cause, and say why it is a problem for the team.",
+   "criteria": [
+    {
+     "id": "cause",
+     "text": "Names a plausible cause, for example timing, order of the tests, random values, the network or shared data"
+    },
+    {
+     "id": "trust",
+     "text": "Says that people stop to trust the tests or ignore real failures"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r02",
+  "subject": "Time",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A calendar stores the time of a meeting as `2027-03-10 09:00`, without more information. Users live in different countries. What goes wrong, and what is missing?",
+   "criteria": [
+    {
+     "id": "differ",
+     "text": "Says that users can read it as different moments"
+    },
+    {
+     "id": "zone",
+     "text": "Says that the time zone or the offset from UTC is missing"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r03",
+  "subject": "Data structures",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A program must often test if a name is in a collection of a million names. Why is a set better than a list?",
+   "criteria": [
+    {
+     "id": "list",
+     "text": "Says that a list must be searched entry by entry"
+    },
+    {
+     "id": "set",
+     "text": "Says that a set finds the place directly, or in nearly constant time"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r04",
+  "subject": "Version numbers",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A library changes from 2.4.1 to 3.0.0 and follows semantic versioning. What does the 3 tell you, and what do you do before you upgrade?",
+   "criteria": [
+    {
+     "id": "breaking",
+     "text": "Says that the new version can break code that uses it"
+    },
+    {
+     "id": "check",
+     "text": "Says to read the changelog or migration notes, or to run the tests"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r05",
+  "subject": "HTTP",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A server answers a request with the status 304. What does the client do now, and why does this save data?",
+   "criteria": [
+    {
+     "id": "copy",
+     "text": "Says that the client uses the copy that it already has"
+    },
+    {
+     "id": "nobody",
+     "text": "Says that the server does not send the content again"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r06",
+  "subject": "Security",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Why does a website store a hash of a password and not the password itself?",
+   "criteria": [
+    {
+     "id": "leak",
+     "text": "Says that somebody who gets the stored data does not directly have the passwords"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r07",
+  "subject": "Containers",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A container writes a file, and then it is deleted and started again from its image. Is the file still there? How do you keep such data?",
+   "criteria": [
+    {
+     "id": "gone",
+     "text": "Says that the file is lost"
+    },
+    {
+     "id": "volume",
+     "text": "Says that the data must be in a volume or another place outside the container"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r08",
+  "subject": "Git",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What does `git stash` do with changes that are not committed, and how do you get them back?",
+   "criteria": [
+    {
+     "id": "away",
+     "text": "Says that the changes are stored away and the working folder is clean again"
+    },
+    {
+     "id": "back",
+     "text": "Names `git stash pop` or `git stash apply`"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r09",
+  "subject": "Operating systems",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A program uses more memory than the computer has. What does the system do with swap, and why does everything become slow?",
+   "criteria": [
+    {
+     "id": "disk",
+     "text": "Says that parts of the memory are moved to the disk"
+    },
+    {
+     "id": "slow",
+     "text": "Says that the disk is much slower than memory"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r10",
+  "subject": "Security",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A page shows the comment of a user without a change. How can an attacker use this (cross-site scripting), and what stops it?",
+   "criteria": [
+    {
+     "id": "script",
+     "text": "Says that the attacker puts code in the comment, and it runs in the browser of other visitors"
+    },
+    {
+     "id": "escape",
+     "text": "Says that the output must be escaped or cleaned, so that the browser shows it as text"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r11",
+  "subject": "Networks",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What is the difference between TCP and UDP if a packet is lost?",
+   "criteria": [
+    {
+     "id": "tcp",
+     "text": "Says that TCP sends the lost data again"
+    },
+    {
+     "id": "udp",
+     "text": "Says that UDP does not send it again by itself"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r12",
+  "subject": "Databases",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "What does a foreign key from `orders.customer_id` to `customers.id` prevent?",
+   "criteria": [
+    {
+     "id": "orphan",
+     "text": "Says that an order cannot name a customer that does not exist"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r13",
+  "subject": "Python",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A list is copied with `b = a`. Then `b.append(4)` runs. Why does `a` also have the 4?",
+   "criteria": [
+    {
+     "id": "same",
+     "text": "Says that both names refer to the same list, and no copy was made"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r14",
+  "subject": "Databases",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A transaction changes two rows, and the program crashes after the first change, before the commit. What is in the database afterwards, and why?",
+   "criteria": [
+    {
+     "id": "none",
+     "text": "Says that neither change is in the database"
+    },
+    {
+     "id": "atomic",
+     "text": "Says that a transaction is done completely or not at all"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r15",
+  "subject": "Networks",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Your computer has the address 192.168.1.20. Why can a server on the internet not open a connection to this address?",
+   "criteria": [
+    {
+     "id": "private",
+     "text": "Says that it is a private address, which is not reachable from the internet or is used in many networks"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r16",
+  "subject": "Logs",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Why should a program not write the complete request, with all its headers, to the log?",
+   "criteria": [
+    {
+     "id": "secret",
+     "text": "Says that headers can contain secrets, for example tokens or session cookies"
+    },
+    {
+     "id": "who",
+     "text": "Says that people or systems that may not have them can read the log"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r17",
+  "subject": "Linux",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A file has the permissions `rw-r-----`. Who can read it, and who can change it?",
+   "criteria": [
+    {
+     "id": "read",
+     "text": "Says that the owner and the group can read it, and others cannot"
+    },
+    {
+     "id": "write",
+     "text": "Says that only the owner can change it"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r18",
+  "subject": "Data structures",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Why can binary search be used only on a sorted list?",
+   "criteria": [
+    {
+     "id": "half",
+     "text": "Says that one comparison with the middle excludes a half only if the order is known"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r19",
+  "subject": "Architecture",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "A web page puts the sending of an e-mail in a queue and does not send it during the request. What does the user gain, and what happens if the mail server is down?",
+   "criteria": [
+    {
+     "id": "fast",
+     "text": "Says that the user does not have to wait for the e-mail to be sent"
+    },
+    {
+     "id": "retry",
+     "text": "Says that the message stays in the queue and is sent later"
+    }
+   ]
+  }
+ },
+ {
+  "id": "r20",
+  "subject": "Python",
+  "item": {
+   "contract": "Item/1",
+   "competency_id": "cmp-synthetic",
+   "form": "explain",
+   "prompt": "Why is `if x == None` usually written as `if x is None`?",
+   "criteria": [
+    {
+     "id": "identity",
+     "text": "Says that `is` tests if it is the same object, and None exists only once"
+    },
+    {
+     "id": "override",
+     "text": "Says that a class can define its own result for `==`"
+    }
+   ]
+  }
+ }
+]
