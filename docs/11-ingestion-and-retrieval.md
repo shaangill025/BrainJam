@@ -317,6 +317,7 @@ limit = 20
 - `example.org` also has `docs.example.org`. `example.org/docs` does not have `example.org/docs2`.
 - The rules never change a source that you ingested, that you chose, that is in the wiki, or whose text changed after the wiki used it.
 - An import of a new text does not end `queued`.
+- `brain wiki revert` gives a source the state from before the wiki used it, `queued` or `indexed`. It stays in the wiki if another page still has its newest text. For runs from before 2026-12-28, the state is not known, and the source waits again.
 - A page can have a title that fits `queue_words` on purpose. The effect is only a place in the list.
 - The rules run only when you or an agent starts the command.
 - If the database is lost and there is no backup, your choices are lost too.

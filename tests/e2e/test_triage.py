@@ -132,6 +132,47 @@ def test_a_page_that_the_user_asked_for_again_is_a_choice(web, site):
     assert r["taken_out"] == [] and r["not_touched"]["asked"] == 1 and queue(web) == {doc(web, url)}
 
 
+def test_an_undo_gives_back_the_state_from_before(full):
+    w, state = Wiki(full), lambda: {k: s for k, s in full.sql("SELECT doc_id, triage FROM document WHERE triage<>'indexed'")}
+    a, b, mine = doc(full, full.url + "a"), doc(full, full.url + "b"), full.asked
+    rules(full, 'queue_words = ["postgres"]\nlinked_from = 0\n')
+    ruled, = picked(triage(full, "run"))
+    triage(full, "set", "indexed", a)
+    before = state()
+    assert before == {mine: "queued", ruled: "queued"}  # `a` is the choice of the user, and nobody chose `b`
+
+    words = {a: "A page. The text of https", b: "A page. The text of https", ruled: "Postgres indexes. The text of", mine: "A text that the user asked for."}
+    def use(n, *docs):
+        notes = "\n".join(f'[^{i}]: [[{d}.r1|S]] — "{words[d]}"' for i, d in enumerate(docs))
+        return w.add(n, "A statement." + "".join(f"[^{i}]" for i in range(len(docs))) + "\n\n" + notes, "ingest", *(x for d in docs for x in ("--source", f"{d}.r1")))["run_id"]
+
+    w.human("wiki/log.md", w.read("log.md") + f"\nI want to read [[{a}.r1|S]].\n")  # the log is no use of a source
+    one = use(1, a, b, mine, ruled)
+    assert state() == dict.fromkeys((a, b, mine, ruled), "synthesized")
+    two = use(2, a, mine)
+    w.run("revert", two)
+    assert state() == dict.fromkeys((a, b, mine, ruled), "synthesized")  # the first page still has them
+    w.run("revert", one)
+    assert state() == before and triage(full, "run")["not_touched"] == {"asked": 1, "chosen": 1, "synthesized": 0} and state() == before
+
+    # the first of two runs goes, and a source that changed after its use waits, also after an undo of the second use
+    one, two = use(3, a, b), use(4, a)
+    w.run("revert", one)
+    assert state() == {**before, a: "synthesized"}
+    load(full, web_item(full.url + "a", text="A new text of this same page."), name="n.jsonl")
+    triage(full, "set", "queued", a)
+    five = w.add(5, f'Newer.[^1]\n\n[^1]: [[{a}.r2|S]] — "A new text of this same page."', "ingest", "--source", f"{a}.r2")["run_id"]
+    assert state()[a] == "synthesized"
+    w.run("revert", five)
+    assert state()[a] == "queued"  # page 4 has only the old text
+
+    # a run from an older version of `brain` has no record
+    six = use(6, b)
+    set_(full, "DELETE FROM job WHERE stage='synthesize'")
+    w.run("revert", six)
+    assert state()[b] == "queued" and full("doctor")["ok"]
+
+
 def test_only_stored_sources_and_no_state_of_the_wiki_change(ready):
     ready("import", export(ready, [post(1, "Look https://t.co/a", **link("https://example.org/later"))]))
     later = doc(ready, "https://example.org/later")
