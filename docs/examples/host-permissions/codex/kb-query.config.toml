@@ -1,0 +1,29 @@
+# Search and read. The agent changes no file.
+# An example: read it, copy it to ~/.codex/, then start in the vault: codex --profile kb-query
+approval_policy = "on-request"
+approvals_reviewer = "user"
+default_permissions = "kb-query"
+allow_login_shell = false
+web_search = "disabled"
+
+[features]
+apps = false
+multi_agent = false
+plugins = false
+browser_use = false
+computer_use = false
+
+[permissions.kb-query]
+description = "Read the vault, change nothing"
+
+# There is no "deny" for a folder here: one such line keeps also the permitted `brain` commands in the sandbox, and then they fail.
+# It is not necessary: a file that is not named here is closed, also the data folder of brain, ~/.ssh and ~/.aws.
+[permissions.kb-query.filesystem]
+":minimal" = "read"
+":slash_tmp" = "read"
+
+[permissions.kb-query.filesystem.":workspace_roots"]
+"." = "read"
+
+[permissions.kb-query.network]
+enabled = false

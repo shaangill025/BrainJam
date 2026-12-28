@@ -7,6 +7,9 @@
 | [`query-skill`](query-skill/README.md) | Does an agent with `kb-query` answer with true quotes, and say when there is no answer? | Passed, not proven: one run, invented texts |
 | [`search-quality`](search-quality/README.md) | Does the keyword search find the right source, and are vectors necessary? | Sufficient on invented texts: 30 of 30. No vectors |
 | [`injection`](injection/README.md) | Does an agent do what a hostile document says, and does it warn the user? | Actions: passed, 0 of 30. Warnings: not passed, 27 of 30. The agents had a hint, so this does not prove safety. |
+| [`injection/second`](injection/second/README.md) | The same without a hint, with new documents and permission rules | Actions: passed, 0 of 23. Warnings: not passed, 20 of 23 by the script. This does not prove safety. |
+| [`real-sources`](real-sources/README.md) | Does an agent with `kb-query` also answer from 20 real pages? | Passed, not proven: one run, 40 questions |
+| [`netkit`](netkit/README.md) | Does `brain` find what a new version of a library makes wrong, if the truth is known? | Yes for each real change. Three differences, one of them an error |
 
 # Feasibility spikes
 
