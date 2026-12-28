@@ -8,7 +8,7 @@ from ..core.errors import BrainError
 from ..core.git import commit_as_brain
 from ..core.ids import new_id, now
 from ..core.paths import write_atomic
-from ..core.revisions import finish_run, read_revision, register_revision, render_raw, scan_raw, sha, start_run
+from ..core.revisions import CLOSED, fill_closed, finish_run, parse_raw, read_revision, register_revision, render_raw, scan_raw, sha, start_run
 from .address import paper_version, rule, video
 from .convert import convert_html
 from .fetch import Refused
@@ -84,7 +84,7 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
     meta = {"author": None, "published_at": None, "subject": None, "subject_version": None, **meta, "doc_id": doc_id, "observed_at": now(),
             "body_sha256": sha(body), "blob_sha256": blob, "sensitivity": sensitivity}
     if scan:
-        missing, bad = scan_raw(c, cfg.vault, f"*/{doc_id}.r*.md")
+        missing, bad = scan_raw(c, cfg.vault, cfg.data, f"*/{doc_id}.r*.md")
         if bad:
             raise BrainError(bad[0]["code"], bad[0]["detail"], bad[0]["target"], 2)
         for m, path in missing:  # an earlier run stopped before the SQLite step
@@ -108,9 +108,11 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
     if same:
         rev_id, path, version = same["rev_id"], same["md_path"], same["subject_version"]
         paths.append(path)
+        if sensitivity != "public" and not (cfg.data / f"restricted/{rev_id}.md").exists():  # a clone has only the file without text and title
+            _write_copy(cfg, {**parse_raw(cfg.vault / path)[0], **{k: meta.get(k) for k in CLOSED}}, body)
     else:
         if last:
-            meta |= {"kind": last["kind"], "canonical_url": last["canonical_url"]}
+            meta |= {"kind": last["kind"], "canonical_url": last["canonical_url"] or (address if sensitivity != "public" else None)}
         other_format = last and rule(address or "") and last["extractor"].split("@")[0] != meta["extractor"].split("@")[0]
         cause = ("first_capture" if not last or older else "reextracted" if other_format or last["blob_sha256"] == blob and last["extractor"] != meta["extractor"] else "source_changed")
         # The newer text first: after a stop between the two files, the last one is still the newer text
@@ -122,6 +124,8 @@ def put(cfg: Config, c, data: bytes, body: str, meta: dict, *, sensitivity: str,
             paths.append(p)
         rev_id, path = revisions[len(again)][0]["rev_id"], paths[len(again)]
         c.execute("UPDATE document SET triage=?1 WHERE doc_id=?2 AND NOT (?1='indexed' AND triage='queued')", (triage, doc_id))  # an import does not end a choice
+    if sensitivity != "public":
+        fill_closed(c, cfg.data, doc_id)
     c.execute("UPDATE document SET triage=? WHERE doc_id=? AND triage='skipped'", (triage, doc_id))  # it is wanted after all
     if not older:
         c.execute("UPDATE document SET last_checked_at=?, etag=?, last_modified=? WHERE doc_id=?", (now(), etag, last_modified, doc_id))
@@ -153,10 +157,14 @@ def _write_revision(cfg: Config, meta: dict, body: str, data: bytes) -> tuple[di
     write_atomic(cfg.data, f"blobs/{blob[:2]}/{blob}", data)
     stored = body
     if meta["sensitivity"] != "public":
-        write_atomic(cfg.data, f"restricted/{rev_id}.md", render_raw(meta, body)).chmod(0o600)
-        stored = f"The text of this {meta['sensitivity']} document is not in the vault.\n"
-    write_atomic(cfg.vault, path, render_raw(meta, stored))
+        _write_copy(cfg, meta, body)
+        stored = f"The text, title, author and address of this {meta['sensitivity']} document are not in the vault.\n"
+    write_atomic(cfg.vault, path, render_raw(meta if meta["sensitivity"] == "public" else {**meta, **dict.fromkeys(CLOSED)}, stored))
     return meta, path
+
+
+def _write_copy(cfg: Config, meta: dict, body: str) -> None:
+    write_atomic(cfg.data, f"restricted/{meta['rev_id']}.md", render_raw(meta, body)).chmod(0o600)
 
 
 def _newest_again(cfg: Config, last, at: str) -> tuple[dict, str]:

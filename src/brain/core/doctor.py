@@ -4,13 +4,14 @@ import os
 import shutil
 import sqlite3
 import sys
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
 from . import db, forgotten
 from .config import Config, resolve
 from .errors import BrainError
 from .git import git
-from .revisions import register_revision, scan_raw
+from .revisions import fill_closed, register_revision, scan_raw
 
 CHECKS = []  # other modules add checks here: function(cfg, c, add, repair) -> list of repairs
 FOLDERS = ("raw", "wiki", "notes", "learning")
@@ -73,7 +74,7 @@ def _state(cfg: Config, add, findings, done, repair) -> None:
             return add("error", "STATE_DAMAGED", result, str(cfg.state))
         for row in c.execute("PRAGMA foreign_key_check"):
             add("error", "STATE_BROKEN_REFERENCE", f"Row {row[1]} points to a missing {row[2]}", row[0])
-        missing, raw_findings = scan_raw(c, cfg.vault)
+        missing, raw_findings = scan_raw(c, cfg.vault, cfg.data)
         findings.extend(raw_findings)
         if missing and repair:
             with db.transaction(c):
@@ -83,6 +84,13 @@ def _state(cfg: Config, add, findings, done, repair) -> None:
         else:
             for _, path in missing:
                 add("error", "RAW_NOT_REGISTERED", "The file is not in the database. Run: brain doctor --repair", path)
+        with db.transaction(c) if repair else nullcontext():
+            unnamed = fill_closed(c, cfg.data, repair=repair)
+        for doc_id in unnamed:
+            if repair:
+                done.append(f"read the title and address of {doc_id}")
+            else:
+                add("warn", "TITLE_NOT_REGISTERED", "The title and address of this source are in restricted/, but not in the database. Run: brain doctor --repair", doc_id)
         for extra in CHECKS:
             done += extra(cfg, c, add, repair)
         backup_age(c, add)

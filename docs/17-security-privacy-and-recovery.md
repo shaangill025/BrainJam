@@ -92,11 +92,12 @@ Implemented in `src/brain/acquire/fetch.py`, the only module that opens connecti
 
 Captured text is for private use. `raw/` is never published. Published pages use short quotes with links. The bodies of `licensed` documents, such as paid courses, and of `private` documents are outside the vault, so no Git remote receives them.
 
-**Titles in the Git log.** The commit message of a stored source has its title only if the source is `public`. For `private` and `licensed` it has the revision ID: `acquire: file_<hash>.r1`. Limits:
+**Title, author and address.** For `private` and `licensed` sources, these three are also only in `restricted/` and in the database. The provenance file in `raw/` has empty fields for them, and the commit message has the revision ID: `acquire: file_<hash>.r1`. A `public` source keeps all of them in the vault. Limits:
 
-- Commits made before this change (2026-12-27) keep the title. `brain` does not rewrite history. The history step of `brain forget` removes the title of a source from these messages, but it is for a source that you want to remove completely.
-- **The provenance file in `raw/` is in the vault and in Git, and it still has the title, author and address of the source.** Only the text is outside. So a person who can read the whole vault can read the title. Give `--title` a neutral text if the title itself is private; this does not hide the address. `brain work` uses the document ID as the title for private pages that it downloads.
-- The message of `brain wiki commit` comes from the agent or the user, and `brain` does not check it for titles. The `kb-ingest` skill says to use the revision ID for these sources.
+- **Sources stored before this change (2026-12-27) keep the title in the commit message, and the title, author and address in their file in `raw/`.** `brain` does not change these files and does not rewrite history. The history steps of `brain forget` remove both, but they are for a source that you want to remove completely.
+- The other fields stay in the vault: kind, dates, `subject` with its version, and hashes. So a person can test a guess: the ID of a web source comes from its address, and the hashes come from the text. The ID of an X post is its number, which leads to the post.
+- The message of `brain wiki commit`, the wiki pages and their quotes come from the agent or the user. `brain` does not check them for titles. The `kb-ingest` skill says to use the revision ID in the message and in `wiki/log.md`.
+- A clone without `restricted/` has no title for these sources. Restore the folder and run `brain doctor --repair`, or ingest the source again. Without a copy of the folder, only the source itself can give the title back.
 
 ## 6. Credentials
 
@@ -155,7 +156,7 @@ The tool for off-machine copies is the user's choice, for example `restic`. The 
 | Interrupted unattended run | `brain wiki proposals` → `brain wiki drop <run>`. Its text is kept as a patch |
 | Interrupted `brain wiki merge` | `brain doctor --repair`, or the next run, completes it |
 | Bad commit | `brain wiki revert <run>` |
-| `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter, then replays later commits from trailers → import a newer learner export if one exists. The import needs a system without learning records, so it does not add to a restored snapshot: choose the newer of the two. Attempts, verdicts and review states after the last backup are lost. |
+| `state.sqlite` is damaged or lost | Restore the snapshot → `brain doctor` first registers newer documents and revisions from `raw/` frontmatter (closed sources: also from `restricted/`), then replays later commits from trailers → import a newer learner export if one exists. The import needs a system without learning records, so it does not add to a restored snapshot: choose the newer of the two. Attempts, verdicts and review states after the last backup are lost. |
 | Vault is lost | Clone → restore ignored folders from backup → `brain doctor` |
 | New machine | Install → restore data folder → clone vault → run `brain init --existing` to set the hook path → `brain doctor` → rebuild |
 | Interrupted `brain forget` | `brain doctor --repair` |

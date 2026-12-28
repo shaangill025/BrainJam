@@ -1,4 +1,5 @@
-"""Registry of documents and revisions. raw/ frontmatter holds every field, so the registry can be filled again from files."""
+"""Registry of documents and revisions. raw/ frontmatter holds every field, so the registry can be filled again from files.
+Of a private or licensed source, the CLOSED fields are only in the copy in restricted/, because the vault can be shared."""
 import hashlib
 import json
 import re
@@ -13,6 +14,7 @@ FIELDS = ("rev_id doc_id kind title author canonical_url published_at observed_a
           "body_sha256 sensitivity seq cause origin blob_sha256").split()
 REQUIRED = "rev_id doc_id kind observed_at extractor body_sha256 sensitivity seq cause origin blob_sha256".split()
 
+CLOSED = ("title", "author", "canonical_url")
 
 FREE_TEXT = {"title", "author", "published_at", "subject", "subject_version", "canonical_url"}  # always quoted, so no value can break the file
 
@@ -61,10 +63,36 @@ def read_revision(vault: Path, data: Path, rev_id: str) -> tuple[dict, str]:
         hidden = data / "restricted" / f"{rev_id}.md"
         if not hidden.exists():
             raise BrainError("TEXT_NOT_HERE", f"The text of {rev_id} is not on this computer", exit_code=2)
-        body = parse_raw(hidden)[1]
+        meta, body = with_closed(data, meta), parse_raw(hidden)[1]
     if sha(body) != meta.get("body_sha256"):
         raise BrainError("RAW_CHANGED", f"The text of {rev_id} differs from its recorded hash", "Restore the file from Git", 2)
     return meta, body
+
+
+def with_closed(data: Path, meta: dict) -> dict:
+    """The fields of a private or licensed source that its file in the vault does not have. Without the copy they stay empty."""
+    copy = data / "restricted" / f"{meta.get('rev_id')}.md"
+    if meta.get("sensitivity") == "public" or not copy.is_file():
+        return meta
+    try:
+        full = parse_raw(copy)[0]
+    except (BrainError, UnicodeDecodeError):
+        return meta  # a damaged copy must not stop the check of the others
+    return {**meta, **{k: full.get(k) for k in CLOSED if meta.get(k) is None}}
+
+
+def fill_closed(c: sqlite3.Connection, data: Path, doc_id: str | None = None, repair: bool = True) -> list[str]:
+    """Documents that were registered while their copy was away, for example from a clone. Returns their IDs."""
+    found = {}
+    for r in c.execute(f"""SELECT r.rev_id, r.doc_id, d.sensitivity FROM revision r JOIN document d USING(doc_id) WHERE d.sensitivity<>'public' AND d.kind IS NOT NULL
+                           AND d.title IS NULL AND d.canonical_url IS NULL AND d.doc_id=COALESCE(?, d.doc_id) AND NOT {forgotten.gone('r')} ORDER BY r.seq""", (doc_id,)).fetchall():
+        full = with_closed(data, {"rev_id": r["rev_id"], "sensitivity": r["sensitivity"]})
+        if any(full.get(k) for k in ("title", "canonical_url")):
+            found[r["doc_id"]] = full
+    for doc_id, full in found.items() if repair else ():
+        c.execute("""UPDATE document SET title=:title, author=:author, canonical_url=(SELECT :canonical_url WHERE NOT EXISTS (SELECT 1 FROM document WHERE canonical_url=:canonical_url))
+                     WHERE doc_id=:doc_id""", {**full, "doc_id": doc_id})
+    return list(found)
 
 
 def register_revision(c: sqlite3.Connection, meta: dict, md_path: str) -> None:
@@ -76,7 +104,7 @@ def register_revision(c: sqlite3.Connection, meta: dict, md_path: str) -> None:
         VALUES(:rev_id,:doc_id,:seq,:cause,:blob_sha256,:body_sha256,:extractor,:md_path,:subject_version,:observed_at)""", {**meta, "md_path": md_path})
 
 
-def scan_raw(c: sqlite3.Connection, vault: Path, pattern: str = "*/*.md") -> tuple[list[tuple[dict, str]], list[dict]]:
+def scan_raw(c: sqlite3.Connection, vault: Path, data: Path, pattern: str = "*/*.md") -> tuple[list[tuple[dict, str]], list[dict]]:
     """Return (files that are not registered yet, findings)."""
     known = {r["rev_id"]: r["body_sha256"] for r in c.execute("SELECT rev_id, body_sha256 FROM revision")}
     missing, findings, removed = [], [], forgotten.marks(c)
@@ -99,7 +127,7 @@ def scan_raw(c: sqlite3.Connection, vault: Path, pattern: str = "*/*.md") -> tup
         elif meta["sensitivity"] == "public" and sha(body) != meta["body_sha256"] or known.get(meta["rev_id"], meta["body_sha256"]) != meta["body_sha256"]:
             findings.append({"severity": "error", "code": "RAW_CHANGED", "target": rel, "detail": "The text differs from its recorded hash. Restore the file from Git."})
         elif meta["rev_id"] not in known:
-            missing.append(({k: meta.get(k) for k in FIELDS}, rel))
+            missing.append((with_closed(data, {k: meta.get(k) for k in FIELDS}), rel))
     missing.sort(key=lambda x: (x[0]["doc_id"], x[0]["seq"]))
     return missing, findings
 
