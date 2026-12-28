@@ -1,0 +1,63 @@
+{
+ "about": "The claims of the wiki about netkit 2.4, and one fixed answer for each. The answers take the place of a model that compares the claims with the new texts.",
+ "model": "fixed-answers",
+ "claims": {
+  "timeout": {
+   "claim": "clm-timeouta",
+   "statement": "Without a setting, netkit waits 30 seconds for the network.",
+   "quote": "The client waits 30 seconds for the network by default.",
+   "verdict": "affected",
+   "reason": "The default is 10 seconds now",
+   "page": "CHANGELOG.md",
+   "words": "The default timeout is now 10 seconds. It was 30 seconds."
+  },
+  "retry": {
+   "claim": "clm-retryaaa",
+   "statement": "netkit tries each request 3 times, also a write.",
+   "quote": "The client tries each request up to 3 times, with every method.",
+   "verdict": "affected",
+   "reason": "2 tries now, and a write is sent once",
+   "page": "CHANGELOG.md",
+   "words": "A request is tried 2 times and not 3 times, and only if its method is idempotent."
+  },
+  "session": {
+   "claim": "clm-sessiona",
+   "statement": "Clients share one connection with the argument session.",
+   "quote": "Pass the `session` argument to share one open connection between several clients.",
+   "verdict": "affected",
+   "reason": "The changelog says that the argument was removed",
+   "page": "CHANGELOG.md",
+   "words": "The `session` argument of `Client` and the class `Session` were removed."
+  },
+  "authentication": {
+   "claim": "clm-tokenaaa",
+   "statement": "The token goes in the header Authorization after the word Token.",
+   "quote": "The client sends it in the header `Authorization` of every request, after the word `Token`.",
+   "verdict": "unaffected",
+   "reason": "The header is the same"
+  },
+  "pagination": {
+   "claim": "clm-cursoraa",
+   "statement": "Each page of a list gives a cursor for the next page.",
+   "quote": "The server gives a cursor with each page, and the client sends this cursor to get the next page.",
+   "verdict": "unaffected",
+   "reason": "The page has new words for the same behaviour"
+  },
+  "proxy": {
+   "claim": "clm-proxyaaa",
+   "statement": "netkit reads the proxy from the variable NETKIT_PROXY.",
+   "quote": "The client reads the variable `NETKIT_PROXY` from the environment and sends all requests through this server.",
+   "verdict": "uncertain",
+   "reason": "The page says the opposite now, and the changelog does not name a change",
+   "page": "proxy.md",
+   "words": "The client does not read the variable `NETKIT_PROXY` from the environment."
+  },
+  "stream": {
+   "claim": "clm-streamaa",
+   "statement": "With stream, a long answer comes in parts and never fills the memory.",
+   "quote": "With `stream`, you recieve each part of a long answer when it arrives.",
+   "verdict": "unaffected",
+   "reason": "Only a typing error was corrected"
+  }
+ }
+}

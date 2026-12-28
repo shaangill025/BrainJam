@@ -214,6 +214,23 @@ def test_a_source_without_versions(x, site):
     assert decide(x, E, at=NOW + 20)["opened"] == [x.k] and len(x("show", x.k)["rechecks"]) == 2
 
 
+def test_an_old_entry_that_leaves_the_changelog_gives_no_version(x, site):
+    """The claim has a quote from the page and one from the entry for 0.27.0. That entry is gone, but the page did not change in 0.27.0."""
+    w = x.b.w
+    w.begin()
+    p = w.w / "concepts/p0.md"
+    w.run("commit", "-m", "two", w.edit("concepts/p0.md", p.read_text().replace("[^3] ", "[^3][^8] ") + f'\n[^8]: [[{x.b.logdoc}.r1|S]] — "The `retries` argument works again."\n'), w.log("two"))
+    put(site, "# Changelog\n\n## 0.28.0\n\n* Faster.\n", "/CHANGELOG.md")
+    log = run(x.b, x.b.logdoc)["changed"][0]["to_rev"]
+    put(site, {**DOC, "Proxies": "Use `proxy` to send all requests to another server."})
+    rev = run(x.b, x.b.doc)["changed"][0]["to_rev"]
+    c, = [c for c in x.b("claim", "list", "--recheck")["claims"] if c["claim_id"] == C]
+    assert [(k["to_rev"], k["section"]) for k in c["candidates"]] == [(log, "0.27.0"), (rev, "Proxies")]
+    decide(x, C)
+    r, = rechecks(x)
+    assert (r["release"], r["target_version"], r["urgency"]) == (rev, None, "now")
+
+
 def test_a_removed_claim_can_still_be_asked(x, site):
     release(x, site, C)
     decide(x, C, "--since", "0.28.2")

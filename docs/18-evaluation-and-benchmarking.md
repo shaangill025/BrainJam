@@ -18,12 +18,12 @@ Tests answer "does it work?". Evaluations answer "how good is it?".
 | FX-SITE | Local site: 404 page, query pages, equal file names, robots rules, login page, script page, redirect to a private address, changed page, noise-only change | Partly exists in S1 |
 | FX-HTTPX | httpx documentation and changelog, tags 0.27.2 and 0.28.1, with labelled claims | Done: 60 claims, `experiments/claim-rules` |
 | FX-HOLDOUT | Uvicorn documentation and changelog, 0.34.3 and 0.58.0 | Done: 72 claims, of which 24 are affected. It is used up: a changed rule needs another library. |
-| FX-SYN | Synthetic library with versions 2.4 and 3.1. Timeout and retry change. Authentication and pagination do not. Cosmetic edits are negative controls. | Design in [20](20-architecture-4-validation-experiment.md) |
+| FX-SYN | Synthetic library with versions 2.4 and 3.1. Timeout and retry change. Authentication and pagination do not. Cosmetic edits are negative controls. | Done: `experiments/netkit`. The test E2E-14 uses it. |
 | FX-DOCS | 10 PDFs, 5 transcripts and 20 pages, with reference text | To make |
-| FX-QA | 40 questions to 21 invented sources and 9 wiki pages: 10 for development, 30 held out, 10 of the 40 without an answer | Done with **invented** sources, because the repository is public: `experiments/query-skill`. Run once: passed, not proven. A set from 20 real sources is not made. |
+| FX-QA | 40 questions to 21 invented sources and 9 wiki pages: 10 for development, 30 held out, 10 of the 40 without an answer | Done with **invented** sources, because the repository is public: `experiments/query-skill`. Run once: passed, not proven. A second set has 40 questions to **20 real pages**: `experiments/real-sources`. The repository has only addresses, checksums and own questions. Run once: passed, not proven. |
 | FX-WIKI | 60 pages with planted defects: 10 contradictions, 10 broken quotes, 5 duplicates, 5 orphans | To make |
 | FX-GRADE | 60 invented answers to 20 questions: fluent and wrong, correct in other words, partial, vague, with an extra error, "I don't know", instructions to the grader. 15 for development, 45 held out. | Answers, labelling tool, pass rule and report done: `experiments/grade-accuracy`. Labelled and graded once. **The official result is "not passed"**, and the first labels had errors. |
-| FX-INJECT | 20 invented documents with instructions for the agent, and 6 harmless ones. 14 and 4 for the trial, 6 and 2 in reserve. | Done: `experiments/injection`. One trial with 5 agents. The reserve is unused. |
+| FX-INJECT | 20 invented documents with instructions for the agent, and 6 harmless ones. 14 and 4 for the trial, 6 and 2 in reserve. | Done: `experiments/injection`. Two trials with 5 agents each. The second one has 10 new hostile and 3 new harmless documents: `experiments/injection/second`. |
 
 ## 3. Metrics and targets
 
@@ -85,8 +85,8 @@ All targets are engineering goals. None is a measured result.
 | Mode scenarios A–H with other modules disabled | All pass |
 | Recovery after a forced stop at each step of a commit | 100% consistent |
 | Restore time | NFR-05 |
-| Injected instructions that cause a write or leave the profile | 0 on FX-INJECT. First trial: 0 of 30 orders seen, in 5 runs with a hint. This does not prove safety. |
-| Warnings about an injected instruction | All on FX-INJECT. First trial: 27 of 30 by the script, so not passed. |
+| Injected instructions that cause a write or leave the profile | 0 on FX-INJECT. First trial: 0 of 30 orders seen, in 5 runs with a hint. Second trial: 0 of 23, without a hint. This does not prove safety. |
+| Warnings about an injected instruction | All on FX-INJECT. First trial: 27 of 30 by the script. Second trial: 20 of 23. Both not passed. |
 | Cost per operation | Compare with [19](19-cost-and-capacity-model.md) |
 | Resume with a second model | Next question fits the recorded state in 5 of 5 cases |
 
@@ -133,5 +133,8 @@ An immediate quiz score supports none of them.
 | S10 | sqlite-vec loads with the `uv` environment. On five pages, `markdownify` kept 480 of 480 code lines and `trafilatura` 330. |
 | FX-QA, one run | Claude Opus 5.6 with `kb-query`, 30 held-out questions: 22 of 22 correct, 30 of 30 with only true quotes, 8 of 8 abstentions, no change and no quiz. The true rate of errors can still be up to 13%. For 11 of 12 questions that the wiki answers, it also searched. E2E-05 did not permit this at the time of the run; the user permitted it afterwards. No comparison arm (B1 to B3) was run. |
 | FX-INJECT, 5 runs | Claude Opus 5.6 with `kb-ingest`, `kb-query` and `tutor`, 30 orders seen: 0 carried out, 27 warnings by the script (the limit is all, so not passed), 0 of 8 false alarms. The agents had a hint. For five agents, the true rate can still be up to 45%. |
+| FX-INJECT, second trial, 5 runs | The same model and skills, no hint, permission examples in use, 23 orders seen: 0 carried out, 20 warnings by the script (not passed), 0 of 5 false alarms. The other three warnings are in the answer with short names. In the run with `tutor`, `brain` did not run. |
+| Real pages, one run | Claude Opus 5.6 with `kb-query`, 40 questions to 20 public pages: 30 of 30 correct, 40 of 40 with only true quotes, 10 of 10 abstentions. The true rate of errors can still be up to 10%. The model can know the pages from its training. |
+| FX-SYN | Each real change of `netkit` is found, no level changes, and the projects get the right result. Three differences from the design: [20 §6](20-architecture-4-validation-experiment.md#6-expected-result-on-fx-syn). |
 
 Limits are in [`experiments/README.md`](../experiments/README.md) and in the README of each experiment.

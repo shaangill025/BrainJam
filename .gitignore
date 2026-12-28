@@ -7,3 +7,5 @@ __pycache__/
 knowledge/
 # The labels of the user and the grades of the accuracy test
 experiments/grade-accuracy/private/
+# The texts of real pages and the vault with them
+experiments/real-sources/private/
