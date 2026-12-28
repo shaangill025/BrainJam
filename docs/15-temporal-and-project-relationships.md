@@ -130,6 +130,7 @@ Python names are compared by the rule of Python (`A_b`, `a-b` and `a.b` are one 
 |---|---|
 | `0.28.0`, `v0.28.0`, `[0.28.0] - 2026-02-05` | 0.28.0 |
 | `httpx 0.28.0 (2026-02-05)` in a changelog of `httpx`, `Version 0.28.0`, `Release 0.28.0` | 0.28.0 |
+| `<small>[0.28.0](address) (2026-02-05)</small>`, `<a name="0.28.0"></a>0.28.0` | 0.28.0. HTML tags that only change how a heading looks are not a part of it. |
 | `Bug fixes` below one of these | The version of the heading above. It is stored when `brain` compares the revisions. |
 | `Python 3.14 support` in a changelog of `httpx`; `Version 0.28.0 beta 1` | None: no guess |
 | `Bug fixes` below a pre-release | None. A check needs one name for a release. |
@@ -137,6 +138,17 @@ Python names are compared by the rule of Python (`A_b`, `a-b` and `a.b` are one 
 The name must be the name of the package. If only `brain project map` says which package a source is about, use it before the refresh: the parts below such a heading do not get a version later.
 
 **First real pages, 2026-12-26.** The project is this repository (20 packages). The changelogs of `pytest` and `pypdfium2` were stored without their newest entry, and then as they are now. Before the correction, `pypdfium2` was correct, and each answer for `pytest` was `unknown`, because `pytest` writes its name before the version and has parts such as "Bug fixes" in each release. The invented changelogs did not have this form. After it, both are correct for a project with the new version and for one with the old version. These are two changelogs, so other forms can still give `unknown`.
+
+**Several real projects, 2026-12-27.** Two folders of another repository of the user, each with a `yarn.lock`, and three real npm changelogs (`uuid`, `react`, `vite`) in a temporary store. The older entries came first, and then the newer ones.
+
+| Check | Result |
+|---|---|
+| Answers for the two folders at each release with a version | 158 of 158 are equal to the result of a separate calculation |
+| One folder has the change and the other one does not | The urgency is `now`. Without the first folder, it is `before_migration`. |
+| No folder has the change | `before_migration` |
+| Small releases of `vite` | `unknown` before the correction: 81 of its 98 headings have a `<small>` tag before the version |
+
+A project with only a Python lock file gives `unknown` for each change of an npm package, as the first rule says. This is noise for the user, and the rule is not changed. A `yarn.lock` of Yarn 1 does not say which packages the project names itself, so `brain schedule coverage` leaves such a project out.
 
 An open check with a version gets its urgency from the projects each time that `brain` reads the checks. Without a version it stays `now`.
 

@@ -11,6 +11,7 @@ from ..project.versions import Change
 LOG = re.compile(r"change-?log|release|history|changes|what.?s.?new", re.I)
 HEADING = re.compile(r"\W*v?(\d+(?:\.\d+)+[^\s\])(,:]*)\W*(\w*)", re.I)
 NAMED = re.compile(r"\W*(?:version\s+|release\s+|(?P<name>[\w.-]+)\s+(?:version\s+)?)(?P<rest>v?\d+(?:\.\d+)+[^\s\])(,:]*\s*(?:$|[^\w\s].*|\d.*))", re.I)  # "pytest 9.2.0 (2026-10-27)"
+TAGS = re.compile(r"</?(?:a|b|code|em|i|small|span|strong|sub|sup)\b[^<>]*>", re.I)  # Vite writes "<small>8.4.6 (2026-12-24)</small>"
 EARLY = re.compile(r"rc|alpha|beta|pre|preview|dev|candidate|snapshot", re.I)  # "2.0.0 beta 1": the number alone is not the version
 URGENCY = {"affects_now": "now", "affects_upgrade": "before_migration"}
 
@@ -30,10 +31,15 @@ def package_of(c, r) -> str | None:
     return said.get(r["doc_id"]) or said.get(r["subject"]) or locks.address(r["subject"])
 
 
+def plain(heading: str | None) -> str:
+    """A heading without the HTML tags that only change how it looks. All other tags stay: `<Suspense>` is a part of the text."""
+    return TAGS.sub("", heading or "")
+
+
 def heading_version(heading: str | None, package: str | None) -> str | None:
     """The version that a heading of a changelog names. Before the number it can have only the name of this package, or "Version" or "Release":
     "Python 3.14 support" in the changelog of another package is not a version of that package."""
-    heading = heading or ""
+    heading = plain(heading)
     if named := NAMED.fullmatch(heading):
         if named["name"] and not (package and locks.address(package.rpartition("/")[0] + "/" + named["name"]) == package):
             return None
@@ -45,9 +51,9 @@ def heading_version(heading: str | None, package: str | None) -> str | None:
 def version_above(path: str, package: str | None) -> str | None:
     """For "Bug fixes" below "9.2.0": the version of the nearest heading above that names one. A pre-release is left out: a check has one name for a release."""
     *above, own = path.split(" > ")
-    if heading_version(own, package) or HEADING.match(own):
+    if heading_version(own, package) or HEADING.match(plain(own)):
         return None  # its own heading says it
-    found = next((x for title in reversed(above) if (x := heading_version(title, package)) or HEADING.match(title)), None)
+    found = next((x for title in reversed(above) if (x := heading_version(title, package)) or HEADING.match(plain(title))), None)
     return found if found and re.fullmatch(r"\d+(?:\.\d+)+", found) else None
 
 

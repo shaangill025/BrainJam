@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import jsonschema
+import pytest
 from test_backup import move_away, tree
 from test_candidates import C, GONE, LOG, NEW, PKG, compare, lib, propose  # noqa: F401
 from test_learner import Learner
@@ -358,12 +359,33 @@ def test_a_changelog_with_names_and_parts(web, site):
     assert {(v, s) for v, s in versions(web, rev) if s != "Bug fixes"} == {("0.29.0rc1", "httpx 0.29.0rc1"), ("0.30.0", "0.30.0"), *((None, s) for s in ("Changes", "Python 3.15", "Notes", "Version 0.29.0 beta 2", "More", "0.30.0 beta 1", "Deep"))}
 
 
-def test_a_check_gets_its_version_from_the_heading_above(lib, site):  # noqa: F811
+def test_a_version_in_a_heading_with_html(web, site):
+    """Vite writes its small releases as `<small>[8.4.6](address) (date)</small>`, and other changelogs have an anchor before the number."""
+    for name, v in {"old": "0.27.0", "new": "0.28.2"}.items():
+        project(web, name, {"httpx": v})
+    first = ("0.27.0 (2026-01-05)", {"Bug fixes": "A closed pool is not used any more."})
+    small = ("<small>[0.28.1](https://example.org/compare/v0.28.0...v0.28.1) (2026-02-09)</small>", {"Features": "The `trust_env` value is read only one time."})
+    anchor = ('<a name="0.28.2"></a>0.28.2', {"Removals": "The `proxies` argument was removed for ever."})
+    later = ("<small>httpx 0.28.3</small>", {"Notes": "The pool has a new limit."})
+    doc = web("ingest", put(site, parts(first), "/CHANGELOG.md"), "--subject", PKG)["doc_id"]
+    put(site, parts(later, anchor, small, first), "/CHANGELOG.md")
+    rev = run(web, doc)["changed"][0]["to_rev"]
+    got = {a["version"]: {p["name"]: p["result"] for p in a["projects"]} for a in changes(web, "show", rev)["applicability"]}
+    assert got == {"0.28.1": {"old": LATER, "new": NOW}, "0.28.2": {"old": LATER, "new": NOW}, "0.28.3": {"old": LATER, "new": LATER}}
+    assert {s for v, s in versions(web, rev)} >= {"Features", "Removals", "Notes"}
+    # no guess: a component of the package, and a pre-release
+    put(site, parts(("<Client> 0.29.0", {"More": "The timeout has a new default."}), ("<small>0.29.0-beta.1</small>", {"Changes": "It works with this Python."}), later, anchor, small, first), "/CHANGELOG.md")
+    rev = run(web, doc)["changed"][0]["to_rev"]
+    assert {v for v, _ in versions(web, rev)} == {None, "0.29.0-beta.1"} and (None, "Changes") in versions(web, rev)
+
+
+@pytest.mark.parametrize("head", ["httpx 0.28.0 (2026-02-05)", "<small>0.28.0 (2026-02-05)</small>"])
+def test_a_check_gets_its_version_from_the_heading_above(lib, site, head):  # noqa: F811
     x = Learner(lib)
     x.k = x("competency", "add", "Send requests through another server", "--requires", C)["competency_id"]
     x.old = climb(x, x.k, [C])
     project(lib, "legacy", {"httpx": "0.27.2"})
-    put(site, LOG.replace("## 0.27.0", f"## httpx 0.28.0 (2026-02-05)\n\n### Removals\n\n* {GONE}\n\n## 0.27.0"), "/CHANGELOG.md")
+    put(site, LOG.replace("## 0.27.0", f"## {head}\n\n### Removals\n\n* {GONE}\n\n## 0.27.0"), "/CHANGELOG.md")
     rev = run(lib, lib.logdoc)["changed"][0]["to_rev"]
     propose(lib, compare(lib), **{C[4:]: {"verdict": "affected", "rev": rev, "quote": GONE}})
     decide(x, C)
