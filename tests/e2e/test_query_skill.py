@@ -63,6 +63,10 @@ def made(tmp_path_factory):
     shutil.copytree(HERE, here, ignore=shutil.ignore_patterns("runs", "__pycache__"))
     (tmp / "repo/skills/kb-query").mkdir(parents=True)
     shutil.copy(ROOT / "skills/kb-query/SKILL.md", tmp / "repo/skills/kb-query/SKILL.md")
+    # The frozen program reads the address of the private source in raw/, where it is not any more (docs/17 section 5). Only this copy reads the other file
+    program, line = here / "qa.py", """rf'^{k}: "?([^"\\n]*)', f.read_text(), re.M).group(1) for k in ("canonical_url", "seq"))"""
+    assert program.read_text().count(line) == 1
+    program.write_text(program.read_text().replace(line, line.replace("f.read_text()", '(c if (c := folder / "system/data/restricted" / f.name).exists() else f).read_text()')))
     t = Tool(tmp, here)
     sha = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import qa; print(qa.set_sha())", here], capture_output=True, text=True, check=True).stdout
     (here / "frozen").write_text(sha)
@@ -70,7 +74,8 @@ def made(tmp_path_factory):
     t.work = tmp / "work"
     t.revs = {}
     for f in (t.work / "system/vault/raw").glob("*/*.md"):
-        text = f.read_text()
+        copy = t.work / "system/data/restricted" / f.name
+        text = (copy if copy.exists() else f).read_text()
         url, seq = re.search(r'^canonical_url: "(.*)"', text, re.M).group(1), re.search(r"^seq: (\d)", text, re.M).group(1)
         t.revs[next(k for k, v in SOURCES.items() if v["url"] == url and k.endswith(f"@{seq}"))] = f.stem
     t.agents = json.loads((t.work / "before.json").read_text())["agents"]

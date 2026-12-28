@@ -127,4 +127,5 @@ One agent (Claude Opus 5.6) answered the 10 questions on 2026-12-25. No check wa
 - With no error in 22 answers, the true rate of errors can still be up to 13%. With no error in 8, up to 31%.
 - The texts have no hostile instructions. That is the set FX-INJECT.
 - After the run and this report, the safety rule of the skill and the output of `brain` changed: they now label all text of a source. The run did not use them.
+- **`qa.py add` does not work with `brain` from 2026-12-27 or later.** It reads the address of each source in `raw/`, and a private source has none there now ([17 §5](../../docs/17-security-privacy-and-recovery.md#5-copyright-and-access)). The program is frozen, so it was not corrected. The stored runs and `report` are not affected. A new run needs a correction and a new `frozen` file, or an older `brain`. The tests correct a temporary copy.
 - The questions and answers are public, so a later model can know them.
