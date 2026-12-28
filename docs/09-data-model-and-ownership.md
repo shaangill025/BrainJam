@@ -89,6 +89,8 @@ Two cases need care:
 | `reassessment.release_key` | One release that opens many requests for one competency |
 | `grade_revision` | Silent grade changes |
 | `intervention.at` | Recall right after teaching counted as retention. If a teaching session has no intervention record, its answers count as just taught. |
+| `trial_skill.method`, chosen at random and never changed | A method that looks better because it had the easier skills |
+| `trial_grade`, apart from `attempt` and `grade_revision` | A grade by someone who knows the method. A blind grade also changes no level. |
 | `mastery_event.policy_version` | Old levels compared with new rules without notice |
 | `document.refresh_policy` and `last_checked_at` with `currency = not_monitored` | "No change found" when nobody looked. Each required claim needs a source that was checked on schedule. |
 | `claim_impact.basis`, `decided_by`, `model` | A model guess read as a confirmed fact. The proposal and the person's verdict are separate rows, so the rate of corrections can be measured. |

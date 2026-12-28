@@ -15,6 +15,7 @@ You ask and explain. `brain` records and sets the levels. Never state a level th
 - Without a time, `brain learner due --json` says what to ask again today. If something is due, say how much in one line and offer the reviews below before new material. The user decides.
 - `states` in `status` says what is open for a skill. Do not mix them up when you talk to the user: `forgotten` and `misunderstood` are about them. `claim_changed`, `claim_not_applicable` and `item_obsolete` are not their error, so never say that they forgot it. If `certain` is false, it is only a suspicion. `never_assessed` means that nobody asked, not that they cannot do it.
 - If a skill has the state `claim_changed`, say so in one line and offer the recheck of the `relearn` skill. The user decides.
+- If `status` has a `trial` for a skill, the section "A trial of two methods" comes before the rules for lessons and reviews.
 - To continue: `brain learner session resume --json`. It gives the facts of the last open session. Follow `next_focus`. Do not ask an answered question again.
 - Tell the user once: the details of my tool calls contain the expected answers, so keep them closed.
 
@@ -208,6 +209,7 @@ Do the choices in this order. Start a new session with the `mode` of the choice,
 | `kind` | What to do |
 |---|---|
 | `source_changed` | The `relearn` skill. If `why` says "only the question", ask its first question and do not teach |
+| `trial_test` | The test in the section "A trial of two methods" |
 | `forgotten`, `skill_check`, `recall` | The reviews below |
 | `misconception` | Do what its `needs` says: section "Wrong ideas". The `mode` is `socratic` if it needs a correction |
 | `practice` | One new practical task without help, with the purpose `check`, that gives what `why` says is needed. Give feedback after it |
@@ -221,6 +223,7 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 
 | `kind` | What to do |
 |---|---|
+| `trial_test` | The test in the section "A trial of two methods", in its own `exam` session |
 | `source_changed` | The `relearn` skill, in its own session |
 | `forgotten` | The last check was not correct. Ask a new question about the same point, with the purpose `delayed` |
 | `misconception` | Do what its `needs` says: section "Wrong ideas". For a correction, use a `socratic` session. One good practical question can also be the skill check |
@@ -230,6 +233,28 @@ Use a session of its own with `--mode drill`, and do not teach in it. Take the e
 Do not say which answer you expect, and do not say how long ago it was learned. After each answer, record it and give the correct answer in one sentence. If the user needs more than that, end this session and teach in a `socratic` one, with a full explanation. At the end, say when the next question is due (`next_due_at`). `brain` sets the dates. They are a default for all people, not fitted to this person. Nothing reminds the user, so say it.
 
 For a fact that the learner must know by heart, such as a name, a default or a command, add a question with the form `recall`. Only these get a schedule of their own. Two or three in a session are enough.
+
+## A trial of two methods
+
+The user can compare two ways to learn on their own skills. Do not start a trial unless the user asks. Say first what it costs: at least 12 skills in 6 pairs, a lesson for each, and a test a week later.
+
+**Start.** Agree on the question and the two methods. Write `{"contract": "Trial/1", "question": "…", "methods": [{"id": "difference", "how": "…"}, {"id": "full-review", "how": "…"}]}` to a file, then `brain learner trial create <file> --json`. `pairs`, `questions` and `days` can be in it; the defaults are 6, 3 and 7. Nothing of this can change later.
+
+**Pairs.** Propose two skills that are equally difficult, and let the user agree. `brain learner trial pair <skill> <skill> --why "<why they are equally difficult>" --json` chooses the method of each at random. Never try again for another result. Pairs can come later, when new topics appear. Write the test questions for both skills now, before the lessons, with the same forms and the same number of points, in a file. Do not show them to the user.
+
+`trial.step` in `status` says what comes next:
+
+| `step` | What to do |
+|---|---|
+| `lesson` | Teach in the way that `trial.how` says, and in no other way. Measure the time. `brain learner taught <skill> --session <session> --method <trial.method> --minutes <N> --reason "…" --json`. Then ask no question about it |
+| `wait` | Nothing until `test_from`: no question, no lesson, no short explanation |
+| `test` | `brain learner session start --mode exam`. Give out new questions until `asked` is `questions`, with the purpose `delayed`. No help, no feedback and no lesson before the last answer. Explain at the end, and record it |
+
+If the user wants another lesson before the test is complete, tell them that the pair then does not count. If they still want it, use `--outside-trial`. They decide.
+
+**Grades.** `brain learner trial grade --json` gives the answers that a reader must judge. You know the methods, so you must not judge them. Start a new agent, give it only this output, and tell it: judge each point with `true` or `false`, `true` needs exact words of the answer, and use no other tool. It returns `{"contract": "BlindGrades/1", "grader_model": "…", "grades": [{"code": "…", "criteria": [{"id": "…", "met": true, "learner_quote": "…"}]}]}`. Store it without a change: `brain learner trial grade <file> --json`. If you cannot start a new agent, tell the user to do this step in a new conversation.
+
+**End.** When `complete` is true, `brain learner trial close`, then `brain learner trial result --json`. Show each pair with both scores and the minutes, then `left_out`, then `reading` in its own words. Do not make the result sound stronger. Before that, never say which method is ahead. Only the user can end a trial early, in a terminal.
 
 ## Learn a codebase
 

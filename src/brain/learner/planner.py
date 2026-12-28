@@ -6,10 +6,10 @@ from collections import Counter
 from ..core import db
 from ..core.config import Config
 from ..core.ids import precise
-from . import records, schedule
+from . import records, schedule, trial
 from .policy import DAY, hours
 
-WORK = {"source_changed": (15, "relearn"), "forgotten": (5, "drill"), "misconception": (5, "drill"), "skill_check": (5, "drill"), "recall": (1, "drill"), "practice": (10, "practice"), "learn": (20, "socratic")}  # minutes, session mode
+WORK = {"trial_test": (10, "exam"), "source_changed": (15, "relearn"), "forgotten": (5, "drill"), "misconception": (5, "drill"), "skill_check": (5, "drill"), "recall": (1, "drill"), "practice": (10, "practice"), "learn": (20, "socratic")}  # minutes, session mode
 CORRECTION = (10, "socratic")  # a wrong idea that is sure and was not taught since
 QUESTION = 5  # a recheck without the teaching: a correct answer closes it
 LONG = 45  # from here, a goal step comes before the recall questions above their share
@@ -57,7 +57,7 @@ def plan(cfg: Config, minutes: int, notes: dict | None = None) -> dict:
             take(kind, s, WORK[kind][0], "not assessed yet" if s["level"] is None else f"level {s['level']}, goal {s['target_level']}; needs {s['missing'][0]}")
 
     known = lambda p: (skills[p]["level"] or 0) >= min(KNOWN, skills[p]["target_level"])
-    ready = [skills[k] for k in skills if k in below - busy and all(known(p) for other, p in after if other == k)]
+    ready = [skills[k] for k in skills if k in below - busy and not skills[k]["quiet"] and all(known(p) for other, p in after if other == k)]
     rested = lambda s: hours(s["last"], precise()) >= DAY
     first = lambda s: s["competency_id"] not in used_by
     steps = {"practice": sorted((s for s in ready if (s["level"] or 0) > 1 and rested(s)), key=lambda s: (first(s), s["last"])),
@@ -93,9 +93,11 @@ def _skills(cfg: Config) -> tuple[dict, list, dict]:
     c = db.open_state(cfg.state)
     try:
         skills = {r["competency_id"]: dict(r) for r in c.execute("SELECT competency_id, statement, target_level FROM competency WHERE active=1 ORDER BY created_at, competency_id").fetchall()}
+        tests = trial.steps(c)
         for key, s in skills.items():
             now, (answers, taught, _) = records.measure(c, key), records.evidence(c, key)
-            s.update(level=now.level, missing=now.missing, last=max([a["at"] for a in answers] + [at for at, _ in taught], default=None))
+            s.update(quiet=tests.get(key, {}).get("step") in ("wait", "test"),  # practice before the test of a trial would change its result
+                     level=now.level, missing=now.missing, last=max([a["at"] for a in answers] + [at for at, _ in taught], default=None))
         after = [(k, p) for k, p in c.execute("SELECT competency_id, prereq_id FROM competency_prereq ORDER BY 1, 2") if k in skills and p in skills]
         return skills, after, dict(c.execute("SELECT reassessment_id, urgency FROM reassessment WHERE status='open'").fetchall())
     finally:

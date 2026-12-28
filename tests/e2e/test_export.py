@@ -114,7 +114,7 @@ def history(ready):
 
 def test_e2e_42_both_systems_say_the_same(full, tmp_path):
     before = tables(full)
-    assert all(before[t] for t in before if t not in ("competency_claim", "item_claim")), before
+    assert all(before[t] for t in before if t not in ("competency_claim", "item_claim") and not t.startswith("trial")), before  # test_trial.py exports a trial
     assert {m["status"] for m in full("misconception", "list", "--all")["misconceptions"]} == {"confirmed", "rejected", "suspected"}
     folder = out(full)
     y = system(tmp_path / "other", full)

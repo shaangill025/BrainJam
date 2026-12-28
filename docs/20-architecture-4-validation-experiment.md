@@ -74,6 +74,8 @@ One other real release pair, selected and labelled after the rules are frozen. T
 4. Grade without knowing the condition.
 5. Report raw differences and a paired randomization test.
 
+`brain learner trial` does the steps 2 to 5 ([13 §9](13-learning-and-assessment.md#9-does-teaching-work)). Make the pair **before** the recheck of the two skills, because a correct first answer in the recheck ends it without a lesson.
+
 Six pairs can give p < 0.05 only if all six pairs agree. The pilot tests the procedure and shows large problems. It cannot confirm the hypothesis. If 6 real changed topics do not exist, use FX-SYN topics and say that they are synthetic.
 
 ## 5. Baselines

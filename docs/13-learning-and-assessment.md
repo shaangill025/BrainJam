@@ -224,6 +224,41 @@ A causal answer needs a matched-pair trial. Pair topics of equal difficulty. Ass
 
 Automatic personalization of methods is out of scope until enough trials exist.
 
+**Working now, 2026-12-27** (`src/brain/learner/trial.py`): `brain learner trial create | pair | show | grade | close | result`. No real trial has run yet, so nothing is known about the two methods.
+
+```mermaid
+flowchart LR
+  D[create: fix the design] --> P[pair: two equal skills]
+  P --> R[brain gives each a method at random]
+  R --> L[lesson with this method]
+  L --> W[wait: 7 days]
+  W --> T[test: new questions in an exam]
+  T --> G[grade: a reader without the method]
+  G --> C[close]
+  C --> S[result: raw data and chance]
+```
+
+| Rule | Reason |
+|---|---|
+| The question, both methods, the number of pairs (6 to 20), the questions for each skill (default 3) and the days (default 7) are fixed at the start. One trial at a time | Nobody can change the plan after the first result |
+| The two skills of a pair have the same computed level, none builds on the other, and each skill counts once in a trial. `--why` says why they are equally difficult | `brain` cannot measure difficulty. The reason stays in the record |
+| `brain` chooses the method at random when the pair is made, and stores it. The database refuses each change | A tutor cannot give the easier skill to the method that it likes |
+| `taught` accepts only the method of the trial, with `--minutes`. `--outside-trial` records another lesson, on the wish of the user. Then the pair does not count, and a new pair can take its place | The learner comes first, but the data stays clean |
+| The test is the **first** answers, up to the fixed number, that are observed, without help, in an `exam` session, each to a question that nobody answered before, at least the fixed days after the last lesson. As in section 6, 12 hours less are accepted | Nobody can choose the answers |
+| From the lesson to the end of the test, `due` and `plan` ask nothing else about the skill. Only a source change can come before it | Other questions are practice |
+| `trial grade` gives the question, the points and the answer, with a random code and in random order, when both skills of a pair have their test. It does not give the skill, the pair, the method, a date or the first grade. Quotes are checked. A blind grade is stored once and changes no level | The tutor knows the method, and so their own grade does not count here. An answer with a `key` needs no reader |
+| `trial result` works only for a closed trial. Before all pairs have their test, only the user can close it, in a terminal, and the result says that it was ended early | A person who sees that a method is ahead can stop at the best moment |
+
+The score of an answer is the part of the required points that it has. The score of a skill is the mean. The result has each score, the difference for each pair, the lesson minutes, the real days until the test, the pairs that do not count with the reason, and the exact two-sided paired randomization test: how often a difference of this size or more comes if the method has no effect.
+
+**Limits**
+
+- The words of an answer can show the method to the reader, for example if they repeat an example of the lesson.
+- The learner and the tutor know the method. The tutor also writes the questions of the test, so a tutor can make them easier for one method. Write the questions of a pair together, before the lessons.
+- `brain` cannot see if the lesson really used the method, or if the learner studied somewhere else in the days before the test.
+- Pairs that do not count are a loss that is not random. Look at `left_out` before you trust the result.
+- The result is about one person and these skills.
+
 ## 10. AI-assisted work in software
 
 | Evidence | What it can show |
@@ -247,7 +282,7 @@ The application observes only its own session. Other work is `self_report` and i
 | `learner.jsonl` | The first line has the format, the counts, a checksum and the state of each named claim. Each further line is one row, exactly as it is stored. `record` names the table. |
 | `summary.md` | For a person: skills, levels with reasons, questions, answers, grades, teaching, checks and misconceptions. The import does not read it. |
 
-The rows are all tables that `learner` owns, and `reassessment`. The columns are in [`state.sql`](schemas/state.sql).
+The rows are all tables that `learner` owns, also the trials, and `reassessment`. An export from before schema 6 has no trials and can still be read. The columns are in [`state.sql`](schemas/state.sql).
 
 **Import**
 
